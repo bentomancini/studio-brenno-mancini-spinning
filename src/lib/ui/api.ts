@@ -53,6 +53,10 @@ const messages: Record<string, string> = {
   VALIDATION_ERROR: 'Confira os campos indicados e tente novamente.', INVALID_INPUT: 'Confira os dados informados. Eles não foram aceitos.', INVALID_POLICY: 'Confira as políticas e seus limites.',
   SIGNUP_FAILED: 'Não foi possível concluir o cadastro. Confira os dados ou tente entrar se já possui conta.',
   CSRF_REJECTED: 'Não foi possível validar esta solicitação. Recarregue a página e tente novamente.',
+  PLAN_REQUIRED: 'Você precisa de um plano ativo na data desta aula para reservar. Escolha um plano na aba Planos.',
+  PIX_UNCONFIGURED: 'Os pagamentos por Pix ainda não foram configurados pelo Studio.',
+  PLAN_UNAVAILABLE: 'Este plano não está disponível no momento. Atualize a página e escolha outro.',
+  PAYMENT_NOT_PENDING: 'Este pagamento já foi resolvido. Atualize a lista para ver a situação atual.',
   IDEMPOTENCY_CONFLICT: 'Esta intenção de reserva possui um conflito. Verifique a situação antes de iniciar outra.',
 };
 export function errorMessage(error: unknown) { return error instanceof RequestError ? messages[error.code] ?? (error.status >= 500 || error.status === 0 ? 'O serviço está indisponível no momento. Tente novamente em instantes.' : 'Não foi possível concluir a solicitação. Atualize os dados e tente novamente.') : 'Não foi possível concluir a solicitação. Tente novamente.'; }

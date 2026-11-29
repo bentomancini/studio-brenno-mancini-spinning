@@ -5,7 +5,7 @@ export default defineConfig({
   use: { browserName: 'chromium', headless: true, launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }, trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' },
   projects: [
     { name: 'runtime-no-provider', testMatch: /unconfigured\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3212' } },
-    { name: 'controlled-auth-real-sql', testMatch: /(?:product|qa-regressions)\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3210' } },
+    { name: 'controlled-auth-real-sql', testMatch: /(?:product|qa-regressions|billing)\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3210' } },
   ],
   webServer: [
     { command: 'node --import tsx tests/browser/harness.mts', url: 'http://127.0.0.1:3210', timeout: 120000, reuseExistingServer: false },

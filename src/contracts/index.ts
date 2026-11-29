@@ -63,6 +63,34 @@ export const listQuery = z.strictObject({
 }).refine(v => !v.cancelledOnly || v.history === true, { path: ['history'] });
 export const operationKey = z.string().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/);
 
+// Plans and manual Pix payments.
+export const checkout = z.strictObject({ planId: uuid });
+const priceCents = z.number().int().min(100).max(10_000_000);
+const planFields = {
+  name: z.string().trim().min(1).max(60), description: z.string().trim().max(280).nullable().optional(),
+  priceCents: priceCents.nullable().optional(), durationDays: z.number().int().min(1).max(730),
+  active: z.boolean().optional(), sortOrder: z.number().int().min(0).max(1000).optional(),
+};
+export const planCreate = z.strictObject(planFields).refine(v => !v.active || v.priceCents != null, { path: ['priceCents'], message: 'Defina o preço antes de ativar o plano.' });
+export const planUpdate = z.strictObject(planFields).partial().refine(v => Object.keys(v).length > 0).refine(v => !(v.active && v.priceCents === null), { path: ['priceCents'], message: 'Defina o preço antes de ativar o plano.' });
+// Pix keys: e-mail, CPF/CNPJ digits, +55 phone or a random (EVP) key.
+export const pixKey = z.string().trim().max(77).refine(v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || /^\d{11}$|^\d{14}$/.test(v) || /^\+55\d{10,11}$/.test(v) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v), { message: 'Use e-mail, CPF/CNPJ só com números, telefone no formato +55DDDNÚMERO ou chave aleatória.' });
+export const billingUpdate = z.strictObject({
+  pixKey: pixKey.nullable(), pixName: z.string().trim().min(1).max(25).nullable(), pixCity: z.string().trim().min(1).max(15).nullable(), requirePlan: z.boolean(),
+}).refine(v => [v.pixKey, v.pixName, v.pixCity].every(x => x === null) || [v.pixKey, v.pixName, v.pixCity].every(x => x !== null), { path: ['pixKey'], message: 'Preencha chave, nome e cidade do recebedor.' });
+export const paymentsQuery = z.strictObject({
+  status: z.enum(['pending', 'paid', 'rejected', 'cancelled']).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).max(100000).optional(),
+});
+export type PlanDTO = { id: string; name: string; description: string | null; priceCents: number | null; durationDays: number; active: boolean; sortOrder: number; version: number };
+export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; amountCents: number; durationDays: number; reference: string; status: 'pending' | 'paid' | 'rejected' | 'cancelled'; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number };
+export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; pending: PaymentDTO | null };
+export type PixDTO = { available: boolean; key: string | null; name: string | null; city: string | null };
+export type StudentBillingDTO = { requirePlan: boolean; pix: PixDTO; membership: MembershipDTO; plans: PlanDTO[]; payments: PaymentDTO[] };
+export type AdminBillingDTO = { billing: { pixKey: string | null; pixName: string | null; pixCity: string | null; requirePlan: boolean; version: number }; plans: PlanDTO[] };
+export type AdminPaymentDTO = PaymentDTO & { studentName: string };
+export type StudentMembershipDTO = { studentId: string; fullName: string; archivedAt: string | null; membership: MembershipDTO };
+
 export type SessionIdentity = { userId: string; role: 'student' | 'admin'; studentId: string | null };
 export type ReservationDTO = { id: string; sessionId: string; studentId: string; bikeId: string | null; status: 'confirmed' | 'cancelled'; createdAt: string; cancelledAt: string | null; version: number; attendance: 'unmarked' | 'present' | 'absent' };
 export type SessionDTO = { id: string; title: string; instructor: { id: string; name: string }; startsAt: string; endsAt: string; timezone: string; durationMinutes: number; sessionStatus: 'draft' | 'published' | 'cancelled' | 'completed'; capacity: number; availability: number; bikeMode: 'none' | 'required'; myReservation: ReservationDTO | null; allowedActions: { reserve: boolean; reasonCode: string | null }; asOf: string; version: number };

@@ -94,6 +94,12 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 2) return read('sessions', id(path[1]));
     if (path.length === 3 && path[2] === 'bikes') return read('session_bikes', id(path[1]));
   }
+  const billing = (action: string, input: unknown = {}, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_billing', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor });
+  if (path[0] === 'me' && path[1] === 'billing') {
+    if (path.length === 2 && method === 'GET') return billing('me.read');
+    if (path.length === 3 && path[2] === 'checkout' && method === 'POST') return billing('me.checkout', await body(request, C.checkout));
+    if (path.length === 5 && path[2] === 'payments' && path[4] === 'cancel' && method === 'POST') return billing('me.payment.cancel', await emptyBody(request), id(path[3]));
+  }
   if (path[0] === 'reservations') {
     if (path.length === 1 && method === 'POST') return bookingCommand(client, 'reserve', await body(request, C.reservationCreate), key(request), boundActor!);
     if (path.length === 2 && method === 'GET') return read('reservations', id(path[1]));
@@ -105,6 +111,24 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       return rpc(client, 'studio_create_session_series', {
         p_body: await body(request, C.sessionSeriesCreate), p_key: key(request), p_expected_actor: boundActor,
       }, true);
+    }
+    if (resource === 'billing' && path.length === 2) {
+      if (method === 'GET') return billing('admin.read');
+      if (method === 'PATCH') return billing('admin.billing.update', await body(request, C.billingUpdate), null, version(request));
+    }
+    if (resource === 'plans') {
+      if (path.length === 2 && method === 'POST') return billing('admin.plans.create', await body(request, C.planCreate));
+      if (path.length === 3 && method === 'PATCH') return billing('admin.plans.update', await body(request, C.planUpdate), id(path[2]), version(request));
+    }
+    if (resource === 'memberships' && path.length === 2 && method === 'GET') return billing('admin.memberships');
+    if (resource === 'payments') {
+      if (path.length === 2 && method === 'GET') {
+        const search = new URL(request.url).searchParams; const values: Record<string, string> = {};
+        for (const [name, value] of search) { if (name in values) throw new ApiError(422, 'INVALID_QUERY'); values[name] = value; }
+        const parsed = C.paymentsQuery.safeParse(values); if (!parsed.success) throw new ApiError(422, 'INVALID_QUERY');
+        return billing('admin.payments', parsed.data);
+      }
+      if (path.length === 4 && ['confirm', 'reject'].includes(path[3]) && method === 'POST') return billing(`admin.payments.${path[3]}`, await emptyBody(request), id(path[2]), version(request));
     }
     if (resource === 'settings' && path.length === 2) {
       if (method === 'GET') return read('admin.settings');
