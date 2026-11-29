@@ -42,14 +42,13 @@ test('seeds the Speed Club plans and keeps the plan requirement off', async () =
   const state = await adminState();
   expect(state.billing).toMatchObject({ requirePlan: false, pixKey: null });
   expect((state.plans as Json[]).map(p => [p.name, p.kind, p.classCredits, p.priceCents, p.durationDays, p.bookUntilPreviousDay, p.active])).toEqual([
-    ['Mensal ilimitado', 'period', null, 34990, 30, true, true],
     ['Pacote 5 aulas', 'credits', 5, 27990, 30, false, true],
     ['Pacote 10 aulas', 'credits', 10, 44990, 45, false, true],
     ['Pacote 20 aulas', 'credits', 20, 69990, 60, false, true],
   ]);
   const student = await db.actor('student');
   expect(await billing(student, 'me.read')).toMatchObject({ requirePlan: false, membership: { status: 'none', credits: 0, pending: null }, pix: { available: false } });
-  expect(((await billing(student, 'me.read')).plans as Json[])).toHaveLength(4);
+  expect(((await billing(student, 'me.read')).plans as Json[])).toHaveLength(3);
   expect((await reserve(student, await createClass())).outcome).toBe('applied');
 });
 
