@@ -7,11 +7,23 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'Studio Brenno Mancini Spinning',
     short_name: 'Studio Mancini',
     description: 'Consulte a agenda e gerencie suas reservas no Studio Brenno Mancini.',
-    start_url: '/',
+    id: '/',
+    // Opened from the home screen, the app goes straight to the student area;
+    // unauthenticated visitors are redirected to login by the server.
+    start_url: '/aluno',
+    scope: '/',
+    lang: 'pt-BR',
+    dir: 'ltr',
     display: 'standalone',
+    display_override: ['standalone', 'minimal-ui'],
     orientation: 'portrait',
-    background_color: '#171a18',
-    theme_color: '#171a18',
+    background_color: '#141715',
+    theme_color: '#141715',
+    categories: ['health', 'fitness', 'sports', 'lifestyle'],
+    shortcuts: [
+      { name: 'Agenda de aulas', short_name: 'Agenda', url: '/aluno/agenda', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Minhas reservas', short_name: 'Reservas', url: '/aluno/reservas', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+    ],
     icons: [
       {
         src: '/icon-192.png',

@@ -18,12 +18,16 @@ export async function pageIdentity(admin: boolean, path: string): Promise<Sessio
     cookies: { getAll: () => jar.getAll(), setAll: () => {} },
     global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store', signal: init?.signal ?? AbortSignal.timeout(15000) }) },
   });
+  // Both calls carry the same session cookie, so they run in parallel to save a
+  // round trip per navigation. The session check is only trusted after getUser
+  // has validated the user, and its result must still match that user below.
+  const session = rpc<SessionIdentity>(client, 'studio_session', { p_action: 'check' }).then(value => ({ value }), (failure: unknown) => ({ failure }));
   const { data, error } = await client.auth.getUser();
   if (error?.status && error.status >= 500 || error && !data.user && error.name !== 'AuthSessionMissingError' && !error.status) throw new ApiError(503, 'SERVICE_UNAVAILABLE');
   if (!data.user || error) redirect(loginHref(path));
-  let identity: SessionIdentity;
-  try { identity = await rpc<SessionIdentity>(client, 'studio_session', { p_action: 'check' }); }
-  catch (error) { if (error instanceof ApiError && error.status === 401) redirect(loginHref(path)); throw error; }
+  const checked = await session;
+  if ('failure' in checked) { if (checked.failure instanceof ApiError && checked.failure.status === 401) redirect(loginHref(path)); throw checked.failure; }
+  const identity = checked.value;
   if (identity.userId !== data.user.id) redirect(loginHref(path));
   const email = data.user.email?.toLowerCase();
   const isAllowedAdmin = email === 'bentomancini@gmail.com' || (config.APP_ENV === 'test' && email?.endsWith('@example.invalid'));

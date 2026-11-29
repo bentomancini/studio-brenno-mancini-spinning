@@ -5,6 +5,7 @@ import '@fontsource/source-sans-3/latin-400.css';
 import '@fontsource/source-sans-3/latin-600.css';
 import '@fontsource/source-sans-3/latin-700.css';
 import './globals.css';
+import { ServiceWorker } from '@/components/service-worker';
 
 export const metadata: Metadata = {
   title: { default: 'Studio Brenno Mancini Spinning', template: '%s | Studio Brenno Mancini' },
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
     title: 'Studio Mancini',
   },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#141715', colorScheme: 'dark' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#141715', colorScheme: 'dark' };
 export default function Layout({ children }: { children: ReactNode }) {
-  return <html lang="pt-BR" data-theme="dark"><body><a className="skip-link" href="#conteudo">Pular para o conteúdo</a>{children}</body></html>;
+  return <html lang="pt-BR" data-theme="dark"><body><a className="skip-link" href="#conteudo">Pular para o conteúdo</a>{children}<ServiceWorker /></body></html>;
 }

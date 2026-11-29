@@ -4,14 +4,14 @@ import type { OperationObservation, OperationResult, SessionIdentity } from '@/c
 import { errorMessage, RequestError } from '@/lib/ui/api';
 import { INTENT_STORAGE, intentRequest, operationMessage, type Intent } from '@/lib/ui/intent';
 import { closeIntentScope, invalidateIntentScopes, loadScopedIntents, openIntentScope, ownsIntentScope, updateScopedIntents, type IntentScope } from '@/lib/ui/intent-store';
-import { revalidateStudio } from '@/lib/ui/hooks';
+import { clearResourceCache, revalidateStudio, scopeResourceCache } from '@/lib/ui/hooks';
 import { Button, Notice } from './ui';
 import { useActorStatus, usePrivateApi } from './private-actor';
 
 type OperationContext = { intents: Intent[]; busy: string | null; ready: boolean; run: (input: Omit<Intent, 'key'>) => Promise<void> };
 const Context = createContext<OperationContext | null>(null);
 export function useOperations() { const value = useContext(Context); if (!value) throw new Error('Operations must be inside StudioShell'); return value; }
-export function clearIntents() { invalidateIntentScopes(); try { sessionStorage.removeItem(INTENT_STORAGE); } catch { /* Retired callbacks cannot recreate storage after logout. */ } }
+export function clearIntents() { invalidateIntentScopes(); clearResourceCache(); scopeResourceCache(null); try { sessionStorage.removeItem(INTENT_STORAGE); } catch { /* Retired callbacks cannot recreate storage after logout. */ } }
 
 export function OperationsProvider({ identity, children }: { identity: SessionIdentity; children: ReactNode }) {
   const privateApi = usePrivateApi(); const actorStatus = useActorStatus();

@@ -3,8 +3,32 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 
 export function revalidateStudio() { window.dispatchEvent(new Event('studio:refresh')); }
-export function useResource<T>(path: string | null, loader: (path: string, signal: AbortSignal) => Promise<T> = (path, signal) => api<T>(path, { signal })) {
-  const [state, setState] = useState<{ path: string | null; data?: T; error?: unknown; loading: boolean }>({ path, loading: true });
+
+// Memory-only stale-while-revalidate cache: revisiting a screen paints the last
+// known data at once while a fresh request runs. It is scoped to one actor and
+// never persisted, so private data does not survive a reload or a logout.
+const MAX_CACHED = 40;
+const resourceCache = new Map<string, unknown>();
+let cacheOwner: string | null = null;
+export function scopeResourceCache(owner: string | null) { if (owner !== cacheOwner) { resourceCache.clear(); cacheOwner = owner; } }
+export function clearResourceCache() { resourceCache.clear(); }
+function remember(path: string, data: unknown) {
+  if (!cacheOwner) return;
+  resourceCache.delete(path); resourceCache.set(path, data);
+  if (resourceCache.size > MAX_CACHED) resourceCache.delete(resourceCache.keys().next().value!);
+}
+// `focus` and `visibilitychange` fire together when the user returns to the tab
+// or app; events closer than this are one return and trigger one refresh.
+const RETURN_EVENT_GAP = 600;
+const defaultLoader = <T,>(path: string, signal: AbortSignal) => api<T>(path, { signal });
+
+export function useResource<T>(path: string | null, customLoader?: (path: string, signal: AbortSignal) => Promise<T>) {
+  // Custom loaders may return another shape for the same path (e.g. allPages),
+  // so only the default API loader shares the cache.
+  const cacheable = !customLoader; const loader = customLoader ?? defaultLoader<T>;
+  const cached = (key: string | null) => cacheable && key && cacheOwner ? resourceCache.get(key) as T | undefined : undefined;
+  const [state, setState] = useState<{ path: string | null; data?: T; error?: unknown; loading: boolean }>(() => ({ path, data: cached(path), loading: true }));
+  const lastReturn = useRef(0);
   const [revision, setRevision] = useState(0);
   const mounted = useRef(true);
   const load = useRef(loader); load.current = loader;
@@ -13,16 +37,16 @@ export function useResource<T>(path: string | null, loader: (path: string, signa
   useEffect(() => {
     if (!path) return;
     const controller = new AbortController();
-    setState(previous => ({ path, data: previous.path === path ? previous.data : undefined, loading: true }));
+    setState(previous => ({ path, data: previous.path === path ? previous.data : cached(path), loading: true }));
     load.current(path, AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])).then(data => {
-      if (!controller.signal.aborted && mounted.current) setState({ path, data, loading: false });
+      if (!controller.signal.aborted && mounted.current) { if (cacheable) remember(path, data); setState({ path, data, loading: false }); }
     }).catch(error => { if (!controller.signal.aborted && mounted.current) setState(previous => ({ path, data: previous.data, error, loading: false })); });
     return () => controller.abort();
   }, [path, revision]);
   useEffect(() => {
-    const visible = () => { if (document.visibilityState === 'visible') reload(); };
-    window.addEventListener('focus', reload); window.addEventListener('online', reload); window.addEventListener('studio:refresh', reload); document.addEventListener('visibilitychange', visible);
-    return () => { window.removeEventListener('focus', reload); window.removeEventListener('online', reload); window.removeEventListener('studio:refresh', reload); document.removeEventListener('visibilitychange', visible); };
+    const returned = () => { if (document.visibilityState !== 'visible') return; const now = Date.now(); if (now - lastReturn.current > RETURN_EVENT_GAP) reload(); lastReturn.current = now; };
+    window.addEventListener('focus', returned); window.addEventListener('online', reload); window.addEventListener('studio:refresh', reload); document.addEventListener('visibilitychange', returned);
+    return () => { window.removeEventListener('focus', returned); window.removeEventListener('online', reload); window.removeEventListener('studio:refresh', reload); document.removeEventListener('visibilitychange', returned); };
   }, [reload]);
   return { ...(state.path === path ? state : { data: undefined, error: undefined, loading: true }), reload };
 }
