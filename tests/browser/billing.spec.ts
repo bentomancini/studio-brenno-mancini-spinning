@@ -27,7 +27,8 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     // The Speed Club plans are listed, but checkout waits for the Pix receiver.
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
-    await expect(student.page.getByRole('heading', { name: 'Pacote 20 aulas' })).toBeVisible();
+    await expect(student.page.getByRole('heading', { name: 'Mensal ilimitado' })).toBeVisible();
+    await expect(student.page.getByText('Aulas ilimitadas por 1 mês · reservas até a véspera')).toBeVisible();
     await expect(student.page.getByText('20 aulas · validade de 60 dias')).toBeVisible();
     await expect(student.page.getByRole('article').filter({ hasText: 'Pacote 10 aulas' }).getByText(money('44,99') )).toBeVisible();
     await expect(student.page.getByRole('button', { name: 'Escolher plano' }).first()).toBeDisabled();

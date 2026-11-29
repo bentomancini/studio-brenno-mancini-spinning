@@ -76,9 +76,10 @@ create index if not exists credit_uses_payment_idx on app_private.credit_uses(pa
 
 insert into app_private.plans(name, description, kind, class_credits, price_cents, duration_days, book_until_previous_day, active, sort_order)
 select v.* from (values
-  ('Pacote 5 aulas', '5 aulas para usar em até 30 dias.', 'credits', 5::integer, 27990, 30, false, true, 1),
-  ('Pacote 10 aulas', '10 aulas para usar em até 45 dias.', 'credits', 10, 44990, 45, false, true, 2),
-  ('Pacote 20 aulas', '20 aulas para usar em até 60 dias.', 'credits', 20, 69990, 60, false, true, 3)
+  ('Mensal ilimitado', 'Aulas ilimitadas por 30 dias. Reservas até a véspera da aula.', 'period', null::integer, 34990, 30, true, true, 1),
+  ('Pacote 5 aulas', '5 aulas para usar em até 30 dias.', 'credits', 5, 27990, 30, false, true, 2),
+  ('Pacote 10 aulas', '10 aulas para usar em até 45 dias.', 'credits', 10, 44990, 45, false, true, 3),
+  ('Pacote 20 aulas', '20 aulas para usar em até 60 dias.', 'credits', 20, 69990, 60, false, true, 4)
 ) v(name, description, kind, class_credits, price_cents, duration_days, book_until_previous_day, active, sort_order)
 where not exists (select 1 from app_private.plans);
 
