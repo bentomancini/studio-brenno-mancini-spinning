@@ -17,19 +17,24 @@ async function setRequirePlan(page: Page, on: boolean) {
   await box.setChecked(on); await page.getByRole('button', { name: 'Salvar configurações' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Configurações de pagamento salvas.' })).toBeVisible();
 }
+const money = (value: string) => new RegExp(`R\\$\\s${value}`);
 
-test('student buys a plan by Pix, admin confirms it and the plan requirement gates booking', async ({ browser }) => {
+test('student buys a class pack on launch price by Pix, admin confirms it and the credits appear', async ({ browser }) => {
   test.setTimeout(180000);
   const admin = await signedIn(browser, 'admin');
   const student = await signedIn(browser, 'student', { width: 390, height: 844 });
   try {
-    // Before configuration the student sees no purchasable plan.
+    // The Speed Club plans are listed, but checkout waits for the Pix receiver.
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
-    await expect(student.page.getByText('Nenhum plano disponível no momento.')).toBeVisible();
+    await expect(student.page.getByRole('heading', { name: 'Mensal ilimitado' })).toBeVisible();
+    await expect(student.page.getByText('Aulas ilimitadas por 1 mês · reservas até a véspera')).toBeVisible();
+    await expect(student.page.getByRole('article').filter({ hasText: 'Pacote 10 aulas' }).getByText(money('44,99') )).toBeVisible();
+    await expect(student.page.getByRole('button', { name: 'Escolher plano' }).first()).toBeDisabled();
     await expect(student.page.getByRole('navigation', { name: 'Navegação rápida do aluno' }).getByRole('link', { name: 'Planos' })).toHaveAttribute('aria-current', 'page');
+    await noOverflow(student.page);
 
-    // Admin configures the Pix receiver and prices the first plan.
+    // Admin configures the Pix receiver and a launch price for the 5-class pack.
     await admin.page.getByRole('navigation', { name: 'Administração' }).getByRole('link', { name: 'Pagamentos' }).click();
     await admin.page.getByRole('tab', { name: 'Planos e Pix' }).click();
     await admin.page.getByLabel('Chave Pix').fill('chave invalida');
@@ -40,58 +45,58 @@ test('student buys a plan by Pix, admin confirms it and the plan requirement gat
     await admin.page.getByLabel('Chave Pix').fill('pix-teste@example.invalid');
     await admin.page.getByRole('button', { name: 'Salvar configurações' }).click();
     await expect(admin.page.getByRole('status').filter({ hasText: 'Configurações de pagamento salvas.' })).toBeVisible();
-    const firstPlan = admin.page.locator('article').filter({ has: admin.page.getByRole('heading', { name: 'Plano 1', exact: true }) });
-    await expect(firstPlan.getByText('Rascunho · preço a definir')).toBeVisible();
-    await firstPlan.getByRole('button', { name: 'Editar' }).click();
+    const pack = admin.page.locator('article').filter({ has: admin.page.getByRole('heading', { name: 'Pacote 5 aulas', exact: true }) });
+    await pack.getByRole('button', { name: 'Editar' }).click();
     const editor = admin.page.getByRole('dialog');
-    await editor.getByLabel('Disponível para os alunos contratarem').check();
+    await expect(editor.getByLabel('Quantidade de aulas')).toHaveValue('5');
+    await editor.getByLabel('Preço promocional (R$)').fill('300,00');
     await editor.getByRole('button', { name: 'Salvar plano' }).click();
-    await expect(editor.getByText('Defina o preço antes de ativar o plano.')).toBeVisible();
-    await editor.getByLabel('Preço (R$)').fill('150,00');
+    await expect(editor.getByText('O preço promocional precisa ser menor que o preço oficial.')).toBeVisible();
+    await editor.getByLabel('Preço promocional (R$)').fill('139,95');
+    await editor.getByLabel('Promoção vale até').fill('2099-12-31');
     await editor.getByRole('button', { name: 'Salvar plano' }).click();
     await expect(editor).toBeHidden();
-    await expect(firstPlan.getByText('Disponível para alunos')).toBeVisible();
-    await expect(firstPlan.getByText(/R\$\s150,00/)).toBeVisible();
+    await expect(pack.getByText(/lançamento até 31\/12\/2099/)).toBeVisible();
 
-    // Student chooses the plan and receives a valid Pix code with amount and reference.
+    // Student sees the launch price and pays it by Pix.
     await student.page.reload();
-    await student.page.getByRole('article').filter({ hasText: 'Plano 1' }).getByRole('button', { name: 'Escolher plano' }).click();
+    const offer = student.page.getByRole('article').filter({ hasText: 'Pacote 5 aulas' });
+    await expect(offer.getByText(/Lançamento · até 31\/12\/2099/)).toBeVisible();
+    await expect(offer.locator('s')).toHaveText(money('279,90'));
+    await expect(offer.getByText(money('27,99'))).toBeVisible();
+    await offer.getByRole('button', { name: 'Escolher plano' }).click();
     await expect(student.page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
-    await expect(student.page.getByRole('img', { name: /QR Code Pix de R\$\s150,00 para Recebedor Teste/ })).toBeVisible();
+    await expect(student.page.getByRole('img', { name: /QR Code Pix de R\$\s139,95 para Recebedor Teste/ })).toBeVisible();
     const code = await student.page.getByLabel('Pix copia e cola').inputValue();
-    expect(code).toMatch(/^000201.*br\.gov\.bcb\.pix.*pix-teste@example\.invalid.*5406150\.00.*5802BR5915Recebedor Teste6009Sao Paulo.*6304[0-9A-F]{4}$/);
+    expect(code).toMatch(/^000201.*br\.gov\.bcb\.pix.*pix-teste@example\.invalid.*5406139\.95.*5802BR5915Recebedor Teste6009Sao Paulo.*6304[0-9A-F]{4}$/);
     await student.page.getByRole('button', { name: 'Copiar código Pix' }).click();
     await expect(student.page.getByRole('button', { name: 'Código copiado' })).toBeVisible();
     expect(await student.page.evaluate(() => navigator.clipboard.readText())).toBe(code);
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
 
-    // Admin sees the pending order, with the same reference, and confirms it.
+    // Admin finds the pending order by its reference and confirms it.
     await admin.page.getByRole('tab', { name: 'Alunos' }).click();
     await expect(admin.page.getByRole('button', { name: /Aguardando/ })).toHaveAttribute('aria-pressed', 'true');
     const row = admin.page.locator('article').filter({ hasText: reference });
-    await expect(row.getByText(/Aguardando pagamento · Plano 1/)).toBeVisible();
+    await expect(row.getByText(/Aguardando pagamento · Pacote 5 aulas/)).toBeVisible();
     await row.getByRole('button', { name: 'Conferir pagamento' }).click();
     const decision = admin.page.getByRole('dialog');
     await expect(decision.getByText(reference)).toBeVisible();
+    await expect(decision.getByText(money('139,95')).first()).toBeVisible();
     await decision.getByRole('button', { name: 'Confirmar pagamento' }).click();
     await expect(admin.page.getByRole('status').filter({ hasText: /confirmado\. O plano já está ativo\./ })).toBeVisible();
-    await admin.page.getByRole('button', { name: /Em dia/ }).click();
-    await expect(admin.page.locator('article').filter({ hasText: 'TEST' }).getByText(/Plano 1 · até/).first()).toBeVisible();
 
-    // The plan appears next to the student on the admin student list.
+    // The credits show next to the student in the admin list and for the student.
     await admin.page.goto('/admin/alunos');
-    await expect(admin.page.locator('article').filter({ hasText: 'Aluno UI' }).getByText(/Plano 1 · até/)).toBeVisible();
-
-    // Student sees the active plan and the payment history.
+    await expect(admin.page.locator('article').filter({ hasText: 'Aluno UI' }).getByText(/5 aulas restantes · até/)).toBeVisible();
     await student.page.reload();
-    await expect(student.page.getByRole('heading', { name: 'Plano 1', level: 2 }).first()).toBeVisible();
-    await expect(student.page.getByText(/Válido até/)).toBeVisible();
+    await expect(student.page.getByText(/aulas restantes no pacote, para usar até/)).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();
-    await expect(student.page.getByText('Pago', { exact: true })).toBeVisible();
+    await expect(student.page.getByText('5 de 5 aulas restantes')).toBeVisible();
     await noOverflow(student.page);
 
-    // With the requirement on, the paid student still books; the notice is shown only to students without a plan.
+    // With the requirement on, students with credits see no blocking notice.
     await setRequirePlan(admin.page, true);
     await student.page.reload();
     await expect(student.page.getByText('Para reservar aulas, você precisa de um plano ativo.')).toHaveCount(0);

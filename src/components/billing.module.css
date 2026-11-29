@@ -20,6 +20,16 @@
 .price { margin: 8px 0 0; font: 700 36px/1.1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
 .duration { margin: 0; color: var(--secondary); font-weight: 600; }
 .description { margin: 8px 0 0; color: var(--secondary); font-size: 15px; }
+.listPrice { color: var(--secondary); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.plan .listPrice { margin-top: 8px; }
+.plan .listPrice + .price { margin-top: 0; }
+.perClass { margin: 0; color: var(--text); font-weight: 600; font-size: 15px; }
+.promoTag { align-self: flex-start; padding: 3px 10px; margin-bottom: 4px; border-radius: 9999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.credits { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: rgba(76, 217, 136, 0.08); border: 1px solid rgba(76, 217, 136, 0.25); }
+.credits strong { font: 700 40px/1 var(--display); color: var(--success); font-variant-numeric: tabular-nums; }
+.credits span { color: var(--text); }
+.amountBox { display: grid; justify-items: end; gap: 2px; }
+.kindChoice { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .plan > :global(.button), .plan > :global(.badge) { margin-top: auto; align-self: stretch; justify-content: center; }
 .plan > :global(.button) { margin-top: 16px; }
 .plan > :global(.badge) { margin-top: 16px; padding-block: 10px; }
@@ -59,6 +69,8 @@
   .price { font-size: 30px; }
   .checkout { padding: 18px; }
   .checkoutHead { flex-direction: column; gap: 8px; }
+  .amountBox { justify-items: start; }
+  .credits strong { font-size: 34px; }
   .amount { font-size: 30px; }
   .checkoutBody { grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
   .checkoutSteps { width: 100%; }

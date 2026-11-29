@@ -30,6 +30,12 @@ describe('billing contracts', () => {
     expect(planCreate.safeParse({ name: 'Mensal', durationDays: 30, active: true }).success).toBe(false);
     expect(planCreate.safeParse({ name: 'Mensal', durationDays: 30, active: true, priceCents: 15000 }).success).toBe(true);
   });
+  test('packs need a class count and promotions must be cheaper than the official price', () => {
+    expect(planCreate.safeParse({ name: '5 aulas', kind: 'credits', durationDays: 30, priceCents: 27990 }).success).toBe(false);
+    expect(planCreate.safeParse({ name: '5 aulas', kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 13995, promoEndsAt: '2026-12-31T23:59:59Z' }).success).toBe(true);
+    expect(planCreate.safeParse({ name: 'Mensal', kind: 'period', classCredits: 5, durationDays: 30 }).success).toBe(false);
+    expect(planCreate.safeParse({ name: '5 aulas', kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 30000 }).success).toBe(false);
+  });
   test('the Pix receiver needs key, name and city together, with a valid key type', () => {
     const base = { pixName: 'Recebedor', pixCity: 'Sao Paulo', requirePlan: false };
     expect(billingUpdate.safeParse({ ...base, pixKey: '12345678901' }).success).toBe(true);

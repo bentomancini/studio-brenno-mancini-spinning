@@ -68,11 +68,19 @@ export const checkout = z.strictObject({ planId: uuid });
 const priceCents = z.number().int().min(100).max(10_000_000);
 const planFields = {
   name: z.string().trim().min(1).max(60), description: z.string().trim().max(280).nullable().optional(),
-  priceCents: priceCents.nullable().optional(), durationDays: z.number().int().min(1).max(730),
+  kind: z.enum(['period', 'credits']).optional(), classCredits: z.number().int().min(1).max(500).nullable().optional(),
+  priceCents: priceCents.nullable().optional(), promoPriceCents: priceCents.nullable().optional(), promoEndsAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  durationDays: z.number().int().min(1).max(730), bookUntilPreviousDay: z.boolean().optional(),
   active: z.boolean().optional(), sortOrder: z.number().int().min(0).max(1000).optional(),
 };
-export const planCreate = z.strictObject(planFields).refine(v => !v.active || v.priceCents != null, { path: ['priceCents'], message: 'Defina o preço antes de ativar o plano.' });
-export const planUpdate = z.strictObject(planFields).partial().refine(v => Object.keys(v).length > 0).refine(v => !(v.active && v.priceCents === null), { path: ['priceCents'], message: 'Defina o preço antes de ativar o plano.' });
+type PlanInput = { kind?: 'period' | 'credits'; classCredits?: number | null; priceCents?: number | null; promoPriceCents?: number | null; promoEndsAt?: string | null; active?: boolean };
+const planRules = <T extends z.ZodType<PlanInput>>(schema: T) => schema
+  .refine(v => !(v.active && v.priceCents == null), { path: ['priceCents'], message: 'Defina o preço antes de ativar o plano.' })
+  .refine(v => v.kind === undefined || (v.kind === 'credits') === (v.classCredits != null), { path: ['classCredits'], message: 'Pacotes precisam da quantidade de aulas; planos ilimitados não.' })
+  .refine(v => v.promoPriceCents == null || (v.priceCents != null && v.promoPriceCents < v.priceCents), { path: ['promoPriceCents'], message: 'O preço promocional precisa ser menor que o preço oficial.' })
+  .refine(v => v.promoEndsAt == null || v.promoPriceCents != null, { path: ['promoEndsAt'], message: 'Defina o preço promocional.' });
+export const planCreate = planRules(z.strictObject(planFields));
+export const planUpdate = planRules(z.strictObject(planFields).partial().refine(v => Object.keys(v).length > 0));
 // Pix keys: e-mail, CPF/CNPJ digits, +55 phone or a random (EVP) key.
 export const pixKey = z.string().trim().max(77).refine(v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || /^\d{11}$|^\d{14}$/.test(v) || /^\+55\d{10,11}$/.test(v) || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v), { message: 'Use e-mail, CPF/CNPJ só com números, telefone no formato +55DDDNÚMERO ou chave aleatória.' });
 export const billingUpdate = z.strictObject({
@@ -82,9 +90,10 @@ export const paymentsQuery = z.strictObject({
   status: z.enum(['pending', 'paid', 'rejected', 'cancelled']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).max(100000).optional(),
 });
-export type PlanDTO = { id: string; name: string; description: string | null; priceCents: number | null; durationDays: number; active: boolean; sortOrder: number; version: number };
-export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; amountCents: number; durationDays: number; reference: string; status: 'pending' | 'paid' | 'rejected' | 'cancelled'; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number };
-export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; pending: PaymentDTO | null };
+export type PlanKind = 'period' | 'credits';
+export type PlanDTO = { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; priceCents: number | null; promoPriceCents: number | null; promoEndsAt: string | null; effectivePriceCents: number | null; onPromo: boolean; durationDays: number; bookUntilPreviousDay: boolean; active: boolean; sortOrder: number; version: number };
+export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: 'pending' | 'paid' | 'rejected' | 'cancelled'; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number };
+export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; bookUntilPreviousDay: boolean; credits: number; creditsExpireAt: string | null; lastExpiredAt: string | null; pending: PaymentDTO | null };
 export type PixDTO = { available: boolean; key: string | null; name: string | null; city: string | null };
 export type StudentBillingDTO = { requirePlan: boolean; pix: PixDTO; membership: MembershipDTO; plans: PlanDTO[]; payments: PaymentDTO[] };
 export type AdminBillingDTO = { billing: { pixKey: string | null; pixName: string | null; pixCity: string | null; requirePlan: boolean; version: number }; plans: PlanDTO[] };
