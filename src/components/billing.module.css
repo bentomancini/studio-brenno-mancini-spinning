@@ -50,6 +50,20 @@
 .pixCode { width: 100%; box-sizing: border-box; resize: none; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #161917; color: var(--text); }
 .pixCode:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 135, 95, 0.2); }
 
+/* Chamada "Escolha seu plano" no início do aluno */
+.planCallout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin: 0 0 32px; padding: 20px 24px; border: 1px solid var(--accent); border-radius: 16px; background: linear-gradient(120deg, rgba(255, 135, 95, 0.16), rgba(255, 135, 95, 0.04)); color: var(--text); text-decoration: none; box-shadow: 0 8px 30px rgba(0,0,0,0.3); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.planCallout:hover { transform: translateY(-2px); box-shadow: 0 12px 36px rgba(0,0,0,0.4); border-color: var(--accent-hover); }
+.planCallout:active { transform: scale(0.99); }
+.planCallout:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.planCalloutPending { border-color: var(--warning); background: linear-gradient(120deg, rgba(245, 166, 35, 0.14), rgba(245, 166, 35, 0.03)); }
+.planCalloutIcon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.planCalloutPending .planCalloutIcon { background: var(--warning); }
+.planCalloutText { display: grid; gap: 4px; min-width: 0; }
+.planCalloutText strong { font-size: 20px; line-height: 1.25; }
+.planCalloutText span { color: var(--secondary); font-size: 15px; line-height: 1.45; }
+.planCalloutCta { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; white-space: nowrap; }
+.planCalloutPending .planCalloutCta { background: var(--warning); }
+
 /* Admin */
 .filterBar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--secondary); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; touch-action: manipulation; transition: all .15s ease; }
@@ -75,6 +89,10 @@
   .checkoutBody { grid-template-columns: minmax(0, 1fr); gap: 20px; justify-items: center; }
   .checkoutSteps { width: 100%; }
   .checkoutSteps :global(.actions) > :global(.button) { flex: 1 1 140px; }
+  .planCallout { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 16px; margin-bottom: 24px; }
+  .planCalloutIcon { width: 44px; height: 44px; border-radius: 12px; }
+  .planCalloutText strong { font-size: 18px; }
+  .planCalloutCta { grid-column: 1 / -1; justify-content: center; }
   .filterBar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .chip { justify-content: space-between; }
 }
@@ -82,4 +100,4 @@
   .qr { width: 232px; height: 232px; padding: 8px; }
   .qr img { width: 216px; height: 216px; }
 }
-@media(prefers-reduced-motion: reduce) { .plan, .chip { transition: none; } .plan:hover { transform: none; } }
+@media(prefers-reduced-motion: reduce) { .plan, .chip, .planCallout { transition: none; } .plan:hover, .planCallout:hover, .planCallout:active { transform: none; } }

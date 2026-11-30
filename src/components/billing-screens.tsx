@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AdminPaymentDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { localDate } from '@/lib/ui/format';
@@ -38,6 +39,23 @@ function PaymentBadge({ status }: { status: PaymentDTO['status'] }) {
 }
 
 /* ---------- Aluno ---------- */
+
+// Shown on the student home only while there is no active plan or pack.
+export function PlanCallout() {
+  const billing = useResource<StudentBillingDTO>('me/billing');
+  const data = billing.data; const membership = data?.membership;
+  if (!data || !membership || membership.status === 'active') return null;
+  const pending = !!membership.pending; const expired = membership.status === 'expired';
+  const title = pending ? 'Seu pagamento está aguardando confirmação' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
+  const text = pending
+    ? `Pedido de ${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). Veja o código Pix ou acompanhe a confirmação do Studio.`
+    : `${expired ? 'Renove' : 'Contrate'} um pacote de aulas ou o mensal ilimitado e pague por Pix.${data.requirePlan ? ' Sem um plano ativo, não é possível reservar aulas.' : ''}`;
+  return <Link href="/aluno/planos" className={`${styles.planCallout} ${pending ? styles.planCalloutPending : ''}`} prefetch={true}>
+    <span className={styles.planCalloutIcon} aria-hidden="true"><Icon name="card" size={26} /></span>
+    <span className={styles.planCalloutText}><strong>{title}</strong><span>{text}</span></span>
+    <span className={styles.planCalloutCta}>{pending ? 'Ver pedido' : expired ? 'Renovar plano' : 'Ver planos'}<Icon name="arrow" /></span>
+  </Link>;
+}
 
 function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; onCancel: () => void; busy: boolean }) {
   const payload = pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;

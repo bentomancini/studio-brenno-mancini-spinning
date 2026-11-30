@@ -24,6 +24,14 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
   const admin = await signedIn(browser, 'admin');
   const student = await signedIn(browser, 'student', { width: 390, height: 844 });
   try {
+    // Without a plan, the student home shows a self-explanatory call to choose one.
+    const callout = student.page.getByRole('link', { name: /Escolha seu plano/ });
+    await expect(callout).toBeVisible();
+    await expect(callout).toContainText('Ver planos');
+    await noOverflow(student.page);
+    await callout.click();
+    await expect(student.page).toHaveURL(/\/aluno\/planos$/);
+
     // The Speed Club plans are listed, but checkout waits for the Pix receiver.
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
@@ -75,6 +83,8 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     expect(await student.page.evaluate(() => navigator.clipboard.readText())).toBe(code);
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
+    await student.page.goto('/aluno');
+    await expect(student.page.getByRole('link', { name: /Seu pagamento está aguardando confirmação/ })).toContainText('Ver pedido');
 
     // Admin finds the pending order by its reference and confirms it.
     await admin.page.getByRole('tab', { name: 'Alunos' }).click();
@@ -91,7 +101,10 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     // The credits show next to the student in the admin list and for the student.
     await admin.page.goto('/admin/alunos');
     await expect(admin.page.locator('article').filter({ hasText: 'Aluno UI' }).getByText(/5 aulas restantes · até/)).toBeVisible();
-    await student.page.reload();
+    await student.page.goto('/aluno');
+    await expect(student.page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(student.page.getByRole('link', { name: /Escolha seu plano|aguardando confirmação/ })).toHaveCount(0);
+    await student.page.goto('/aluno/planos');
     await expect(student.page.getByText(/aulas restantes no pacote, para usar até/)).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();
     await expect(student.page.getByText('5 de 5 aulas restantes')).toBeVisible();
