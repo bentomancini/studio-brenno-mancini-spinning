@@ -16,22 +16,36 @@
 -- private objects as postgres; it reassigns them to studio_owner.
 begin;
 
+-- Create the role only when missing. An existing role is never ALTERed: in
+-- managed Supabase, postgres is not a superuser and cannot change role
+-- attributes. A pre-existing role with excess privileges aborts the migration.
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'studio_owner') then
     create role studio_owner nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls noinherit;
+  elsif exists (select 1 from pg_roles where rolname = 'studio_owner'
+    and (rolsuper or rolbypassrls or rolcanlogin or rolcreaterole or rolcreatedb or rolreplication)) then
+    raise exception 'studio_owner already exists with excess privileges (superuser, bypassrls, login, createrole, createdb or replication). Drop or fix it as a superuser first; nothing was applied.';
   end if;
 end $$;
-alter role studio_owner nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls noinherit;
 
 -- The migrating role must be a member to hand objects over (ALTER ... OWNER).
 -- The API roles must NEVER be members of the owner.
+-- PostgreSQL 16+: the creator of a role only gets ADMIN on it, not SET. ALTER
+-- ... OWNER TO and the self-check below need SET, so grant it explicitly.
 do $$ begin
-  if not pg_has_role(current_user, 'studio_owner', 'member') then
+  if current_setting('server_version_num')::integer >= 160000 then
+    if not pg_has_role(current_user, 'studio_owner', 'SET') then
+      execute format('grant studio_owner to %I with set true, inherit false', current_user);
+    end if;
+  elsif not pg_has_role(current_user, 'studio_owner', 'member') then
     execute format('grant studio_owner to %I', current_user);
   end if;
 end $$;
 
 grant usage on schema app_private, public to studio_owner;
+-- ALTER ... OWNER requires the new owner to have CREATE on the object's schema.
+-- Granted only for the hand-over and revoked again at the end.
+grant create on schema app_private, public to studio_owner;
 
 -- Auth: read-only access to exactly the columns used by the guards, plus the
 -- identity helpers. Only granted when missing, so the managed Auth schema is
@@ -70,6 +84,8 @@ declare r record;
 begin
   for r in select c.relname, c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'app_private' and c.relkind in ('r','p','S','v','m') and pg_get_userbyid(c.relowner) <> 'studio_owner'
+      -- Identity/serial sequences follow their table's owner automatically.
+      and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i'))
   loop
     execute format('alter %s app_private.%I owner to studio_owner',
       case r.relkind when 'S' then 'sequence' when 'v' then 'view' when 'm' then 'materialized view' else 'table' end, r.relname);
@@ -82,10 +98,11 @@ begin
   end loop;
 end $$;
 
--- Objects later created by studio_owner stay closed by default.
-alter default privileges for role studio_owner in schema app_private revoke all on tables from public, anon, authenticated, service_role;
-alter default privileges for role studio_owner in schema app_private revoke execute on functions from public;
-alter default privileges for role studio_owner in schema public revoke execute on functions from public;
+-- No ALTER DEFAULT PRIVILEGES for studio_owner: it is NOLOGIN and never creates
+-- objects. New objects are created by postgres (whose defaults the first
+-- migration already closed) and handed over by re-running this migration.
+
+revoke create on schema app_private, public from studio_owner;
 
 -- Self-check, still inside the transaction. Any failure rolls everything back.
 do $$
