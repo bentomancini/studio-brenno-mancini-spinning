@@ -24,7 +24,9 @@ async function privateStatus(response: APIResponse, status: number, code?: strin
 }
 async function makeSession(api: APIRequestContext, state: { startsAt: string; instructorId: string; bikeIds: string[] }, suffix: string, days: number, status = 'published') {
   const start = new Date(state.startsAt); start.setUTCDate(start.getUTCDate() + days);
-  return (await privateStatus(await api.post('/api/v1/admin/sessions', { headers, data: { title: `TEST · Independent audit ${suffix}`, instructorId: state.instructorId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2700000).toISOString(), timezone: 'America/Sao_Paulo', capacity: 1, bikeMode: 'none', bikeIds: [state.bikeIds[0]], status } }), 200)).data;
+  // Writes are bound to the actor that issues them, as the real app does.
+  const actor = (await privateStatus(await api.get('/api/v1/session'), 200)).data.userId as string;
+  return (await privateStatus(await api.post('/api/v1/admin/sessions', { headers: { ...headers, 'X-Expected-Actor': actor }, data: { title: `TEST · Independent audit ${suffix}`, instructorId: state.instructorId, startsAt: start.toISOString(), endsAt: new Date(start.getTime() + 2700000).toISOString(), timezone: 'America/Sao_Paulo', capacity: 1, bikeMode: 'none', bikeIds: [state.bikeIds[0]], status } }), 200)).data;
 }
 
 test('AUDIT1: HTTP access boundaries, validation, capacity, IDOR, replay/history and UI logout', async ({ page, browser, request }, info) => {
@@ -35,14 +37,15 @@ test('AUDIT1: HTTP access boundaries, validation, capacity, IDOR, replay/history
   await page.goto('/admin/alunos'); await expect(page).toHaveURL(/\/entrar\?returnTo=/);
   await login(page, 'student');
   const studentIdentity = (await privateStatus(await page.request.get('/api/v1/session'), 200)).data;
+  const studentHeaders = { ...headers, 'X-Expected-Actor': studentIdentity.userId as string };
   for (const path of ['students', 'instructors', 'bikes', 'sessions', 'reservations', 'attendance', 'settings']) await privateStatus(await page.request.get(`/api/v1/admin/${path}`), 403, 'FORBIDDEN');
-  await privateStatus(await page.request.post('/api/v1/admin/bikes', { headers, data: { label: 'TEST forbidden' } }), 403, 'FORBIDDEN');
+  await privateStatus(await page.request.post('/api/v1/admin/bikes', { headers: studentHeaders, data: { label: 'TEST forbidden' } }), 403, 'FORBIDDEN');
   const profile = (await privateStatus(await page.request.get('/api/v1/me'), 200)).data;
-  await privateStatus(await page.request.patch('/api/v1/me', { headers: { ...headers, 'If-Match': `"${profile.version}"` }, data: { role: 'admin', active: true, userId: crypto.randomUUID() } }), 422, 'VALIDATION_ERROR');
-  await privateStatus(await page.request.patch('/api/v1/me', { headers, data: { fullName: 'TEST audit' } }), 428, 'IF_MATCH_REQUIRED');
+  await privateStatus(await page.request.patch('/api/v1/me', { headers: { ...studentHeaders, 'If-Match': `"${profile.version}"` }, data: { role: 'admin', active: true, userId: crypto.randomUUID() } }), 422, 'VALIDATION_ERROR');
+  await privateStatus(await page.request.patch('/api/v1/me', { headers: studentHeaders, data: { fullName: 'TEST audit' } }), 428, 'IF_MATCH_REQUIRED');
   await privateStatus(await page.request.patch('/api/v1/me', { headers: { Origin: 'https://foreign.example' }, data: { fullName: 'TEST audit' } }), 403, 'CSRF_REJECTED');
   await privateStatus(await page.request.post('/api/v1/auth/logout', { data: {} }), 403, 'CSRF_REJECTED');
-  await privateStatus(await page.request.patch('/api/v1/me', { headers: { ...headers, 'If-Match': `"${profile.version}"` }, data: { fullName: 'X'.repeat(262145) } }), 413, 'BODY_TOO_LARGE');
+  await privateStatus(await page.request.patch('/api/v1/me', { headers: { ...studentHeaders, 'If-Match': `"${profile.version}"` }, data: { fullName: 'X'.repeat(262145) } }), 413, 'BODY_TOO_LARGE');
   for (const path of ['sessions/not-a-uuid', 'sessions?limit=101', 'sessions?limit=1&limit=2', 'sessions?from=2026-10-31', 'sessions?unknown=true']) expect((await page.request.get(`/api/v1/${path}`)).status()).toBe(422);
   await privateStatus(await page.request.post('/api/v1/auth/reset-password', { headers, data: { password: 'test-audit-new-password-123' } }), 401, 'RECOVERY_INVALID');
   const recovery = await privateStatus(await page.request.post('/api/v1/auth/recovery', { headers, data: { email: 'absent-audit@example.invalid' } }), 200);
@@ -57,25 +60,26 @@ test('AUDIT1: HTTP access boundaries, validation, capacity, IDOR, replay/history
   const adminContext = await browser.newContext({ baseURL: origin }); const admin = await adminContext.newPage();
   try {
     await login(admin, 'admin');
+    const adminHeaders = { ...headers, 'X-Expected-Actor': (await privateStatus(await admin.request.get('/api/v1/session'), 200)).data.userId as string };
     const settings = (await privateStatus(await admin.request.get('/api/v1/admin/settings'), 200)).data;
     const session = await makeSession(admin.request, state, 'HTTP capacity', 20);
     const draft = await makeSession(admin.request, state, 'private draft', 21, 'draft');
     await privateStatus(await page.request.get(`/api/v1/sessions/${draft.id}`), 404, 'NOT_FOUND');
     await privateStatus(await page.request.get(`/api/v1/sessions/${draft.id}/bikes`), 404, 'NOT_FOUND');
-    await privateStatus(await admin.request.patch('/api/v1/admin/settings', { headers: { ...headers, 'If-Match': `"${settings.version}"` }, data: { policies: { ...settings.policies, eligibility: { mode: 'restricted', maxActiveReservations: 0 } } } }), 422, 'VALIDATION_ERROR');
+    await privateStatus(await admin.request.patch('/api/v1/admin/settings', { headers: { ...adminHeaders, 'If-Match': `"${settings.version}"` }, data: { policies: { ...settings.policies, eligibility: { mode: 'restricted', maxActiveReservations: 0 } } } }), 422, 'VALIDATION_ERROR');
     const key = crypto.randomUUID();
-    const created = (await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...headers, 'Idempotency-Key': key }, data: { sessionId: session.id } }), 200)).data;
+    const created = (await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...studentHeaders, 'Idempotency-Key': key }, data: { sessionId: session.id } }), 200)).data;
     expect(created.currentResource.studentId).toBe(studentIdentity.studentId);
-    await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: session.id } }), 409, 'ALREADY_RESERVED');
-    await privateStatus(await admin.request.post('/api/v1/reservations', { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: session.id } }), 409, 'SESSION_FULL');
+    await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...studentHeaders, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: session.id } }), 409, 'ALREADY_RESERVED');
+    await privateStatus(await admin.request.post('/api/v1/reservations', { headers: { ...adminHeaders, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: session.id } }), 409, 'SESSION_FULL');
     expect((await privateStatus(await page.request.get(`/api/v1/sessions/${session.id}`), 200)).data.availability).toBe(0);
     await privateStatus(await admin.request.get(`/api/v1/reservations/${created.currentResource.id}`), 404, 'NOT_FOUND');
-    await privateStatus(await admin.request.post(`/api/v1/reservations/${created.currentResource.id}/cancel`, { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, data: {} }), 404, 'NOT_FOUND');
+    await privateStatus(await admin.request.post(`/api/v1/reservations/${created.currentResource.id}/cancel`, { headers: { ...adminHeaders, 'Idempotency-Key': crypto.randomUUID() }, data: {} }), 404, 'NOT_FOUND');
     expect((await privateStatus(await admin.request.get(`/api/v1/me/operations/${key}`), 200)).data.state).toBe('not_observed');
     const dto = (await privateStatus(await page.request.get('/api/v1/sessions'), 200)).data;
     expect(JSON.stringify(dto)).not.toMatch(/contactEmail|phone|invitedUserId|auth_revoked_before/);
-    await privateStatus(await page.request.post(`/api/v1/reservations/${created.currentResource.id}/cancel`, { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() }, data: {} }), 200);
-    const replay = (await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...headers, 'Idempotency-Key': key }, data: { sessionId: session.id } }), 200)).data;
+    await privateStatus(await page.request.post(`/api/v1/reservations/${created.currentResource.id}/cancel`, { headers: { ...studentHeaders, 'Idempotency-Key': crypto.randomUUID() }, data: {} }), 200);
+    const replay = (await privateStatus(await page.request.post('/api/v1/reservations', { headers: { ...studentHeaders, 'Idempotency-Key': key }, data: { sessionId: session.id } }), 200)).data;
     expect(replay.replayed).toBe(true); expect(replay.currentResource.status).toBe('cancelled');
     expect((await privateStatus(await page.request.get(`/api/v1/sessions/${session.id}`), 200)).data.availability).toBe(1);
     expect((await privateStatus(await page.request.get('/api/v1/me/reservations?history=true'), 200)).data.items.some((item: { id: string }) => item.id === created.currentResource.id)).toBe(true);

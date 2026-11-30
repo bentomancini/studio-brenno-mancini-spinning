@@ -45,6 +45,9 @@ describe('frontend booking safety, read models and navigation', () => {
   test('returnTo is an allowlist with role-aware fallback, never query/protocol-relative/backslash URLs', () => {
     expect(safeReturnTo(`/aluno/aulas/${sessionId}`)).toBe(`/aluno/aulas/${sessionId}`);
     expect(safeReturnTo('/admin/presencas', 'admin')).toBe('/admin/presencas'); expect(safeReturnTo('/admin', 'student')).toBe('/aluno');
+    // Plans and payments pages return to themselves after login; students never reach admin pages.
+    expect(safeReturnTo('/aluno/planos')).toBe('/aluno/planos'); expect(safeReturnTo('/admin/pagamentos', 'admin')).toBe('/admin/pagamentos');
+    expect(safeReturnTo('/admin/pagamentos', 'student')).toBe('/aluno');
     for (const value of ['//evil.example', '/\\evil', '/api/v1/auth/logout', '/aluno?next=evil', '/aluno/%2f%2fevil', 'https://evil.example', ['bad']]) expect(safeReturnTo(value)).toBe('/aluno');
   });
   test('calendar arithmetic crosses month/year boundaries and formats real zones', () => {

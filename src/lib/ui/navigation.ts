@@ -1,4 +1,4 @@
-const fixed = new Set(['/aluno', '/aluno/agenda', '/aluno/reservas', '/aluno/historico', '/aluno/perfil', '/admin', '/admin/alunos', '/admin/instrutores', '/admin/agenda', '/admin/bicicletas', '/admin/reservas', '/admin/presencas', '/admin/configuracoes']);
+const fixed = new Set(['/aluno', '/aluno/agenda', '/aluno/reservas', '/aluno/historico', '/aluno/planos', '/aluno/perfil', '/admin', '/admin/pagamentos', '/admin/alunos', '/admin/instrutores', '/admin/agenda', '/admin/bicicletas', '/admin/reservas', '/admin/presencas', '/admin/configuracoes']);
 export function safeReturnTo(value: unknown, role: 'student' | 'admin' = 'student'): string {
   const fallback = role === 'admin' ? '/admin' : '/aluno';
   if (typeof value !== 'string' || /[?#\\\s%]/.test(value)) return fallback;
