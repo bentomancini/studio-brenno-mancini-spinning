@@ -33,7 +33,7 @@ jobs:
   browser:
     name: Chromium UI and actor-boundary regressions
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -49,7 +49,8 @@ jobs:
         run: npx --no-install playwright install --with-deps chromium
       - run: npm run build
       - name: All public, product, QA and independent audit browser tests
-        run: npx --no-install playwright test --config tests/browser/all.config.ts
+        # One fresh harness database per spec file: specs share seeded data.
+        run: npm run test:browser:all
       - name: Failure-only browser evidence (synthetic test data)
         if: failure()
         uses: actions/upload-artifact@v4

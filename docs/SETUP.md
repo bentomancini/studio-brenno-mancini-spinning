@@ -118,3 +118,19 @@ npm run test:provider
 ```
 
 Cria identidades `example.invalid` de teste, usa Admin local para confirmar e gerar OTP real, valida BFF, sessão, logout contra RPC direta e reset. Não verifica SMTP delivery, não apaga histórico/identidade com hard delete e não é executado implicitamente por `npm test`. Ao terminar, descartar/resetar **somente** esse stack local. Dados/identidades de produção não são necessários nem permitidos para esses testes.
+
+## Migrations em produção (Supabase)
+
+O push para o GitHub publica o código na Vercel, mas **não** altera o banco. Cada arquivo novo em `supabase/migrations/` precisa ser aplicado uma vez, em ordem de nome, pelo SQL Editor do Supabase (ou `supabase db push` com a CLI vinculada), **antes** de publicar o código que depende dele.
+
+| Migration | Situação |
+|---|---|
+| `202611290001_plans.sql` | Planos e pagamentos Pix. Aplicada em 29/11/2026. |
+| `202611290002_timezone_lookup_once.sql` | Valida o fuso uma vez por transação. Séries semanais longas passavam do limite de 8 s do Supabase. |
+| `202611300001_restrict_function_owner.sql` | SEC-01: funções e tabelas privadas passam ao papel restrito `studio_owner`. Tem autoteste interno; se o Supabase recusar algo, nada é aplicado. **Rode de novo ao fim de toda migration futura** que crie objetos em `app_private` ou RPCs `studio_*`: ela é idempotente e reatribui o dono. |
+
+Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava.
+
+## Testes de navegador completos
+
+`npm run test:browser` roda a suíte principal. `npm run test:browser:all` roda **todos** os arquivos de `tests/browser`, cada um com um banco de teste novo, porque os testes compartilham a aula, a bicicleta e as contas de teste e alteram esse estado. O CI usa `test:browser:all`.

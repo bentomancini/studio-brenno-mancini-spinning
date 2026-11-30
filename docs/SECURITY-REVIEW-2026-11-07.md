@@ -64,3 +64,8 @@ Testes verificam proprietário, ausência de associação dos papéis de API ao 
 - Não se afirma execução de toda a suíte visual de CI: apenas os cenários acima.
 - Imagens do README são capturas públicas locais, sem sessão ou dados de alunos.
 - `AUDIT.md` e `VERIFICATION.md` permanecem históricos; seus totais não substituem este relatório.
+
+## Atualização 30/11/2026
+
+- **SEC-01:** o arquivo da migration original não estava no repositório e nunca foi aplicado em produção (funções com dono `postgres`, confirmado no banco). Recriada como `supabase/migrations/202611300001_restrict_function_owner.sql`, com autoteste que impersona `studio_owner` e aborta a transação se o papel não enxergar todas as linhas de `auth.users`/`auth.sessions`. Testes em `tests/integration/timezone.test.ts` e `database.test.ts` verificam dono, atributos do papel e ausência de associação dos papéis de API. Aplicação em produção pendente do operador.
+- **SEC-03:** resolvido sem `--force`: ESLint 10.16.0 e typescript-eslint 8.74.0 trazem minimatch 11.0.9. `npm audit` completo: 0 vulnerabilidades.
