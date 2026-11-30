@@ -7,6 +7,7 @@ import { env } from './env';
 import { cookieName } from './supabase';
 import { rpc } from './rpc';
 import { ApiError } from './errors';
+import { isAllowedAdminEmail } from './admins';
 import { loginHref } from '@/lib/ui/navigation';
 
 // Proxy refreshes HttpOnly cookies. RSC is deliberately read-only; no cookie writes
@@ -29,8 +30,7 @@ export async function pageIdentity(admin: boolean, path: string): Promise<Sessio
   if ('failure' in checked) { if (checked.failure instanceof ApiError && checked.failure.status === 401) redirect(loginHref(path)); throw checked.failure; }
   const identity = checked.value;
   if (identity.userId !== data.user.id) redirect(loginHref(path));
-  const email = data.user.email?.toLowerCase();
-  const isAllowedAdmin = email === 'bentomancini@gmail.com' || (config.APP_ENV === 'test' && email?.endsWith('@example.invalid'));
+  const isAllowedAdmin = isAllowedAdminEmail(data.user.email, config.APP_ENV);
   if (admin && (identity.role !== 'admin' || !isAllowedAdmin)) throw new ApiError(403, 'FORBIDDEN');
   return identity;
 }

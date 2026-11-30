@@ -6,6 +6,7 @@ import type { SessionIdentity } from '@/contracts';
 import { ApiError } from '@/lib/server/errors';
 import { env } from '@/lib/server/env';
 import { rpc } from '@/lib/server/rpc';
+import { isAllowedAdminEmail } from '@/lib/server/admins';
 import { authAdminClient, clearAuthCookies, serverClient, type AuthScope } from '@/lib/server/supabase';
 
 export async function authenticated(admin = false) {
@@ -15,7 +16,7 @@ export async function authenticated(admin = false) {
   const identity = await rpc<SessionIdentity>(client, 'studio_session', { p_action: 'check' });
   if (identity.userId !== data.user.id) throw new ApiError(401, 'UNAUTHENTICATED');
   const email = data.user.email?.toLowerCase();
-  const isAllowedAdmin = email === 'bentomancini@gmail.com' || (env().APP_ENV === 'test' && email?.endsWith('@example.invalid'));
+  const isAllowedAdmin = isAllowedAdminEmail(email, env().APP_ENV);
   if (admin && (identity.role !== 'admin' || !isAllowedAdmin)) throw new ApiError(403, 'FORBIDDEN');
   return { client, identity, user: data.user };
 }
