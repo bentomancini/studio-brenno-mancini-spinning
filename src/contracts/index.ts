@@ -3,7 +3,8 @@ import { z } from 'zod';
 export const uuid = z.uuid();
 const name = z.string().trim().min(1).max(120);
 const email = z.email().max(254).transform(v => v.toLowerCase());
-const password = z.string().min(12).max(128);
+// 6 is the lowest minimum Supabase Auth accepts; keep both in sync.
+const password = z.string().min(6).max(128);
 const phone = z.string().trim().max(32).nullable();
 export const credentials = z.strictObject({ email, password: z.string().min(1).max(128) });
 export const signup = z.strictObject({ email, password, fullName: name });
