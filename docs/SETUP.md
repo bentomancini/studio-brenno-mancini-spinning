@@ -126,8 +126,8 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | Migration | Situação |
 |---|---|
 | `202611290001_plans.sql` | Planos e pagamentos Pix. Aplicada em 29/11/2026. |
-| `202611290002_timezone_lookup_once.sql` | Valida o fuso uma vez por transação. Séries semanais longas passavam do limite de 8 s do Supabase. |
-| `202611300001_restrict_function_owner.sql` | SEC-01: funções e tabelas privadas passam ao papel restrito `studio_owner`. Tem autoteste interno; se o Supabase recusar algo, nada é aplicado. **Rode de novo ao fim de toda migration futura** que crie objetos em `app_private` ou RPCs `studio_*`: ela é idempotente e reatribui o dono. |
+| `202611290002_timezone_lookup_once.sql` | Valida o fuso uma vez por transação. Séries semanais longas passavam do limite de 8 s do Supabase. Aplicada em 30/11/2026. |
+| `202611300001_restrict_function_owner.sql` | SEC-01: funções e tabelas privadas passam ao papel restrito `studio_owner`. No Supabase gerenciado (Auth com RLS) ela não altera nada e emite um NOTICE: risco aceito, ver a revisão de segurança. Onde for aplicável, tem autoteste interno; se algo falhar, nada é aplicado. **Rode de novo ao fim de toda migration futura** que crie objetos em `app_private` ou RPCs `studio_*`: ela é idempotente e reatribui o dono. |
 
 Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava.
 
