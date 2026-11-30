@@ -24,7 +24,14 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      # Native PostgreSQL integration tests run on Linux. On hosted Windows
+      # runners the disposable cluster never starts (the runner user is an
+      # administrator, which PostgreSQL refuses), so every integration suite
+      # timed out in its setup hook. Windows still covers unit tests and build.
+      - if: runner.os == 'Linux'
+        run: npm test
+      - if: runner.os == 'Windows'
+        run: npm run test:unit
       - run: npm run build
       - run: npm run test:runtime
       - run: npm audit --omit=dev --audit-level=moderate
