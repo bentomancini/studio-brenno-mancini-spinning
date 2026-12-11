@@ -37,6 +37,16 @@ Refinamento do visual existente (mesma paleta, fontes e componentes), pensado pa
 - **Regras confirmadas pelo dono**: prazo de cancelamento de 200 min; falta sem cancelar desconta a aula do pacote (comportamento atual do servidor; a interface não promete devolução nesse caso).
 - **PWA**: `icon-maskable-512.png` (marca a 72% sobre o próprio fundo) declarado com `purpose: 'maskable'`, mantendo os ícones `any`.
 
+## Notificações (push e e-mail)
+
+- **Perfil → Notificações** (`notification-settings.tsx`): explica o que é avisado; "Avisos no celular" pede permissão **só após o toque** em "Ativar notificações", assina com a chave VAPID pública de `GET /notifications/vapid-public-key` (lida em runtime) e envia `PushSubscription.toJSON()` a `POST /me/notifications/push`. "Desativar" remove no servidor e depois cancela a assinatura local. "Ativadas neste aparelho" vem de `pushManager.getSubscription()` (o contador do servidor é por usuário, não por aparelho).
+- Estados (`lib/ui/push.ts`): sem suporte; permissão negada; iPhone/iPad fora do app instalado (instrução de "Adicionar à Tela de Início"; iPadOS com UA de Mac é detectado por toque); servidor sem VAPID → "Em breve". Assinatura feita com outra chave VAPID é refeita.
+- "Lembrete por e-mail 2h antes da aula": interruptor (`role="switch"`) com `PATCH /me/notifications`; aviso de aula cancelada sempre vai por e-mail.
+- Convite leve na aula reservada ("Quer receber um lembrete no celular 2h antes? Ativar") só quando o push é suportado, permissão `default` e sem assinatura; leva ao Perfil, nunca pede permissão sozinho; "Agora não" fica lembrado no aparelho.
+- `public/sw.js`: `push` mostra `{title, body, url}` (ícone `/icon-192.png`, `tag` = caminho de destino); `notificationclick` foca uma aba do app ou abre a URL — só URLs da própria origem. Regras de cache inalteradas (nada de `/api` nem páginas privadas).
+- Admin: a confirmação de cancelar aula diz que os alunos são avisados automaticamente por e-mail/celular; o WhatsApp fica como reforço opcional.
+- Testes: o harness gera um par VAPID **efêmero** a cada execução (`web-push.generateVAPIDKeys`, nunca commitado; `HARNESS_PUSH=off` desliga) e encaminha `studio_notifications_me`. O spec simula `Notification`/`PushManager` (Chromium headless sempre informa `Notification.permission = 'denied'`) e confere a inscrição gravada no servidor.
+
 ## Segurança da intenção de reserva
 
 `operations.tsx` e `lib/ui/intent.ts` criam uma UUID por intenção antes do envio. `sessionStorage` guarda somente IDs/chave/ação, em envelope vinculado ao UUID do ator, com validação estrita. Nenhuma senha, token, e-mail, nome ou DTO privado é persistido. Logout limpa a intenção. A recuperação sobrevive à navegação/reload **na mesma aba**, não promete sobreviver ao encerramento da aba ou limpeza do armazenamento.
