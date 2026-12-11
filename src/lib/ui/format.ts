@@ -24,3 +24,29 @@ export function weekStart(value: string) { const day = new Date(`${value}T12:00:
 export function browserRange(day: string, days = 1) { return { from: new Date(`${day}T00:00:00`).toISOString(), to: new Date(`${shiftDate(day, days)}T00:00:00`).toISOString() }; }
 export function browserTimezone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 export function dateInZone(value: string, zone: string) { return formatter('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)); }
+
+// Compact labels for small screens: "Sáb 12/12", "Sáb 12/12, 18:00".
+export function weekdayShort(value: string, zone: string) {
+  const label = formatter('pt-BR', { timeZone: zone, weekday: 'short' }).format(new Date(value)).replace('.', '');
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+export function dayMonth(value: string, zone: string) { return formatter('pt-BR', { timeZone: zone, day: '2-digit', month: '2-digit' }).format(new Date(value)); }
+export function shortDay(value: string, zone: string) { return `${weekdayShort(value, zone)} ${dayMonth(value, zone)}`; }
+export function shortDateTime(value: string, zone: string) { return `${shortDay(value, zone)}, ${timeLabel(value, zone)}`; }
+// "Sáb 12/12 · 18:00–18:45 · Brenno · 3 de 5 vagas"
+export function sessionSummary(session: SessionDTO) {
+  const spots = session.sessionStatus === 'published' ? ` · ${session.availability} de ${session.capacity} ${session.capacity === 1 ? 'vaga' : 'vagas'}` : '';
+  return `${shortDay(session.startsAt, session.timezone)} · ${timeLabel(session.startsAt, session.timezone)}–${timeLabel(session.endsAt, session.timezone)} · ${session.instructor.name}${spots}`;
+}
+// Wall-clock "YYYY-MM-DDTHH:mm" of an instant in a zone, for datetime-local inputs.
+export function zonedDateTime(value: string, zone: string) {
+  const parts = Object.fromEntries(formatter('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+// Fields that the API may send before the shared contract is updated.
+export function cancelDeadline(session: SessionDTO): string | null { return (session as SessionDTO & { cancelUntil?: string | null }).cancelUntil ?? null; }
+export function bikeLabelOf(reservation: { bikeId: string | null }, bikes?: { id: string; label: string }[]): string | null {
+  const label = (reservation as { bikeLabel?: string | null }).bikeLabel;
+  if (label) return label;
+  return reservation.bikeId ? bikes?.find(bike => bike.id === reservation.bikeId)?.label ?? null : null;
+}
