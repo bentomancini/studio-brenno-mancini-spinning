@@ -123,3 +123,4 @@ export const pushSubscriptionRemove = z.strictObject({ endpoint: z.string().min(
 export const notificationPrefsUpdate = z.strictObject({ emailReminders: z.boolean() });
 export type NotificationPrefsDTO = { emailReminders: boolean; pushSubscriptions: number };
 export type VapidPublicKeyDTO = { publicKey: string };
+export * from './notifications-extra';

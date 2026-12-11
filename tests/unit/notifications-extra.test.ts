@@ -1,0 +1,123 @@
+// Texts and sending of the notices added by 202612110002 (fakes only, nothing leaves the machine).
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { buildMessage, dayMonthLabel, type ClaimedItem, type ClaimedPayment } from '@/lib/server/notifications/messages';
+import { sendPush, type PushSend } from '@/lib/server/notifications/channels';
+import { runDispatch, type DispatchRpc } from '@/lib/server/notifications/dispatcher';
+import { afterReservationCancel } from '@/lib/server/waitlist';
+import { classMessageInput, notificationTopics } from '@/contracts';
+
+const origin = 'https://studio.example.invalid';
+const now = new Date('2026-12-12T19:00:00Z');
+const classId = randomUUID();
+const session = { id: classId, title: 'Spin <b>&</b> Co', startsAt: '2026-12-12T21:00:00Z', timezone: 'America/Sao_Paulo', cancelUntil: null };
+const pack: ClaimedPayment = { id: randomUUID(), planName: 'Pacote 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5, startsAt: '2026-12-11T12:00:00Z', expiresAt: '2027-01-10T12:00:00Z', method: 'pix' };
+const monthly: ClaimedPayment = { ...pack, planName: 'Mensal ilimitado', kind: 'period', classCredits: null, creditsLeft: null };
+const endpoint = 'https://fcm.googleapis.com/fcm/send/test-device';
+function item(overrides: Partial<ClaimedItem>): ClaimedItem {
+  return { id: randomUUID(), kind: 'class_reminder', attempt: 1, emailPending: true, pushPending: true,
+    recipient: { name: 'Maria Silva', email: 'maria@example.invalid', emailOptOut: false },
+    session: null, bikeLabel: null, charge: null, payment: null, message: null, push: [{ endpoint, p256dh: 'k', auth: 'a' }], ...overrides };
+}
+beforeEach(() => {
+  vi.stubEnv('APP_ENV', 'test'); vi.stubEnv('APP_ORIGIN', 'http://localhost:3000'); vi.stubEnv('SUPABASE_URL', 'http://127.0.0.1:54321'); vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'test-key-placeholder');
+  for (const name of ['BREVO_API_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']) vi.stubEnv(name, '');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+describe('payment notices', () => {
+  test('dates of plans are shown in the Studio zone', () => {
+    expect(dayMonthLabel('2027-01-10T02:30:00Z', 'America/Sao_Paulo')).toBe('09/01');
+    expect(dayMonthLabel('2027-01-10T12:00:00Z', 'America/Sao_Paulo')).toBe('10/01');
+  });
+  test('payment_confirmed: plan and validity, classes for packs, "Plano liberado" for courtesy', () => {
+    const paid = buildMessage(item({ kind: 'payment_confirmed', payment: pack }), origin, now);
+    expect(paid.push).toEqual({ title: 'Pagamento confirmado', body: 'Pagamento confirmado! Seu plano Pacote 5 aulas está ativo até 10/01. Você tem 5 aulas.', url: '/aluno/planos' });
+    expect(paid.subject).toBe('Pagamento confirmado: Pacote 5 aulas');
+    expect(paid.text).toContain(`${origin}/aluno/planos`);
+    expect(paid.html).toContain('Olá, Maria!');
+    expect(buildMessage(item({ kind: 'payment_confirmed', payment: { ...pack, creditsLeft: 1 } }), origin, now).push.body).toContain('Você tem 1 aula.');
+    expect(buildMessage(item({ kind: 'payment_confirmed', payment: monthly }), origin, now).push.body).toBe('Pagamento confirmado! Seu plano Mensal ilimitado está ativo até 10/01.');
+    const courtesy = buildMessage(item({ kind: 'payment_confirmed', payment: { ...monthly, method: 'courtesy' } }), origin, now);
+    expect(courtesy.push).toMatchObject({ title: 'Plano liberado', body: 'Plano liberado! Seu plano Mensal ilimitado está ativo até 10/01.' });
+    expect(courtesy.subject).toBe('Plano liberado: Mensal ilimitado');
+    // Before 202612110001 there is no method: a normal confirmation.
+    expect(buildMessage(item({ kind: 'payment_confirmed', payment: { ...pack, method: null } }), origin, now).push.title).toBe('Pagamento confirmado');
+  });
+  test('plan_expiring: due date, classes left for packs, opt-out note', () => {
+    const due = { ...pack, expiresAt: '2026-12-14T15:00:00Z', creditsLeft: 3 };
+    const message = buildMessage(item({ kind: 'plan_expiring', payment: due }), origin, now);
+    expect(message.push).toEqual({ title: 'Plano vencendo', body: 'Seu plano Pacote 5 aulas vence em 14/12 (3 aulas restantes). Renove pelo app para não ficar sem aulas.', url: '/aluno/planos' });
+    expect(message.subject).toBe('Seu plano Pacote 5 aulas vence em 14/12');
+    expect(message.html).toContain('desative-os no seu perfil');
+    expect(buildMessage(item({ kind: 'plan_expiring', payment: { ...due, creditsLeft: 1 } }), origin, now).push.body).toContain('(1 aula restante)');
+    expect(buildMessage(item({ kind: 'plan_expiring', payment: { ...monthly, expiresAt: due.expiresAt } }), origin, now).push.body)
+      .toBe('Seu plano Mensal ilimitado vence em 14/12. Renove pelo app para não ficar sem aulas.');
+  });
+});
+
+describe('class notices', () => {
+  test('waitlist_spot: class, date and first-come rule; link to the class', () => {
+    const message = buildMessage(item({ kind: 'waitlist_spot', session }), origin, now);
+    expect(message.push).toEqual({ title: 'Abriu vaga!', body: 'Abriu vaga na aula Spin <b>&</b> Co de sáb 12/12, 18:00. Reserve rápido pelo app: a vaga é de quem reservar primeiro.', url: `/aluno/aulas/${classId}` });
+    expect(message.subject).toBe('Abriu vaga: Spin <b>&</b> Co (sáb 12/12, 18:00)');
+    expect(message.html).not.toContain('<b>&</b>'); expect(message.html).toContain('Spin &lt;b&gt;&amp;&lt;/b&gt; Co');
+    expect(message.text).toContain(`${origin}/aluno/aulas/${classId}`);
+  });
+  test('class_message: title with class and date, escaped lines, short push body', () => {
+    const text = 'Tragam <garrafinha> de água.\n\nAté sábado!';
+    const message = buildMessage(item({ kind: 'class_message', session, message: { text } }), origin, now);
+    expect(message.subject).toBe('Recado do Studio — Spin <b>&</b> Co (sáb 12/12, 18:00)');
+    expect(message.push).toEqual({ title: 'Recado do Studio — Spin <b>&</b> Co (sáb 12/12, 18:00)', body: 'Tragam <garrafinha> de água. Até sábado!', url: `/aluno/aulas/${classId}` });
+    expect(message.html).toContain('Tragam &lt;garrafinha&gt; de água.'); expect(message.html).not.toContain('<garrafinha>');
+    expect(message.text).toContain('Tragam <garrafinha> de água.\n\nAté sábado!');
+    const long = buildMessage(item({ kind: 'class_message', session, message: { text: 'a'.repeat(500) } }), origin, now);
+    expect(long.push.body).toHaveLength(300); expect(long.push.body.endsWith('…')).toBe(true);
+  });
+  test('missing data or an unknown kind throws (the dispatcher closes such items)', () => {
+    expect(() => buildMessage(item({ kind: 'payment_confirmed' }), origin, now)).toThrow();
+    expect(() => buildMessage(item({ kind: 'waitlist_spot' }), origin, now)).toThrow();
+    expect(() => buildMessage(item({ kind: 'surprise' as ClaimedItem['kind'], session }), origin, now)).toThrow();
+  });
+});
+
+describe('sending', () => {
+  test('a spot notice is urgent and short-lived on push', async () => {
+    const send = vi.fn<PushSend>(async () => ({}));
+    const config = { publicKey: 'test-public', privateKey: 'test-private', subject: 'mailto:test@example.invalid' };
+    const spot = item({ kind: 'waitlist_spot', session });
+    await sendPush(spot, buildMessage(spot, origin, now), config, send);
+    expect(send.mock.calls[0][2]).toMatchObject({ TTL: 3600, urgency: 'high' });
+    const paid = item({ kind: 'payment_confirmed', payment: pack });
+    await sendPush(paid, buildMessage(paid, origin, now), config, send);
+    expect(send.mock.calls[1][2]).toMatchObject({ TTL: 86400, urgency: 'normal' });
+  });
+  test('a malformed item is acknowledged as skipped and never blocks the batch', async () => {
+    const good = item({ kind: 'payment_confirmed', payment: pack, push: [] }); const bad = item({ kind: 'payment_confirmed', payment: null });
+    let claims = 0;
+    const rpc = vi.fn<DispatchRpc>(async (_name, args) => ({ data: args.p_action === 'claim' ? { items: claims++ === 0 ? [bad, good] : [] } : { acked: 2 }, error: null }));
+    const counts = await runDispatch({ rpc, origin, budgetMs: 20000 });
+    expect(counts).toMatchObject({ claimed: 2 });
+    const ackCall = rpc.mock.calls.find(([, args]) => args.p_action === 'ack')!;
+    const acks = (ackCall[1].p_body as { items: Record<string, unknown>[] }).items;
+    expect(acks.find(a => a.id === bad.id)).toEqual({ id: bad.id, email: 'skipped', push: 'skipped', error: 'message:invalid', okEndpoints: [], goneEndpoints: [] });
+    expect(acks.find(a => a.id === good.id)).toMatchObject({ email: 'skipped', push: 'skipped' }); // unconfigured providers in tests
+  });
+  test('after a cancellation the dispatcher runs at once, but not for replays or rejections', async () => {
+    const dispatch = vi.fn(async () => null);
+    const applied = { outcome: 'applied', replayed: false };
+    expect(await afterReservationCancel(applied, dispatch)).toBe(applied);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    await afterReservationCancel({ outcome: 'applied', replayed: true }, dispatch);
+    await afterReservationCancel({ outcome: 'rejected' }, dispatch);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('contracts: class message text is trimmed and limited; every notice kind is listed', () => {
+  expect(classMessageInput.parse({ text: '  Olá turma  ' })).toEqual({ text: 'Olá turma' });
+  expect(classMessageInput.safeParse({ text: '   oi  ' }).success).toBe(false);
+  expect(classMessageInput.safeParse({ text: 'a'.repeat(501) }).success).toBe(false);
+  expect(classMessageInput.safeParse({ text: 'Olá turma', extra: true }).success).toBe(false);
+  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message']);
+});

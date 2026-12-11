@@ -10,6 +10,7 @@ import { authenticated, authRateLimit, establish, grantRecovery, logout, resetWi
 import { bookingCommand } from '@/modules/bookings/service';
 import { dispatchSoon } from './notifications';
 import { pushConfig } from './notifications/channels';
+import { afterReservationCancel, NOT_HANDLED, waitlistRoutes } from './waitlist';
 
 export function parseQuery(request: Request, allowed: string[]) {
   const search = new URL(request.url).searchParams;
@@ -86,6 +87,8 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   const read = (resource: string, resourceId: string | null = null, query: unknown = {}) => rpc(client, 'studio_read', { p_resource: resource, p_id: resourceId, p_query: query });
   const command = (action: string, input: unknown, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_command', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor }, true);
   if (path.length === 1 && path[0] === 'session' && method === 'GET') return identity;
+  const extra = await waitlistRoutes(request, path, { client, userId: identity.userId });
+  if (extra !== NOT_HANDLED) return extra;
   if (path.length === 1 && path[0] === 'me') {
     if (method === 'GET') return { ...await read('me'), email: user.email ?? null };
     if (method === 'PATCH') return { ...await command('me.update', await body(request, C.profileUpdate), null, version(request)), email: user.email ?? null };
@@ -120,7 +123,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   if (path[0] === 'reservations') {
     if (path.length === 1 && method === 'POST') return bookingCommand(client, 'reserve', await body(request, C.reservationCreate), key(request), boundActor!);
     if (path.length === 2 && method === 'GET') return read('reservations', id(path[1]));
-    if (path.length === 3 && path[2] === 'cancel' && method === 'POST') return bookingCommand(client, 'cancel', await emptyBody(request), key(request), boundActor!, id(path[1]));
+    if (path.length === 3 && path[2] === 'cancel' && method === 'POST') return afterReservationCancel(await bookingCommand(client, 'cancel', await emptyBody(request), key(request), boundActor!, id(path[1])));
   }
   if (admin) {
     const resource = path[1];
@@ -156,7 +159,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       if (resource === 'reservations' && path.length === 2 && method === 'POST') return bookingCommand(client, 'admin.reserve', await body(request, C.adminReservationCreate), key(request), boundActor!);
       if (resource === 'reservations' && path.length === 3 && method === 'GET') return read('admin.reservations', id(path[2]));
       if (resource === 'reservations' && path.length === 4) {
-        if (path[3] === 'cancel' && method === 'POST') return bookingCommand(client, 'admin.cancel', await emptyBody(request), key(request), boundActor!, id(path[2]));
+        if (path[3] === 'cancel' && method === 'POST') return afterReservationCancel(await bookingCommand(client, 'admin.cancel', await emptyBody(request), key(request), boundActor!, id(path[2])));
         if (path[3] === 'attendance' && method === 'PUT') return command('admin.attendance.mark', await body(request, C.attendanceMark), id(path[2]), version(request));
         if (path[3] === 'attendance' && method === 'DELETE') return command('admin.attendance.clear', await emptyBody(request), id(path[2]), version(request));
       }
@@ -197,6 +200,8 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
           : await command(`admin.${resource}.archive`, await emptyBody(request), id(path[2]), version(request));
         // A cancelled class queued notices in the same transaction: send them now (best effort).
         if (resource === 'sessions' && result.sessionStatus === 'cancelled') await dispatchSoon();
+        // More capacity in a full class may have queued waitlist notices.
+        else if (resource === 'sessions' && method === 'PATCH' && result.sessionStatus === 'published' && Number(result.availability) > 0) await dispatchSoon();
         return result;
       }
     }

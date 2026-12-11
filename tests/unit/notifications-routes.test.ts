@@ -69,7 +69,7 @@ test('cancelling a class dispatches notices right away; other admin deletes do n
   const response = await api(`admin/sessions/${classId}`, 'DELETE', {}, { 'if-match': '"1"' });
   expect(response.status).toBe(200);
   expect((await response.json()).data).toMatchObject({ sessionStatus: 'cancelled' });
-  expect(fakes.admin.rpc).toHaveBeenCalledWith('studio_notifications_dispatch', { p_action: 'claim', p_body: { limit: 50 } });
+  expect(fakes.admin.rpc).toHaveBeenCalledWith('studio_notifications_dispatch', { p_action: 'claim', p_body: { limit: 50, kinds: expect.arrayContaining(['session_cancelled', 'class_reminder']) } });
   fakes.admin.rpc.mockClear();
   expect((await api(`admin/bikes/${randomUUID()}`, 'DELETE', {}, { 'if-match': '"1"' })).status).toBe(200);
   expect(fakes.admin.rpc).not.toHaveBeenCalled();
