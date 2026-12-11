@@ -4,8 +4,10 @@ import { useState, type FormEvent } from 'react';
 import { credentials, signup, recovery, resetPassword, type SessionIdentity } from '@/contracts';
 import { api, errorMessage, RequestError } from '@/lib/ui/api';
 import { safeReturnTo } from '@/lib/ui/navigation';
+import { TERMS_VERSION } from '@/lib/ui/types-v2';
 import { Brand, Button, Field, focusInvalid, Notice, Password } from './ui';
 import styles from './studio.module.css';
+import v2 from './v2.module.css';
 
 type AuthMode = 'login' | 'signup' | 'recovery' | 'reset';
 const content = {
@@ -14,9 +16,9 @@ const content = {
   recovery: { title: 'Recupere seu acesso', description: 'Informe seu e-mail para solicitar instruções de recuperação.', button: 'Solicitar recuperação', endpoint: 'recovery' },
   reset: { title: 'Defina sua nova senha', description: 'Use o link de recuperação recebido neste navegador. A validação é feita com segurança pelo servidor.', button: 'Salvar nova senha', endpoint: 'reset-password' },
 };
-const validationCopy: Record<string, string> = { email: 'Informe um e-mail válido.', fullName: 'Informe seu nome (até 120 caracteres).', password: 'A senha deve ter de 6 a 128 caracteres.', confirmation: 'As senhas precisam ser iguais.' };
+const validationCopy: Record<string, string> = { email: 'Informe um e-mail válido.', fullName: 'Informe seu nome (até 120 caracteres).', password: 'A senha deve ter de 6 a 128 caracteres.', confirmation: 'As senhas precisam ser iguais.', acceptTerms: 'Para criar a conta, marque que você leu e aceita as regras e a privacidade.', termsVersion: 'Atualize a página e marque o aceite de novo.' };
 export function AuthScreen({ mode, returnTo, result }: { mode: AuthMode; returnTo?: string; result?: string }) {
-  const [values, setValues] = useState({ email: '', fullName: '', password: '', confirmation: '' });
+  const [values, setValues] = useState({ email: '', fullName: '', password: '', confirmation: '' }); const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({}); const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false); const [success, setSuccess] = useState(false); const [sentTo, setSentTo] = useState(''); const copy = content[mode];
   const checkEmail = mode === 'signup' && success;
@@ -29,12 +31,15 @@ export function AuthScreen({ mode, returnTo, result }: { mode: AuthMode; returnT
     const parsed = schema.safeParse(input);
     const fieldErrors = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map(issue => [String(issue.path[0]), mode === 'login' && issue.path[0] === 'password' ? 'Informe sua senha.' : validationCopy[String(issue.path[0])]]));
     if (mode === 'reset' && values.confirmation !== values.password) fieldErrors.confirmation = validationCopy.confirmation;
+    if (mode === 'signup' && !accepted) fieldErrors.acceptTerms = validationCopy.acceptTerms;
     setErrors(fieldErrors); if (Object.keys(fieldErrors).length || !parsed.success) { focusInvalid(form); return; }
     setBusy(true);
     try {
-      const data = await api<SessionIdentity | { accepted: true }>(`auth/${copy.endpoint}`, { method: 'POST', body: parsed.data });
+      // Cadastro leva o aceite das Regras + Privacidade na versão atual.
+      const payload = mode === 'signup' ? { ...parsed.data, acceptTerms: true, termsVersion: TERMS_VERSION } : parsed.data;
+      const data = await api<SessionIdentity | { accepted: true }>(`auth/${copy.endpoint}`, { method: 'POST', body: payload });
       if (mode === 'login' && 'role' in data) { setValues({ email: '', fullName: '', password: '', confirmation: '' }); window.location.assign(safeReturnTo(returnTo, data.role)); return; }
-      setSentTo('email' in parsed.data ? parsed.data.email : ''); setSuccess(true); setValues({ email: '', fullName: '', password: '', confirmation: '' });
+      setSentTo('email' in parsed.data ? parsed.data.email : ''); setSuccess(true); setValues({ email: '', fullName: '', password: '', confirmation: '' }); setAccepted(false);
     } catch (error) {
       setError(error);
       if (error instanceof RequestError && error.fieldErrors) { setErrors(Object.fromEntries(Object.keys(error.fieldErrors).map(field => [field, validationCopy[field] ?? 'Confira este campo.']))); focusInvalid(form); }
@@ -46,6 +51,7 @@ export function AuthScreen({ mode, returnTo, result }: { mode: AuthMode; returnT
       {mode !== 'reset' && <Field label="E-mail" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required maxLength={254} value={values.email} onChange={set('email')} error={errors.email} />}
       {mode !== 'recovery' && <Password label={mode === 'reset' ? 'Nova senha' : 'Senha'} name="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required minLength={mode === 'login' ? 1 : 6} maxLength={128} value={values.password} onChange={set('password')} error={errors.password} hint={mode !== 'login' ? 'Use de 6 a 128 caracteres. Você pode colar uma senha do seu gerenciador.' : undefined} />}
       {mode === 'reset' && <Password label="Confirme a nova senha" name="confirmation" autoComplete="new-password" required minLength={6} maxLength={128} value={values.confirmation} onChange={set('confirmation')} error={errors.confirmation} />}
+      {mode === 'signup' && <div className="field"><label className={v2.termsCheck} data-invalid={!!errors.acceptTerms || undefined}><input type="checkbox" name="acceptTerms" checked={accepted} onChange={event => { setAccepted(event.target.checked); setErrors({ ...errors, acceptTerms: '' }); }} aria-invalid={!!errors.acceptTerms || undefined} aria-describedby={errors.acceptTerms ? 'accept-terms-error' : undefined} /><span>Li e aceito as <Link href="/regras" target="_blank">Regras do Studio</Link> e a <Link href="/privacidade" target="_blank">Política de Privacidade</Link>.</span></label>{errors.acceptTerms && <p id="accept-terms-error" className="field-error">{errors.acceptTerms}</p>}</div>}
       {mode === 'login' && <Link href="/recuperar-senha">Esqueci minha senha</Link>}
       {error !== undefined && <div id="auth-feedback" tabIndex={-1}><Notice tone="danger" alert>{errorMessage(error)}{error instanceof RequestError && ['RECOVERY_INVALID', 'PASSWORD_UPDATE_FAILED_RESTART_RECOVERY'].includes(error.code) && <p><Link href="/recuperar-senha">Solicitar um novo link</Link></p>}</Notice></div>}
       <Button type="submit" busy={busy} className="full">{copy.button}</Button>{mode === 'signup' && <p className="hint">Depois de criar a conta, vamos enviar um link de confirmação para o seu e-mail.</p>}

@@ -128,6 +128,7 @@
 .inventory label { padding-block: 6px; }
 
 /* Perfil: notificações */
+.notifyList { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text); line-height: 1.45; }
 .notifyGroup { margin-top: 20px; display: grid; gap: 8px; justify-items: start; }
 .notifyGroup h3 { margin: 0; font-size: 17px; }
 .notifyGroup > p.hint { margin: 0; }

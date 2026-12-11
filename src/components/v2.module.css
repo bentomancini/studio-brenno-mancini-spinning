@@ -1,0 +1,125 @@
+/* Telas da leva "app mais versátil": regras, privacidade, home pública,
+   consentimento, lista de espera, recado, relatórios, ficha do aluno. */
+
+/* Links legais (rodapé, perfil, cadastro) */
+.legalLinks { display: inline-flex; flex-wrap: wrap; gap: 4px 20px; }
+.legalLinks a { color: inherit; }
+
+/* Páginas /regras e /privacidade */
+.legalMain { max-width: 760px; margin: auto; padding: 48px 32px 80px; }
+.legalHead { margin-bottom: 32px; }
+.legalHead h1 { font: 700 52px/1 var(--display); letter-spacing: -.02em; margin: 0 0 12px; }
+.legalHead p { color: var(--secondary); font-size: 18px; line-height: 1.5; margin: 0 0 8px; }
+.legalHead .legalVersion { font-size: 14px; }
+.ruleList { list-style: none; margin: 0; padding: 0; counter-reset: rule; }
+.ruleList li { counter-increment: rule; display: grid; grid-template-columns: 36px 1fr; column-gap: 12px; padding: 20px 0; border-top: 1px solid var(--border); }
+.ruleList li::before { content: counter(rule, decimal-leading-zero); color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; font-size: 18px; grid-row: span 2; }
+.ruleList h2 { font-size: 19px; margin: 0 0 6px; }
+.ruleList p { margin: 0; color: var(--text); line-height: 1.55; }
+.legalSection { padding: 24px 0; border-top: 1px solid var(--border); }
+.legalSection h2 { font-size: 20px; margin: 0 0 10px; }
+.legalSection p, .legalSection li { line-height: 1.6; }
+.legalSection ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* Home pública: próximas aulas + planos */
+.landingExtras { padding: 72px 32px; border-top: 1px solid var(--border); }
+.landingExtrasInner { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
+.landingExtras h2 { font: 700 40px/1 var(--display); letter-spacing: -.01em; margin: 0 0 20px; }
+.landingExtras h3 { font-size: 18px; margin: 0; }
+.publicClasses, .publicPlans { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
+.publicClasses li { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.publicClasses time { display: grid; line-height: 1.2; }
+.publicClasses time strong { font-size: 14px; }
+.publicClasses time span { font: 700 24px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.publicClasses p { margin: 2px 0 0; color: var(--secondary); font-size: 14px; }
+.publicPlans li { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.publicPlans p { margin: 6px 0 0; }
+.publicPrice { display: flex; align-items: baseline; gap: 10px; }
+.publicPrice strong { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+.publicPrice s { color: var(--secondary); font-size: 15px; }
+
+/* Cadastro: aceite das regras */
+.termsCheck { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--neutral-bg); cursor: pointer; line-height: 1.45; }
+.termsCheck input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.termsCheck[data-invalid=true] { border-color: var(--danger); }
+
+/* Faixa "Atualizamos as regras" */
+.termsStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; margin: 0 0 20px; border: 1px solid rgba(100, 181, 246, 0.25); border-radius: 10px; background: var(--info-bg); color: var(--text); font-size: 15px; }
+.termsStrip svg { color: var(--info); flex: none; }
+.termsStrip span { flex: 1 1 200px; }
+.termsStrip button { min-height: 40px; }
+
+/* Lista de espera (aluno) */
+.waitlist { display: grid; gap: 12px; padding: 16px; border: 1px solid rgba(245, 166, 35, 0.3); border-radius: 12px; background: var(--warning-bg); margin-bottom: 16px; }
+.waitlist h3 { margin: 0; font-size: 18px; color: var(--warning); }
+.waitlist p { margin: 0; }
+.waitBadge { white-space: nowrap; }
+
+/* Admin: recado e lista de espera da aula */
+.classTools { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 28px 0; }
+.toolCard { padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+.toolCard h2 { font-size: 20px; margin: 0 0 8px; }
+.toolCard > p { color: var(--secondary); margin: 0 0 12px; }
+.waitRows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: wait; }
+.waitRows li { counter-increment: wait; display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.waitRows li::before { content: counter(wait) 'º'; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.waitRows small { display: block; }
+.counter { text-align: right; font-variant-numeric: tabular-nums; }
+.counter[data-over=true] { color: var(--danger); }
+.messageBox { width: 100%; min-height: 120px; resize: vertical; }
+
+/* Pagamentos: forma, observação, desfeito */
+.paymentMeta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 6px; }
+.voided { opacity: .78; }
+.voided h2 { text-decoration: line-through; text-decoration-thickness: 1px; }
+.studentPicker { display: grid; gap: 8px; }
+.studentOptions { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; }
+.studentOptions li + li { border-top: 1px solid var(--border); }
+.studentOptions button { width: 100%; text-align: left; background: transparent; color: var(--text); border: 0; min-height: 44px; padding: 10px 14px; font: inherit; cursor: pointer; }
+.studentOptions button:hover, .studentOptions button:focus-visible { background: var(--neutral-bg); }
+.studentOptions button[aria-pressed=true] { background: rgba(255, 135, 95, 0.15); color: var(--accent); font-weight: 700; }
+.chosen { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 10px; }
+
+/* Relatórios */
+.monthPicker { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.monthPicker .field { min-width: 180px; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
+.card { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
+.card dt { color: var(--secondary); font-size: 14px; margin-bottom: 6px; }
+.card dd { margin: 0; font: 700 30px/1.05 var(--display); font-variant-numeric: tabular-nums; }
+.card dd small { display: block; font: 400 14px/1.4 var(--body); color: var(--secondary); margin-top: 4px; }
+.cardWide { grid-column: span 2; }
+.methodList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font: 400 15px/1.4 var(--body); }
+.methodList li { display: flex; justify-content: space-between; gap: 8px; }
+.exportBox { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-top: 28px; }
+.exportBox .form-grid { margin: 0; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table th { color: var(--secondary); font-size: 14px; font-weight: 600; }
+
+/* Ficha do aluno */
+.fileGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; }
+.fileSection { min-width: 0; }
+.fileSection h2 { font-size: 20px; margin: 0 0 12px; }
+.danger { margin-top: 40px; padding: 20px; border: 1px solid rgba(255, 92, 92, 0.35); border-radius: 12px; background: var(--danger-bg); }
+.danger h2 { font-size: 18px; margin: 0 0 6px; color: var(--danger); }
+
+/* Perfil: seus dados */
+.dataActions { display: grid; gap: 10px; }
+
+@media (max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+  .legalMain { padding: 24px 20px 56px; }
+  .legalHead h1 { font-size: 38px; }
+  .landingExtras { padding: 48px 20px; }
+  .landingExtrasInner { grid-template-columns: 1fr; gap: 40px; }
+  .landingExtras h2 { font-size: 32px; }
+  .publicClasses li { grid-template-columns: 64px 1fr; }
+  .publicClasses li > :global(.badge) { grid-column: 2; justify-self: start; }
+  .classTools { grid-template-columns: 1fr; gap: 16px; }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cardWide { grid-column: span 2; }
+  .fileGrid { grid-template-columns: 1fr; }
+  .table thead { display: none; }
+  .table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .table td { border: 0; padding: 0; }
+}
