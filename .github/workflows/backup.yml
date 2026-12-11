@@ -1,0 +1,117 @@
+# Backup diário do banco (Supabase São Paulo), criptografado com age.
+# Repositório PÚBLICO: nada de dados pessoais nos logs; o arquivo só sai criptografado.
+# Restauração: docs/BACKUP.md. A chave privada fica SOMENTE com o dono (fora do GitHub).
+name: Backup diário do banco
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # 03:00 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      restore:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: restore-test-only
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 30
+    env:
+      # Chave PÚBLICA age (pode ser pública). A privada correspondente está com o dono.
+      AGE_RECIPIENT: age17x4ca4rnpqpuw2heylllsdwhz8rln78zkdjhe3u55t75ct9kvygq73llkk
+      RESTORE_URL: postgresql://postgres:restore-test-only@127.0.0.1:5433/postgres
+      PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - name: Instalar pg_dump 17 e age
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17 age > /dev/null
+          "$PG_BIN/pg_dump" --version
+          age --version
+
+      - name: Gerar dump
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/backup"; mkdir -p "$dir"
+          stamp="$(date -u +%Y-%m-%dT%H%MZ)"
+          file="$dir/studio-db-$stamp.dump"
+          "$PG_BIN/pg_dump" "$DATABASE_URL" --format=custom --compress=6 --no-owner --no-privileges \
+            --schema=app_private --schema=auth --schema=public --file="$file"
+          echo "DUMP=$file" >> "$GITHUB_ENV"
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          echo "Tamanho: $(du -h "$file" | cut -f1)"
+          echo "SHA-256 (texto plano): $(sha256sum "$file" | cut -d' ' -f1)"
+
+      - name: Testar restauração num banco descartável
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          psql() { "$PG_BIN/psql" -v ON_ERROR_STOP=1 -qAt "$@"; }
+          # Papéis e extensões que o Supabase tem e o Postgres puro não.
+          psql "$RESTORE_URL" <<'SQL'
+          do $$ declare r text; begin
+            foreach r in array array['anon','authenticated','service_role','authenticator','supabase_admin',
+              'supabase_auth_admin','supabase_storage_admin','dashboard_user','pgbouncer','supabase_read_only_user','studio_owner'] loop
+              if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I nologin', r); end if;
+            end loop; end $$;
+          create schema if not exists extensions;
+          create extension if not exists pgcrypto with schema extensions;
+          create extension if not exists "uuid-ossp" with schema extensions;
+          SQL
+          # Erros de objetos específicos do Supabase são esperados; o que importa são os dados.
+          "$PG_BIN/pg_restore" --no-owner --no-privileges --dbname="$RESTORE_URL" "$DUMP" 2> "$RUNNER_TEMP/restore.log" || true
+          echo "Avisos/erros do pg_restore (objetos de plataforma): $(grep -c 'error:' "$RUNNER_TEMP/restore.log" || true)"
+          # Compara contagens das tabelas principais (só números; nenhum dado nos logs).
+          q="select string_agg(t||'='||n, ' ' order by t) from (
+               select 'auth.users' t, count(*) n from auth.users union all
+               select 'auth.identities', count(*) from auth.identities union all
+               select 'students', count(*) from app_private.students union all
+               select 'profiles', count(*) from app_private.profiles union all
+               select 'plans', count(*) from app_private.plans union all
+               select 'plan_payments', count(*) from app_private.plan_payments union all
+               select 'class_sessions', count(*) from app_private.class_sessions union all
+               select 'reservations', count(*) from app_private.reservations union all
+               select 'settings', count(*) from app_private.settings) x"
+          src="$(psql "$DATABASE_URL" -c "$q")"
+          dst="$(psql "$RESTORE_URL" -c "$q")"
+          echo "Produção:   $src"
+          echo "Restaurado: $dst"
+          if [ "$src" != "$dst" ]; then echo "::error::Restauração não confere com a produção"; exit 1; fi
+          echo "Restauração conferida."
+
+      - name: Criptografar
+        run: |
+          set -euo pipefail
+          age --encrypt --recipient "$AGE_RECIPIENT" --output "$DUMP.age" "$DUMP"
+          shred -u "$DUMP"
+          echo "ENC=$DUMP.age" >> "$GITHUB_ENV"
+          echo "Criptografado: $(du -h "$DUMP.age" | cut -f1)"
+
+      - name: Guardar (90 dias)
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-db-${{ env.STAMP }}
+          path: ${{ env.ENC }}
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
