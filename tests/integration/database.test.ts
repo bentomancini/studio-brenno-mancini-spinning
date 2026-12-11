@@ -426,7 +426,7 @@ describe('admin business invariants / optimistic concurrency',()=> {
     expect(Number(audits[0].n)).toBe(1);
     await expect(db.command(admin,'admin.reserve',{studentId:actor.studentId,sessionId:session.id},null,opKey)).rejects.toMatchObject({code:'PT409',message:'IDEMPOTENCY_CONFLICT'});
   });
-  test('archived-student admin cancellation still enforces RBAC, policy, cancellation window and original rejected intent',async()=> {
+  test('archived-student admin cancellation still enforces RBAC, policy and original rejected intent; the window binds only students',async()=> {
     await configure(testPolicies);
     const actor=await db.actor();const other=await db.actor();
     const session=await createClass(1,'none','published',undefined,new Date(Date.now()-60000).toISOString());
@@ -441,14 +441,13 @@ describe('admin business invariants / optimistic concurrency',()=> {
       expect(rejected.error).toEqual({code:'ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED'});
       await configure({...testPolicies,adminOnBehalf:{mode:'restricted',allowed:false}});
       expect((await db.command(admin,'admin.cancel',{},rid,key())).error).toEqual({code:'ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED'});
-      // This past-start fixture is bookable only because TEST booking policy is unrestricted.
-      await configure({...testPolicies,cancellation:{mode:'restricted',minNoticeMinutes:0}});
-      expect((await db.command(admin,'admin.cancel',{},rid,key())).error).toEqual({code:'CANCELLATION_WINDOW'});
-      expect(await confirmed(session.id)).toBe(1);
       await configure(testPolicies);
       const replay=await db.command(admin,'admin.cancel',{},rid,rejectedKey);
       expect(replay).toMatchObject({outcome:'rejected',replayed:true,error:{code:'ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED'}});
       expect(await confirmed(session.id)).toBe(1);
+      // This past-start fixture is bookable only because TEST booking policy is unrestricted.
+      // The cancellation window binds students only: the administrator may cancel at any time.
+      await configure({...testPolicies,cancellation:{mode:'restricted',minNoticeMinutes:0}});
       expect((await db.command(admin,'admin.cancel',{},rid,key())).outcome).toBe('applied');
       expect((await db.read(admin,'admin.students',actor.studentId)).archivedAt).not.toBeNull();
     } finally {await configure(testPolicies);}
