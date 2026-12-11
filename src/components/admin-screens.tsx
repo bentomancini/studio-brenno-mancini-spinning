@@ -315,7 +315,7 @@ function SessionStudents({ session, bikes: knownBikes, students, manage = true }
     {students.error !== undefined && <ErrorState error={students.error} retry={students.reload} />}
     {attendance.error !== undefined && <><ErrorState error={attendance.error} />{attendance.error instanceof RequestError && attendance.error.ambiguous && <Notice tone="warning">Não sabemos se a presença foi salva. Confira a lista atualizada antes de marcar de novo.</Notice>}</>}
     {attendance.success && <Notice tone="success">{attendance.success}</Notice>}
-    {list.loading && !list.data ? <Loading label="Carregando alunos…" /> : list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : !confirmed.length ? <Empty title="Nenhum aluno nesta aula ainda.">{canReserve ? 'Use “Reservar para aluno” para marcar alguém.' : 'Não há reservas confirmadas.'}</Empty> :
+    {list.loading && !list.data ? <Loading label="Carregando alunos…" /> : list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : !confirmed.length ? <Empty title={canReserve ? 'Nenhum aluno nesta aula ainda.' : 'Nenhum aluno confirmado nesta aula.'}>{canReserve ? 'Use “Reservar para aluno” para marcar alguém.' : undefined}</Empty> :
       <ul className={styles.roster}>{confirmed.map(item => { const name = nameOf(item); const bike = bikeLabelOf(item, bikes?.items); const locked = !!attendance.busy || list.loading; return <li key={item.id} className={styles.rosterRow}>
         <div className={styles.rosterName}><strong>{name}</strong>{item.bikeId && <span><Icon name="bike" size={16} />{bike ? `Bike ${bike}` : 'Bike…'}</span>}</div>
         <div className={styles.markButtons} role="group" aria-label={`Presença de ${name}`}>

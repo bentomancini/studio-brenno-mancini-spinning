@@ -25,13 +25,13 @@
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 28px; }
 .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 80px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 6px; color: var(--secondary); transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .day span:first-child { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-.day span:last-child { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
+.day span:nth-of-type(2) { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 .day:hover { background: var(--surface-raised); border-color: var(--control); transform: translateY(-2px); }
 .day:active { transform: scale(0.95); }
 .day[aria-pressed=true] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 18px rgba(255, 135, 95, 0.35); transform: translateY(-2px); }
 .day[aria-pressed=true]:active { transform: scale(0.95); }
 .day[aria-pressed=true] span:first-child { color: rgba(20, 23, 21, 0.8); font-weight: 700; }
-.day[aria-pressed=true] span:last-child { color: var(--on-accent); font-weight: 800; }
+.day[aria-pressed=true] span:nth-of-type(2) { color: var(--on-accent); font-weight: 800; }
 .day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Ponto nos dias que têm aula */
 .day { position: relative; }
@@ -181,7 +181,7 @@
   .week { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0 14px; margin-bottom: 20px; gap: 8px; }
   .day { min-width: 0; min-height: 64px; padding: 8px 2px; border-radius: 8px; }
   .day span:first-child { font-size: 12px; letter-spacing: 0; }
-  .day span:last-child { font-size: 18px; }
+  .day span:nth-of-type(2) { font-size: 18px; }
 
   /* Card da aula totalmente otimizado para celular */
   .sessionRow { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; margin-bottom: 12px; }
