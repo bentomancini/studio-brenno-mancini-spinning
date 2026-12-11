@@ -139,10 +139,19 @@ export function StudentPlans() {
   const privateApi = usePrivateApi();
   const resource = useResource<StudentBillingDTO>('me/billing');
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>(); const [confirmPlan, setConfirmPlan] = useState<PlanDTO | null>(null);
+  const [justCreated, setJustCreated] = useState(false);
   const data = resource.data;
+  // The plan buttons sit below the Pix panel: bring the new order into view.
+  const pendingId = data?.membership.pending?.id;
+  useEffect(() => {
+    if (!justCreated || !pendingId) return;
+    setJustCreated(false);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('pix-title')?.closest('section')?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  }, [justCreated, pendingId]);
   async function checkout(plan: PlanDTO) {
     setBusy(plan.id); setError(undefined);
-    try { await privateApi.request<PaymentDTO>('me/billing/checkout', { method: 'POST', body: { planId: plan.id } }); setConfirmPlan(null); resource.reload(); }
+    try { await privateApi.request<PaymentDTO>('me/billing/checkout', { method: 'POST', body: { planId: plan.id } }); setConfirmPlan(null); setJustCreated(true); resource.reload(); }
     catch (error) { setError(error); resource.reload(); } finally { setBusy(null); }
   }
   async function cancel(payment: PaymentDTO) {

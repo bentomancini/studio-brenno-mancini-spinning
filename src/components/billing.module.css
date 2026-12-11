@@ -35,7 +35,7 @@
 .plan > :global(.badge) { margin-top: 16px; padding-block: 10px; }
 
 /* Pagamento Pix */
-.checkout { margin-top: 24px; padding: 28px; border: 1px solid var(--accent); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
+.checkout { scroll-margin-top: 96px; margin-top: 24px; padding: 28px; border: 1px solid var(--accent); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }
 .checkoutHead { display: flex; justify-content: space-between; align-items: start; gap: 16px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--border); }
 .checkoutHead h2 { margin: 0 0 4px; font-size: 24px; }
 .checkoutHead p { margin: 0; color: var(--secondary); }
