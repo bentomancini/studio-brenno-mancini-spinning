@@ -296,6 +296,14 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .modal .actions > .button, .form-stack > .actions > .button { flex: 1 1 120px; }
 }
 
+/* Contato oficial do Studio (WhatsApp/Instagram) */
+.studio-contact { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.studio-contact a { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.studio-contact.buttons { gap: 12px; }
+.studio-contact.buttons li { flex: 1 1 220px; }
+.studio-contact.buttons a { width: 100%; justify-content: center; }
+.talk-to-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; }
+
 /* Link "← Voltar" com área de toque de 44px */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; padding-right: 12px; font-weight: 600; }
 .empty > .button { margin-inline: auto; }

@@ -1,12 +1,28 @@
-// Public contact data of the Studio. Fields stay null until the owner
-// confirms them; components that depend on a field hide themselves while it
-// is null, so nothing invented is ever shown to students.
-export const studioInfo: { name: string; whatsapp: string | null; address: string | null } = {
+// Public contact data of the Studio, confirmed by the owner. Fields that are
+// still null (e-mail, address) stay hidden: nothing invented is ever shown.
+export const studioInfo: {
+  name: string;
+  whatsapp: string | null; whatsappDisplay: string | null;
+  instagram: string | null;
+  email: string | null; address: string | null;
+} = {
   name: 'Studio Brenno Mancini',
-  // Digits only with country code, e.g. '5519999999999'.
-  whatsapp: null,
+  // Digits only with country code, used in wa.me links.
+  whatsapp: '5519998381528',
+  whatsappDisplay: '(19) 99838-1528',
+  instagram: 'brennomancini',
+  email: null,
   address: null,
 };
+
+// Link to talk to the Studio on WhatsApp, optionally with a ready message.
+export function studioWhatsappLink(text?: string): string | null {
+  if (!studioInfo.whatsapp) return null;
+  return `https://wa.me/${studioInfo.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+export function studioInstagramLink(): string | null {
+  return studioInfo.instagram ? `https://instagram.com/${studioInfo.instagram}` : null;
+}
 
 // wa.me link for a Brazilian phone typed in any format. Returns null when the
 // number cannot be a valid BR mobile/landline (10 or 11 digits after +55).

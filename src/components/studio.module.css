@@ -20,6 +20,7 @@
 .footer { max-width: 1264px; margin: auto; padding: 36px 32px; display: flex; gap: 24px; align-items: center; justify-content: space-between; color: var(--secondary); font-size: 14px; border-top: 1px solid var(--border); }
 .footer p { margin: 0; max-width: 430px; }
 .footer a { color: var(--text); min-height: 44px; display: inline-flex; align-items: center; }
+.footerContact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 
 /* Telas de Autenticação */
 .authMain { min-height: calc(100svh - 100px); display: grid; grid-template-columns: 1fr 1fr; max-width: 1264px; margin: auto; padding: 48px 32px 80px; gap: 96px; align-items: center; }

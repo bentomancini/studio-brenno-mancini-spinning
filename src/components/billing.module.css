@@ -80,7 +80,10 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
 
 /* Pix no celular: valor → copiar → passos → QR recolhido */
 .copyButton { min-height: 56px; font-size: 17px; }
-.checkoutSteps > p.hint:empty { display: none; }
+/* Região viva sempre presente; sem texto, não ocupa espaço. */
+.checkoutSteps > p.copyStatus { margin: 0; }
+.checkoutSteps > p.copyStatus:empty { height: 0; margin-top: -12px; overflow: hidden; }
+.receiptButton { min-height: 48px; }
 .qrDetails { border: 1px solid var(--border); border-radius: 12px; background: #161917; }
 .qrDetails > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 16px; cursor: pointer; font-weight: 600; color: var(--accent); list-style-position: inside; }
 .qrDetails[open] > summary { border-bottom: 1px solid var(--border); }

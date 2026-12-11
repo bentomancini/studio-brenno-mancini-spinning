@@ -56,6 +56,11 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     await student.page.getByRole('button', { name: 'Outro calendário' }).click();
     expect((await download).suggestedFilename()).toBe('aula-studio-brenno-mancini.ics');
 
+    // Profile: "Fale com o Studio" with WhatsApp and Instagram.
+    await student.page.goto('/aluno/perfil');
+    await expect(student.page.getByRole('heading', { name: 'Fale com o Studio' })).toBeVisible();
+    await expect(student.page.getByRole('link', { name: 'WhatsApp (19) 99838-1528' })).toHaveAttribute('href', 'https://wa.me/5519998381528');
+
     // 3. Admin: next class on the home, attendance right on the class screen.
     await admin.page.goto('/admin');
     await expect(admin.page.getByText(/Próxima aula|Aula acontecendo agora/)).toBeVisible();
@@ -81,6 +86,9 @@ test('public home on the phone shows both Entrar and Criar conta', async ({ brow
   const nav = page.getByRole('navigation', { name: 'Navegação principal' });
   await expect(nav.getByRole('link', { name: 'Entrar' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Criar conta' })).toBeVisible();
+  const contact = page.getByRole('list', { name: 'Contato do Studio' });
+  await expect(contact.getByRole('link', { name: 'WhatsApp (19) 99838-1528' })).toHaveAttribute('href', 'https://wa.me/5519998381528');
+  await expect(contact.getByRole('link', { name: 'Instagram @brennomancini' })).toHaveAttribute('href', 'https://instagram.com/brennomancini');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await context.close();
 });

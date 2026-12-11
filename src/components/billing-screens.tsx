@@ -6,6 +6,7 @@ import { localDate } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useUnsavedChanges } from '@/lib/ui/hooks';
 import { formatCents, pixPayload } from '@/lib/pix';
+import { studioWhatsappLink } from '@/lib/ui/studio-info';
 import type { PageResult } from '@/lib/ui/types';
 import { Button, Empty, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice, PageHeading, Pager } from './ui';
 import { usePrivateApi } from './private-actor';
@@ -89,6 +90,7 @@ function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
 function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; onCancel: () => void; busy: boolean }) {
   const payload = pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
   const [qr, setQr] = useState<string>(); const [copied, setCopied] = useState(false); const [copyFailed, setCopyFailed] = useState(false);
+  const receipt = studioWhatsappLink(`Olá! Paguei o Pix ${payment.reference} do plano ${payment.planName}.`);
   // The QR is for paying from another device: open on computers, folded on phones.
   const [showQr, setShowQr] = useState(false);
   useEffect(() => { if (window.matchMedia('(min-width: 768px) and (pointer: fine)').matches) setShowQr(true); }, []);
@@ -107,13 +109,14 @@ function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pi
     <div className={styles.checkoutHead}><div><h2 id="pix-title">Pague com Pix</h2><p>{payment.planName} · {planSummary(payment)}</p></div><div className={styles.amountBox}>{payment.listPriceCents > payment.amountCents && <s className={styles.listPrice}>{formatCents(payment.listPriceCents)}</s>}<strong className={styles.amount}>{formatCents(payment.amountCents)}</strong></div></div>
     {!payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
       <Button actorExempt className={`full ${styles.copyButton}`} onClick={copy}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Código copiado' : 'Copiar código Pix'}</Button>
-      <p className="hint" role="status">{copied ? 'Pronto! Agora cole o código no app do seu banco.' : copyFailed ? 'Não foi possível copiar. Toque no código abaixo, selecione tudo e copie.' : ''}</p>
+      <p className={`hint ${styles.copyStatus}`} role="status">{copied ? 'Pronto! Agora cole o código no app do seu banco.' : copyFailed ? 'Não foi possível copiar. Toque no código abaixo, selecione tudo e copie.' : ''}</p>
       <ol>
         <li>Toque em <strong>Copiar código Pix</strong>.</li>
         <li>No app do seu banco, escolha <strong>Pix → Pix Copia e Cola</strong> e cole o código.</li>
         <li>Confira o recebedor, <strong>{pix.name}</strong>, e o valor de <strong>{formatCents(payment.amountCents)}</strong>, e confirme.</li>
         <li>O Studio confere o Pix e libera seu plano. Você verá <strong>“Plano ativo”</strong> nesta tela.</li>
       </ol>
+      {receipt && <a className={`button secondary full ${styles.receiptButton}`} href={receipt} target="_blank" rel="noopener noreferrer"><Icon name="message" />Enviar comprovante pelo WhatsApp</a>}
       <p className="hint">O código <span className="number">{payment.reference}</span> aparece na descrição do Pix e ajuda o Studio a achar seu pagamento.</p>
       <details className={styles.qrDetails} open={showQr} onToggle={event => setShowQr(event.currentTarget.open)}>
         <summary>{showQr ? 'Esconder QR Code' : 'Mostrar QR Code (para pagar por outro aparelho)'}</summary>

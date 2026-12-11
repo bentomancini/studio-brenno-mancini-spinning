@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { SessionDTO } from '@/contracts';
 import { googleCalendarUrl, icsContent } from '@/lib/ui/calendar';
-import { whatsappLink } from '@/lib/ui/studio-info';
+import { studioInfo, studioInstagramLink, studioWhatsappLink, whatsappLink } from '@/lib/ui/studio-info';
 import { bikeLabelOf, cancelDeadline, sessionSummary, shortDateTime, zonedDateTime } from '@/lib/ui/format';
 
 const session = {
@@ -46,6 +46,16 @@ describe('add to calendar', () => {
     expect(ics).toContain('SUMMARY:Spinning\\, ritmo\\; forte · Studio Brenno Mancini');
     expect(ics.split('\r\n').every(line => line.length <= 75)).toBe(true);
     expect(ics).not.toContain('LOCATION');
+  });
+});
+
+describe('official Studio contact', () => {
+  test('WhatsApp and Instagram use the confirmed handles; e-mail and address stay hidden', () => {
+    expect(studioWhatsappLink()).toBe('https://wa.me/5519998381528');
+    expect(studioWhatsappLink('Olá! Paguei o Pix SBM123 do plano Pacote 5 aulas.')).toBe('https://wa.me/5519998381528?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM123%20do%20plano%20Pacote%205%20aulas.');
+    expect(studioInstagramLink()).toBe('https://instagram.com/brennomancini');
+    expect(studioInfo.whatsappDisplay).toBe('(19) 99838-1528');
+    expect(studioInfo.email).toBeNull(); expect(studioInfo.address).toBeNull();
   });
 });
 

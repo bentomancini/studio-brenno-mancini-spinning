@@ -83,6 +83,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     expect((await copyButton.boundingBox())!.y).toBeLessThan((await showQr.boundingBox())!.y);
     expect((await copyButton.boundingBox())!.width).toBeGreaterThan(300);
     await expect(student.page.getByText(/O código SBM[A-Z0-9]+ aparece na descrição do Pix/)).toBeVisible();
+    await expect(student.page.getByRole('link', { name: 'Enviar comprovante pelo WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519998381528\?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM[A-Z0-9]+%20do%20plano%20Pacote%205%20aulas\.$/);
     await showQr.click();
     await expect(student.page.getByRole('img', { name: /QR Code Pix de R\$\s139,95 para Recebedor Teste/ })).toBeVisible();
     const code = await student.page.getByLabel('Pix copia e cola').inputValue();

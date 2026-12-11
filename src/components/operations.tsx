@@ -8,6 +8,7 @@ import type { SessionDTO } from '@/contracts';
 import { clearResourceCache, revalidateStudio, scopeResourceCache, useResource } from '@/lib/ui/hooks';
 import { shortDateTime } from '@/lib/ui/format';
 import { Button, Notice } from './ui';
+import { TalkToStudio } from './studio-contact';
 import { useActorStatus, usePrivateApi } from './private-actor';
 
 // Names the class of a pending operation; shows nothing while unknown.
@@ -25,7 +26,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   const privateApi = usePrivateApi(); const actorStatus = useActorStatus();
   const [intents, setIntents] = useState<Intent[]>([]); const scope = useRef<IntentScope | null>(null);
   const [ready, setReady] = useState(false); const [busy, setBusy] = useState<string | null>(null); const active = useRef(false);
-  const [notice, setNotice] = useState<{ message: string; danger?: boolean; informational?: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ message: string; danger?: boolean; informational?: boolean; contact?: boolean } | null>(null);
   useEffect(() => {
     const lease = openIntentScope(identity.userId); scope.current = lease; active.current = false;
     setBusy(null); setNotice(null); setReady(false); setIntents([]);
@@ -41,7 +42,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   }, []);
   const resolve = useCallback((lease: IntentScope, intent: Intent, result: OperationResult, observation?: OperationObservation) => {
     if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return;
-    setNotice(result.outcome === 'rejected' ? { message: errorMessage(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
+    setNotice(result.outcome === 'rejected' ? { message: errorMessage(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true, contact: result.error?.code === 'CANCELLATION_WINDOW' } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
     revalidateStudio();
   }, [persist]);
   const send = useCallback(async (intent: Intent, lease = scope.current) => {
@@ -52,7 +53,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
       if (scope.current !== lease || !ownsIntentScope(lease)) return;
       if (error instanceof RequestError && ['ACTOR_CHANGED', 'ACTOR_UNVERIFIED'].includes(error.code)) { setNotice({ message: errorMessage(error), danger: true }); return; }
       if (error instanceof RequestError && error.operation) resolve(lease, intent, error.operation);
-      else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: errorMessage(error), danger: true }); revalidateStudio(); }
+      else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: errorMessage(error), danger: true, contact: error.code === 'CANCELLATION_WINDOW' }); revalidateStudio(); }
       else setNotice({ message: 'A conexão falhou e ainda não sabemos se deu certo. Toque em “Verificar situação” antes de tentar de novo.', danger: true });
     } finally { if (scope.current === lease && ownsIntentScope(lease)) { active.current = false; setBusy(null); } }
   }, [persist, resolve, privateApi]);
@@ -76,7 +77,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   return <Context.Provider value={{ intents, busy, ready: ready && actorStatus === 'verified', run }}>
     <div className="operation-feedback">
       {notice && <Notice tone={notice.danger ? 'warning' : notice.informational ? 'info' : 'success'}>
-        {notice.message}<button className="text-button" onClick={() => setNotice(null)}>Dispensar mensagem</button>
+        {notice.message}{notice.contact && <p><TalkToStudio>Abrir WhatsApp do Studio</TalkToStudio></p>}<button className="text-button" onClick={() => setNotice(null)}>Dispensar mensagem</button>
       </Notice>}
       {intents.map(intent => <section key={intent.key} className="unresolved" aria-label="Operação a verificar" data-session-id={intent.sessionId}>
         <h2>{busy === intent.key ? 'Consultando sua solicitação…' : `Verifique sua ${intent.action.endsWith('cancel') ? 'solicitação de cancelamento' : 'reserva'}`}</h2>
