@@ -17,7 +17,7 @@ import { GET as callback } from '@/app/auth/callback/route';
 import { POST as confirmForm } from '@/app/auth/confirm/route';
 import { internalReturnTo, version } from '@/lib/server/http';
 import { databaseError } from '@/lib/server/errors';
-import { sessionSeriesCreate } from '@/contracts';
+import { sessionSeriesCreate, TERMS_VERSION } from '@/contracts';
 
 const userId=randomUUID(); const sessionId=randomUUID();
 const identity={userId,studentId:randomUUID(),role:'student'};
@@ -125,9 +125,14 @@ describe('BFF auth/authorization and no token disclosure',()=> {
   test('signup rejects client promotion/unknown fields and uses only a server-owned metadata allowlist',async()=> {
     expect((await api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste',role:'admin'})).status).toBe(422);
     expect(fakes.normal.auth.signUp).not.toHaveBeenCalled();
-    const response=await api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste'});
+    // Consent of the current rules/privacy version is mandatory.
+    for(const terms of [{},{acceptTerms:false,termsVersion:TERMS_VERSION},{acceptTerms:true,termsVersion:'2020-01-01'},{acceptTerms:true}]) {
+      expect((await api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste',...terms})).status).toBe(422);
+    }
+    expect(fakes.normal.auth.signUp).not.toHaveBeenCalled();
+    const response=await api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste',acceptTerms:true,termsVersion:TERMS_VERSION});
     expect(response.status).toBe(200);
-    expect(fakes.normal.auth.signUp).toHaveBeenCalledWith({email:user.email,password:'test-password-1234',options:{data:{full_name:'Teste'},emailRedirectTo:'http://localhost:3000/auth/callback'}});
+    expect(fakes.normal.auth.signUp).toHaveBeenCalledWith({email:user.email,password:'test-password-1234',options:{data:{full_name:'Teste',terms_version:TERMS_VERSION},emailRedirectTo:'http://localhost:3000/auth/callback'}});
     expect(JSON.stringify(await response.json())).not.toMatch(/access_token|refresh_token|password/);
   });
   test('wrong login is generic 401, successful login validates provider user then registers DB guard',async()=> {
