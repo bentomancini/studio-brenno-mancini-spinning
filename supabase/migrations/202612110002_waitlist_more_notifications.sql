@@ -185,6 +185,18 @@ drop trigger if exists studio_waitlist_on_session on app_private.class_sessions;
 create trigger studio_waitlist_on_session after update of status, capacity on app_private.class_sessions
 for each row execute function app_private.waitlist_on_session();
 
+-- An archived (or anonymized, which archives) student leaves every list.
+create or replace function app_private.waitlist_on_student_archived() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  update app_private.waitlist set left_at=now() where student_id=new.id and left_at is null;
+  return new;
+end $$;
+drop trigger if exists studio_waitlist_on_student_archived on app_private.students;
+create trigger studio_waitlist_on_student_archived after update of archived_at on app_private.students
+for each row when (new.archived_at is not null and old.archived_at is null)
+execute function app_private.waitlist_on_student_archived();
+
 -- 5. Session DTO (202612100001) + waitlist of the published future class.
 create or replace function app_private.session_dto(p_id uuid,p_actor uuid) returns jsonb
 language sql stable set search_path = '' as $$
@@ -464,7 +476,7 @@ begin
 end $$;
 
 revoke all on function app_private.enqueue_payment_confirmed(), app_private.enqueue_plan_expiring(), app_private.waitlist_notify(uuid,boolean),
-  app_private.waitlist_on_reservation(), app_private.waitlist_on_session(), app_private.session_dto(uuid,uuid),
+  app_private.waitlist_on_reservation(), app_private.waitlist_on_session(), app_private.waitlist_on_student_archived(), app_private.session_dto(uuid,uuid),
   app_private.housekeeping() from public, anon, authenticated, service_role;
 revoke all on function public.studio_waitlist(text,uuid,uuid), public.studio_class_message(uuid,jsonb,text,uuid),
   public.studio_notifications_dispatch(text,jsonb) from public, anon, authenticated, service_role;

@@ -184,6 +184,20 @@ describe('waitlist', () => {
     expect((await entries(other.id))[0].left_at).toBeInstanceOf(Date);
   });
 
+  test('an archived student leaves every list and gets no spot notice', async () => {
+    await drain();
+    const holder = await db.actor(); const leaving = await db.actor(); const staying = await db.actor();
+    const session = await createClass(2 * day, 1);
+    const rid = await reserve(holder, session);
+    await waitlist(leaving, 'join', session.id); await waitlist(staying, 'join', session.id);
+    const student = await db.read(admin, 'admin.students', leaving.studentId);
+    await db.command(admin, 'admin.students.archive', {}, leaving.studentId, null, student.version as number);
+    expect((await entries(session.id)).find(e => e.student_id === leaving.studentId)!.left_at).toBeInstanceOf(Date);
+    expect((await sessionOf(staying, session.id)).waitlist).toEqual({ joined: true, position: 1, size: 1 });
+    await db.command(holder, 'cancel', {}, rid, key());
+    expect((await spots(session.id)).map(r => r.w_student)).toEqual([staying.studentId]);
+  });
+
   test('housekeeping removes waitlist rows of classes ended more than 30 days ago', async () => {
     await drain();
     const holder = await db.actor(); const waiting = await db.actor();
