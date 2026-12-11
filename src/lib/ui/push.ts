@@ -72,6 +72,19 @@ export async function subscribeThisDevice(publicKey: string): Promise<PushSubscr
   return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 }
 
+// On sign-out, stop this device from receiving the previous user's notifications
+// (shared phones). Local only: the push service invalidates the endpoint and the
+// server deletes the stored subscription on its next 404/410. Never blocks sign-out.
+export async function unsubscribeThisDevice(timeoutMs = 2000): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const work = (async () => {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    const subscription = registration ? await registration.pushManager?.getSubscription() : null;
+    if (subscription) await subscription.unsubscribe();
+  })().catch(() => undefined);
+  await Promise.race([work, new Promise<void>(resolve => setTimeout(resolve, timeoutMs))]);
+}
+
 export function sameKey(current: ArrayBuffer | null, expected: Uint8Array) {
   if (!current) return true; // Unknown (older browsers): keep the subscription.
   const bytes = new Uint8Array(current);
