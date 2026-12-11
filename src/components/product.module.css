@@ -127,6 +127,40 @@
 .inventory { max-height: 280px; overflow-y: auto; border: 1px solid var(--border); padding: 14px; border-radius: 8px; background: #161917; }
 .inventory label { padding-block: 6px; }
 
+/* Admin: o que precisa de atenção */
+.attentionCard { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; margin: 0 0 24px; padding: 16px 20px; border: 1px solid var(--warning); border-radius: 14px; background: linear-gradient(120deg, rgba(245, 166, 35, 0.14), rgba(245, 166, 35, 0.03)); color: var(--text); text-decoration: none; }
+.attentionCard:hover { color: var(--text); border-color: #ffc25c; }
+.attentionCard > span:nth-child(2) { display: grid; gap: 2px; }
+.attentionCard strong { font-size: 19px; }
+.attentionCard > span:nth-child(2) > span { color: var(--secondary); font-size: 15px; }
+.attentionIcon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--warning); color: #141715; }
+.attentionCta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; background: var(--warning); color: #141715; font-weight: 700; }
+.nextClass { padding: 24px 28px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+.nextClass > h2 { margin: 6px 0 6px; font-size: 24px; }
+.nextClass > p { color: var(--secondary); margin: 0; }
+.nextClassLabel { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+:global(.notice) + .nextClass, .attentionCard + .nextClass { margin-top: 20px; }
+
+/* Admin: alunos da aula, uma linha por aluno */
+.rosterSection { margin: 8px 0 32px; }
+.roster { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.rosterRow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 14px; min-height: 64px; }
+.rosterRow + .rosterRow { border-top: 1px solid var(--border); }
+.rosterName { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.rosterName strong { font-size: 17px; }
+.rosterName span { display: inline-flex; align-items: center; gap: 6px; color: var(--secondary); font-size: 14px; }
+.markButtons { display: flex; gap: 8px; }
+.markButtons :global(.button) { min-width: 84px; min-height: 44px; padding-inline: 12px; }
+:global(.button).markPresent[aria-pressed=true] { background: var(--success); border-color: var(--success); color: #141715; }
+:global(.button).markAbsent[aria-pressed=true] { background: var(--danger); border-color: var(--danger); color: #141715; }
+.rosterCancel { color: var(--secondary); }
+.rosterSection :global(.notice) { margin-bottom: 12px; }
+.affected { margin: 20px 0 32px; }
+.affected h2 { font-size: 20px; margin-bottom: 12px; }
+.affected .rosterRow { grid-template-columns: minmax(0, 1fr) auto; }
+.detailsWide { grid-column: 1 / -1; }
+.attendancePicker { max-width: 420px; margin-bottom: 24px; }
+
 /* Responsividade Tablet (até 1023px) */
 @media(max-width: 1023px) {
   .detailGrid { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
@@ -198,6 +232,16 @@
   .summaryStrip > div { padding: 16px; }
   .summaryStrip strong { font-size: 28px; line-height: 32px; }
 
+  .attentionCard { grid-template-columns: auto minmax(0, 1fr); padding: 14px 16px; gap: 12px; }
+  .attentionCta { grid-column: 1 / -1; justify-content: center; }
+  .nextClass { padding: 18px; }
+  .nextClass > h2 { font-size: 20px; }
+  .nextClass :global(.actions) > * { flex: 1 1 100%; justify-content: center; }
+  .rosterRow { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 12px; gap: 8px 10px; }
+  .markButtons { grid-column: 1 / -1; grid-row: 2; }
+  .markButtons :global(.button) { flex: 1; min-width: 0; }
+  .rosterCancel { grid-column: 2; grid-row: 1; min-height: 44px; padding-inline: 8px; }
+  .affected .rosterRow :global(.button) { grid-column: 1 / -1; justify-content: center; }
   .policyRow, .catalogRow { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
   .catalogRow :global(.actions) { justify-content: stretch; }
   .catalogRow :global(.actions) > :global(.button) { flex: 1 1 120px; }
