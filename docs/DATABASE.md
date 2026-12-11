@@ -13,6 +13,14 @@
    - `public.studio_health()` (anon/authenticated, sem acesso a tabelas) para `GET /api/health`.
    - `app_private.housekeeping()` (retenção, ver abaixo), agendada às 06:15 UTC via `pg_cron` **somente se a extensão existir**; sem ela a migração emite NOTICE e segue.
    - Funções novas seguem o owner das demais (`studio_owner` quando existir, senão o role que migra). Reaplicável.
+6. `202612100002_notifications.sql`:
+   - `notification_outbox` (único por `kind`+`reservation_id`; estados por canal `pending|sent|skipped|failed`, `attempts`, `locked_until`, `last_error` curto sem PII) e `push_subscriptions` (endpoint único, chaves validadas, máx. 10 por usuário). `profiles.email_reminders` (padrão true).
+   - `session_cancelled`: **trigger** `after update of status` em `reservations` (confirmed→cancelled com a aula já `cancelled`). Escolhido em vez de copiar `studio_command` (200+ linhas): cobre `admin.sessions.archive` e `admin.sessions.update status=cancelled`, roda na mesma transação do cascade e não duplica regra. Payload `charge`: `credit` (havia `credit_uses`; o crédito volta porque `credits_left` só conta reservas confirmadas), `period` (plano mensal cobria a aula) ou `none`. Cancelamento individual de reserva não gera aviso.
+   - `class_reminder`: enfileirado pelo `claim` para reservas confirmadas de aulas `published` com início em até 2 h, criadas até 2h15 antes do início, aluno não arquivado. Lembretes de reserva/aula cancelada ou já iniciada são fechados como `stale` sem envio.
+   - `studio_notifications_me(action, body, expected_actor)` (authenticated): `read`, `update`, `push.subscribe`, `push.unsubscribe`; mutações exigem `expected_actor`.
+   - `studio_notifications_dispatch(action, body)` (**somente service_role**): `claim` (enfileira lembretes, fecha obsoletos, desiste após 5 tentativas/24 h, separa até 50 itens com `for update skip locked` + lease de 2 min, devolve destinatário/aula/bike/`cancelUntil`/devices) e `ack` (sent/skipped finais, failed volta para nova tentativa; remove endpoints 404/410 do próprio usuário).
+   - Destinatário: e-mail da conta Auth ou, para aluno sem conta, `students.contact_email` (só e-mail). Push só para quem tem conta.
+   - `housekeeping()` também apaga outbox com mais de 30 dias. `app_private.schedule_notifications()` (re)agenda o job de 5 min (ver SETUP.md).
 
 Cada arquivo tem transação explícita. Migrações foram executadas contra um PostgreSQL nativo **descartável de teste**, não contra serviço remoto/produção. Não existe schema remoto inspecionado/configurado neste lote; a inspeção inicial encontrou somente README. Antes de migrar ambiente existente, inventariar schema/roles/Auth e verificar backup/diff com operador. Depois de aplicadas, correções são novas migrações, não edição retroativa. Role preexistente com privilégios perigosos bloqueia a instalação; reset local pode reutilizar owner seguro.
 

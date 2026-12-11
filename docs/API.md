@@ -1,6 +1,6 @@
 # Contrato HTTP v1
 
-Fora da base: `GET /api/health` (público, sem cookies/sessão) responde `200 {"ok":true}` ou `503 {"ok":false}` sem detalhes, sempre `Cache-Control: no-store`. Chamado diariamente pelo Vercel Cron (`vercel.json`, 09:00 UTC) para manter o projeto Supabase free ativo.
+Fora da base: `POST|GET /api/cron/notifications` exige `Authorization: Bearer <NOTIFY_CRON_SECRET|CRON_SECRET>` (≥ 32 caracteres, comparação em tempo constante); 401 sem/errado, 503 se não configurado ou falha; 200 `{ok, claimed, emailSent, pushSent, skipped, failed, batches}` sem dados pessoais, `no-store`. `GET /api/health` (público, sem cookies/sessão) responde `200 {"ok":true}` ou `503 {"ok":false}` sem detalhes, sempre `Cache-Control: no-store`. Chamado diariamente pelo Vercel Cron (`vercel.json`, 09:00 UTC) para manter o projeto Supabase free ativo.
 
 Base `/api/v1`, JSON. Operações atuais retornam `200` com `{ "data": ..., "requestId": "uuid" }`; aceitação de cadastro/recuperação **não comprova** envio/entrega de e-mail. Sem CORS público. Toda mutação cookie-auth (inclusive login/logout) exige `Origin` exatamente igual a `APP_ORIGIN` e rejeita `Sec-Fetch-Site: cross-site`. JSON até 256 KiB, objetos estritos, UUIDs e paginação validados no servidor/banco. Formulário mínimo de confirmação usa até 4 KiB.
 
@@ -22,6 +22,13 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | GET `/me/reservations` | `history=true|false`, `sessionId`, `limit`, `offset` |
 | GET `/reservations/:id` | somente própria; ID de outro aluno retorna 404 |
 | GET `/me/operations/:key` | somente operações do ator; `not_observed` ou resultado original + recurso atual |
+| GET `/me/notifications` | `NotificationPrefsDTO` `{emailReminders, pushSubscriptions}` |
+| PATCH `/me/notifications` | `{emailReminders:boolean}` + `X-Expected-Actor`; desliga só **lembretes** por e-mail (aviso de aula cancelada sempre vai) |
+| POST `/me/notifications/push` | `PushSubscriptionInput` = `PushSubscription.toJSON()` (`{endpoint, expirationTime?, keys:{p256dh,auth}}`) + `X-Expected-Actor`; só endpoints de serviços push de navegador (FCM, Mozilla, WNS, Apple). Idempotente; máx. 10 por usuário (o mais antigo sai); o endpoint passa a pertencer a quem estiver logado no aparelho. Retorna `NotificationPrefsDTO` |
+| POST `/me/notifications/push/remove` | `{endpoint}` + `X-Expected-Actor`; remove só se for do próprio usuário |
+| GET `/notifications/vapid-public-key` | **público**; `{publicKey}` (chave pública VAPID para `pushManager.subscribe`) ou 503 `PUSH_UNCONFIGURED`. Lida em runtime (não `NEXT_PUBLIC_*`), assim trocar a chave não exige rebuild |
+
+Push (service worker, a cargo do frontend): o payload é JSON `{title, body, url}` com `url` relativa (`/aluno/reservas` para aula cancelada, `/aluno/aulas/<id>` para lembrete).
 
 E-mail de login não tem mutação neste lote (requer fluxo dedicado de troca/reauth do provedor). O aluno pode atualizar nome/telefone. `history=false` lista reservas confirmadas em aulas publicadas que ainda não terminaram (`endsAt` no futuro); `history=true` lista canceladas, aulas `cancelled/completed` e aulas já encerradas; sem `history`, todas. O status da aula não muda automaticamente. O limite `eligibility.maxActiveReservations` conta só reservas ativas (aulas não encerradas).
 
