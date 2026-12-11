@@ -1,6 +1,6 @@
 import 'server-only';
 import { env } from '../env';
-import { buildMessage, type ClaimedItem } from './messages';
+import { buildMessage, NOTIFICATION_KINDS, type ClaimedItem } from './messages';
 import { emailConfig, pushConfig, sendEmail, sendPush, type Fetch, type PushSend } from './channels';
 
 export type DispatchRpc = (name: 'studio_notifications_dispatch', args: { p_action: 'claim' | 'ack'; p_body: unknown }) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -22,7 +22,7 @@ export async function runDispatch(options: DispatchOptions): Promise<DispatchCou
   // One batch always runs; further batches only while one more send round
   // (8 s e-mail timeout) and its ack still fit in the budget.
   while (counts.claimed < max && (counts.batches === 0 || Date.now() - started < budget - 9000)) {
-    const claimed = await call(options.rpc, 'claim', { limit: Math.min(batch, max - counts.claimed) });
+    const claimed = await call(options.rpc, 'claim', { limit: Math.min(batch, max - counts.claimed), kinds: NOTIFICATION_KINDS });
     const items = Array.isArray(claimed?.items) ? claimed.items : [];
     if (!items.length) break;
     counts.claimed += items.length; counts.batches++;

@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { TestPostgres, type Actor, type Json } from '../helpers/postgres';
 
 // Migration 202612110002: waitlist, class messages, payment_confirmed and plan_expiring.
@@ -10,7 +12,8 @@ const policies = { bookingWindow: { mode: 'unrestricted' }, cancellation: { mode
 type Item = Json & { id: string; kind: string; recipient: Json; session: Json | null; payment: Json | null; message: Json | null; push: Json[] };
 
 const dispatch = (action: string, body: unknown = {}) => db.as(null, async c => (await c.query('select public.studio_notifications_dispatch($1,$2::jsonb) r', [action, JSON.stringify(body)])).rows[0].r as Json, 'service_role');
-const claim = async (limit = 50) => (await dispatch('claim', { limit })).items as Item[];
+const kinds = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message'];
+const claim = async (limit = 50) => (await dispatch('claim', { limit, kinds })).items as Item[];
 const ack = (items: unknown[]) => dispatch('ack', { items });
 async function drain() {
   for (;;) { const items = await claim(); if (!items.length) return; await ack(items.map(i => ({ id: i.id, email: 'skipped', push: 'skipped' }))); }
@@ -266,6 +269,44 @@ describe('plan_expiring', () => {
     await ack([{ id: items[0].id, email: 'skipped', push: 'skipped', error: 'email:opt-out' }]);
     expect((await byPayment(renewingId)).find(r => r.kind === 'plan_expiring')).toMatchObject({ last_error: 'stale', done_at: expect.any(Date) });
   });
+});
+
+describe('dispatcher compatibility', () => {
+  test('a dispatcher deployed before this migration (no kinds) only gets the original kinds; kinds is validated', async () => {
+    await drain();
+    const student = await db.actor(); const holder = await db.actor();
+    const id = await paid(student, 'Pacote 5 aulas', 0, 30); // payment_confirmed
+    const session = await createClass(2 * day, 1); const rid = await reserve(holder, session);
+    await db.command(admin, 'admin.sessions.archive', {}, session.id, null, session.version); // session_cancelled
+    const old = (await dispatch('claim', { limit: 50 })).items as Item[];
+    expect(old.map(i => i.kind)).toEqual(['session_cancelled']);
+    expect(old[0]).toMatchObject({ session: { id: session.id }, payment: null });
+    await ack(old.map(i => ({ id: i.id, email: 'sent', push: 'skipped' })));
+    expect((await db.rows<Json>('select * from app_private.notification_outbox where reservation_id=$1', [rid]))[0]).toMatchObject({ email_state: 'sent' });
+    const fresh = await claim();
+    expect(fresh.map(i => i.kind)).toEqual(['payment_confirmed']);
+    expect((fresh[0].payment as Json).id).toBe(id);
+    await ack(fresh.map(i => ({ id: i.id, email: 'sent', push: 'skipped' })));
+    for (const bad of [{ limit: 5, kinds: [] }, { limit: 5, kinds: ['surprise'] }, { limit: 5, kinds: 'class_message' }, { limit: 5, kinds: [1] }]) {
+      await expect(dispatch('claim', bad)).rejects.toMatchObject({ code: 'PT422' });
+    }
+  });
+});
+
+test('re-applying the migration keeps pending notices, waitlists and grants', async () => {
+  await drain();
+  const student = await db.actor(); const holder = await db.actor(); const waiting = await db.actor();
+  const paymentId = await paid(student, 'Pacote 10 aulas', 0, 45);
+  const session = await createClass(2 * day, 1); await reserve(holder, session); await waitlist(waiting, 'join', session.id);
+  const before = await db.rows<Json>('select id, kind, email_state from app_private.notification_outbox where done_at is null order by id');
+  expect(before.length).toBeGreaterThan(0);
+  await db.dba(async c => c.query(await readFile(resolve('supabase/migrations/202612110002_waitlist_more_notifications.sql'), 'utf8')));
+  expect(await db.rows<Json>('select id, kind, email_state from app_private.notification_outbox where done_at is null order by id')).toEqual(before);
+  expect((await sessionOf(waiting, session.id)).waitlist).toEqual({ joined: true, position: 1, size: 1 });
+  expect((await claim()).some(i => i.kind === 'payment_confirmed' && (i.payment as Json).id === paymentId)).toBe(true);
+  await expect(db.as(null, c => c.query("select public.studio_waitlist('admin.list',gen_random_uuid(),null)"), 'anon')).rejects.toMatchObject({ code: '42501' });
+  await expect(db.as(null, c => c.query("select public.studio_class_message(gen_random_uuid(),'{}'::jsonb,'k',null)"), 'service_role')).rejects.toMatchObject({ code: '42501' });
+  await drain();
 });
 
 describe('class_message', () => {

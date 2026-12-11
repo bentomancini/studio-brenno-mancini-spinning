@@ -9,9 +9,9 @@
 -- New outbox kinds:
 --   payment_confirmed: trigger on plan_payments when a payment becomes 'paid'
 --     (admin confirm, or a payment created already paid). Transactional.
---   plan_expiring    : enqueued by the dispatcher 'claim', once per payment,
---     when it expires within 3 days and no other valid plan follows it.
---     Respects profiles.email_reminders (it is a reminder).
+--   plan_expiring    : enqueued by the dispatcher 'claim' (08:00-20:59 in
+--     São Paulo), once per payment, when it expires within 3 days and no
+--     other valid plan follows it. Respects profiles.email_reminders.
 --   waitlist_spot    : a spot opened in a full class (reservation cancelled or
 --     capacity increased): every waitlisted student not yet told about this
 --     opening is notified. Transactional.
@@ -19,6 +19,9 @@
 --     reservation of a class (max 5 per class per local day). Transactional.
 -- Waitlist: app_private.waitlist + public.studio_waitlist(join|leave|admin.list).
 -- session_dto gains 'waitlist'. housekeeping() also drops old waitlist rows.
+-- claim hands out the new kinds only to dispatchers that list them in
+-- 'kinds' (the code deployed before this migration does not), so code and
+-- migration can go live in any order.
 --
 -- Safe to re-run. Owner/grants follow 202612100002.
 begin;
@@ -292,14 +295,27 @@ end $$;
 
 -- 8. Dispatcher (202612100002) + new kinds, plan_expiring enqueue, stale rules
 -- for the new kinds, and lists of classes that already started are closed.
+-- claim accepts 'kinds': the kinds the calling dispatcher knows how to send.
+-- Without it (the code deployed before this migration) only the original kinds
+-- are handed out, so the migration and the code can be deployed in any order;
+-- other kinds wait (and are given up after 24 h like any item).
 create or replace function public.studio_notifications_dispatch(p_action text, p_body jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare lim integer; ids uuid[]; result jsonb; n integer;
+declare lim integer; ids uuid[]; result jsonb; n integer; known text[];
 begin
   if p_action='claim' then
-    perform app_private.keys(p_body,array['limit']);
+    perform app_private.keys(p_body,array['limit','kinds']);
     lim := coalesce((p_body->>'limit')::integer,10);
     if lim not between 1 and 50 then raise exception using errcode='PT422',message='INVALID_INPUT'; end if;
+    if p_body ? 'kinds' then
+      if jsonb_typeof(p_body->'kinds') <> 'array' or jsonb_array_length(p_body->'kinds') not between 1 and 20
+        or exists(select 1 from jsonb_array_elements(p_body->'kinds') e where jsonb_typeof(e) <> 'string'
+          or e#>>'{}' not in ('session_cancelled','class_reminder','payment_confirmed','plan_expiring','waitlist_spot','class_message')) then
+        raise exception using errcode='PT422',message='INVALID_INPUT'; end if;
+      select array_agg(e) into known from jsonb_array_elements_text(p_body->'kinds') e;
+    else
+      known := array['session_cancelled','class_reminder'];
+    end if;
     -- 1. Due reminders (idempotent through unique(kind,reservation_id)).
     insert into app_private.notification_outbox(kind,student_id,user_id,session_id,reservation_id)
     select 'class_reminder',r.student_id,st.user_id,s.id,r.id
@@ -342,7 +358,7 @@ begin
     with picked as (
       select id from app_private.notification_outbox
       where done_at is null and attempts<5 and created_at>now()-interval '24 hours'
-        and (locked_until is null or locked_until<now())
+        and (locked_until is null or locked_until<now()) and kind=any(known)
       order by created_at,id limit lim for update skip locked
     ), claimed as (
       update app_private.notification_outbox o set attempts=o.attempts+1,locked_until=now()+interval '2 minutes'

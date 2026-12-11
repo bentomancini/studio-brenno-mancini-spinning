@@ -1,6 +1,8 @@
 import 'server-only';
 
-export type NotificationKind = 'session_cancelled' | 'class_reminder' | 'payment_confirmed' | 'plan_expiring' | 'waitlist_spot' | 'class_message';
+/** Kinds buildMessage can write; sent to claim so the database hands out nothing else. */
+export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message'] as const;
+export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export type ClaimedSession = { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
 /** Present for payment_confirmed/plan_expiring. method exists after 202612110001 (null before). */
 export type ClaimedPayment = { id: string; planName: string; kind: 'period' | 'credits'; classCredits: number | null; creditsLeft: number | null; startsAt: string | null; expiresAt: string | null; method?: string | null };
