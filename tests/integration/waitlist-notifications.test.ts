@@ -256,7 +256,7 @@ describe('plan_expiring', () => {
     const renewedOld = await paid(renewed, 'Mensal ilimitado', -28, 2);
     const renewedNew = await paid(renewed, 'Mensal ilimitado', 2, 32);
     const shortId = await paid(short, 'Mensal ilimitado', -1, 2, 3);
-    await drain(); // payment_confirmed notices
+    // (sem drain aqui: em horario diurno o claim ja enfileiraria o aviso e o teste dependeria da hora)
     expect(await enqueueExpiring()).toBeGreaterThanOrEqual(1);
     await enqueueExpiring(); // idempotent
     expect((await byPayment(soonId)).filter(r => r.kind === 'plan_expiring')).toHaveLength(1);
@@ -275,7 +275,7 @@ describe('plan_expiring', () => {
     await me(student, 'update', { emailReminders: false });
     const id = await paid(student, 'Mensal ilimitado', -29, 1);
     const renewingId = await paid(renewing, 'Mensal ilimitado', -29, 1);
-    await drain(); await enqueueExpiring();
+    await enqueueExpiring(); // sem drain antes: independe da hora do dia
     await paid(renewing, 'Mensal ilimitado', 1, 31); // renewed before the notice went out
     const items = (await claim()).filter(i => i.kind === 'plan_expiring');
     expect(items.map(i => (i.payment as Json).id)).toEqual([id]);
