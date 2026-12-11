@@ -72,9 +72,16 @@ export function Password({ label = 'Senha', error, hint, ...props }: Omit<InputH
   const id = useId(); const [visible, setVisible] = useState(false);
   return <div className="field"><label htmlFor={id}>{label}</label><div className="password"><input {...props} id={id} type={visible ? 'text' : 'password'} aria-invalid={!!error || undefined} aria-describedby={hint || error ? `${id}-help` : undefined} /><button type="button" onClick={() => setVisible(!visible)} aria-controls={id} aria-label={`${visible ? 'Ocultar' : 'Mostrar'} ${label.toLowerCase()}`} aria-pressed={visible}>{visible ? 'Ocultar' : 'Mostrar'}</button></div>{(hint || error) && <p id={`${id}-help`} className={error ? 'field-error' : 'hint'}>{error ?? hint}</p>}</div>;
 }
+// The opener may be briefly disabled (e.g. while the account is re-verified on
+// window focus); a disabled button cannot take focus, so wait for it (≤2s).
+function restoreFocus(element: HTMLElement | null, attempt = 0) {
+  if (!element?.isConnected) return;
+  if ((element as HTMLButtonElement).disabled && attempt < 40) { setTimeout(() => restoreFocus(element, attempt + 1), 50); return; }
+  element.focus();
+}
 export function Modal({ title, children, onClose, busy = false, drawer = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; drawer?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
-  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); previous?.focus(); }; }, []);
+  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); restoreFocus(previous); }; }, []);
   return <dialog ref={ref} aria-labelledby={titleId} className={`modal${drawer ? ' drawer' : ''}`} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => { if (event.target === event.currentTarget && !busy) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose(); } }}><div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label="Fechar"><Icon name="close" /></button></div>{children}</dialog>;
 }
 export function Pager({ offset, count, limit, onChange }: { offset: number; count: number; limit: number; onChange: (value: number) => void }) { return <nav className="pager" aria-label="Paginação"><Button className="secondary" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}><Icon name="chevron-left" />Anterior</Button><span>Página {Math.floor(offset / limit) + 1}</span><Button className="secondary" disabled={count < limit} onClick={() => onChange(offset + limit)}>Próxima<Icon name="chevron-right" /></Button></nav>; }
