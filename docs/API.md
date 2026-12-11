@@ -1,5 +1,7 @@
 # Contrato HTTP v1
 
+Fora da base: `POST|GET /api/cron/notifications` exige `Authorization: Bearer <NOTIFY_CRON_SECRET|CRON_SECRET>` (≥ 32 caracteres, comparação em tempo constante); 401 sem/errado, 503 se não configurado ou falha; 200 `{ok, claimed, emailSent, pushSent, skipped, failed, batches}` sem dados pessoais, `no-store`. `GET /api/health` (público, sem cookies/sessão) responde `200 {"ok":true}` ou `503 {"ok":false}` sem detalhes, sempre `Cache-Control: no-store`. Chamado diariamente pelo Vercel Cron (`vercel.json`, 09:00 UTC) para manter o projeto Supabase free ativo.
+
 Base `/api/v1`, JSON. Operações atuais retornam `200` com `{ "data": ..., "requestId": "uuid" }`; aceitação de cadastro/recuperação **não comprova** envio/entrega de e-mail. Sem CORS público. Toda mutação cookie-auth (inclusive login/logout) exige `Origin` exatamente igual a `APP_ORIGIN` e rejeita `Sec-Fetch-Site: cross-site`. JSON até 256 KiB, objetos estritos, UUIDs e paginação validados no servidor/banco. Formulário mínimo de confirmação usa até 4 KiB.
 
 Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache`, `Vary: Cookie, Origin`. Nenhum access/refresh token em JSON ou storage do browser. Cookies HttpOnly, SameSite=Lax, Path=/, Secure em produção, sem Domain compartilhado. Refresh é executado pelo client SSR **por requisição**, com cookies atualizados na própria resposta; não há singleton de sessão nem refresh em service worker.
@@ -20,8 +22,15 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | GET `/me/reservations` | `history=true|false`, `sessionId`, `limit`, `offset` |
 | GET `/reservations/:id` | somente própria; ID de outro aluno retorna 404 |
 | GET `/me/operations/:key` | somente operações do ator; `not_observed` ou resultado original + recurso atual |
+| GET `/me/notifications` | `NotificationPrefsDTO` `{emailReminders, pushSubscriptions}` |
+| PATCH `/me/notifications` | `{emailReminders:boolean}` + `X-Expected-Actor`; desliga só **lembretes** por e-mail (aviso de aula cancelada sempre vai) |
+| POST `/me/notifications/push` | `PushSubscriptionInput` = `PushSubscription.toJSON()` (`{endpoint, expirationTime?, keys:{p256dh,auth}}`) + `X-Expected-Actor`; só endpoints de serviços push de navegador (FCM, Mozilla, WNS, Apple). Idempotente; máx. 10 por usuário (o mais antigo sai); o endpoint passa a pertencer a quem estiver logado no aparelho. Retorna `NotificationPrefsDTO` |
+| POST `/me/notifications/push/remove` | `{endpoint}` + `X-Expected-Actor`; remove só se for do próprio usuário |
+| GET `/notifications/vapid-public-key` | **público**; `{publicKey}` (chave pública VAPID para `pushManager.subscribe`) ou 503 `PUSH_UNCONFIGURED`. Lida em runtime (não `NEXT_PUBLIC_*`), assim trocar a chave não exige rebuild |
 
-E-mail de login não tem mutação neste lote (requer fluxo dedicado de troca/reauth do provedor). O aluno pode atualizar nome/telefone. Histórico distingue reservas canceladas ou aulas `cancelled/completed`; não assume cutoff pelo relógio nem muda status automaticamente.
+Push (service worker, a cargo do frontend): o payload é JSON `{title, body, url}` com `url` relativa (`/aluno/reservas` para aula cancelada, `/aluno/aulas/<id>` para lembrete).
+
+E-mail de login não tem mutação neste lote (requer fluxo dedicado de troca/reauth do provedor). O aluno pode atualizar nome/telefone. `history=false` lista reservas confirmadas em aulas publicadas que ainda não terminaram (`endsAt` no futuro); `history=true` lista canceladas, aulas `cancelled/completed` e aulas já encerradas; sem `history`, todas. O status da aula não muda automaticamente. O limite `eligibility.maxActiveReservations` conta só reservas ativas (aulas não encerradas).
 
 Callbacks fora da base: `GET /auth/callback?code=...&flow=recovery` (flow omitido no cadastro), `GET/POST /auth/confirm`, `GET /auth/result`. Redirects são fixos à própria origem; query `next`, URLs externas ou caminhos arbitrários nunca são usados. Links são dados sensíveis: configurar ingress/APM para não registrar query de callbacks nem headers Cookie/Authorization.
 
@@ -37,7 +46,7 @@ Handoff de navegador: `/auth/result` responde 303 para `/aluno`, `/redefinir-sen
 | POST `/reservations` | `{sessionId,bikeId?}` + `Idempotency-Key` |
 | POST `/reservations/:id/cancel` | vazio/`{}` + `Idempotency-Key` |
 
-`SessionDTO` (`src/contracts/index.ts`): `id,title,instructor{id,name},startsAt,endsAt,timezone,durationMinutes,sessionStatus,capacity,availability,bikeMode,myReservation,allowedActions{reserve,reasonCode},asOf,version`. `allowedActions` e disponibilidade são orientação de UI, **não autorização/hold**. Reserva informa IDs próprios, bike ou null, confirmed/cancelled, timestamps, versão e presença separada `unmarked|present|absent`. Não vaza e-mail/telefone de outros alunos. Presença pode permanecer associada ao histórico mesmo após cancelamento posterior; não é transformada em falta automaticamente.
+`SessionDTO` (`src/contracts/index.ts`): `id,title,instructor{id,name},startsAt,endsAt,timezone,durationMinutes,sessionStatus,capacity,availability,bikeMode,cancelUntil,myReservation,allowedActions{reserve,reasonCode},asOf,version`. `cancelUntil` (ISO ou `null`) = último instante em que o **aluno** pode cancelar (`startsAt - cancellation.minNoticeMinutes` se a política for restrita; `null` se irrestrita); o admin pode cancelar a qualquer momento. `allowedActions` e disponibilidade são orientação de UI, **não autorização/hold**. Reserva (`ReservationDTO`) informa IDs próprios, `bikeId` e `bikeLabel` (ou null), confirmed/cancelled, timestamps, versão e presença separada `unmarked|present|absent`. Não vaza e-mail/telefone de outros alunos. Presença pode permanecer associada ao histórico mesmo após cancelamento posterior; não é transformada em falta automaticamente.
 
 ### Idempotência, reconciliação e ambiguidade
 

@@ -8,6 +8,8 @@ import { rpc } from './rpc';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
 import { authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
+import { dispatchSoon } from './notifications';
+import { pushConfig } from './notifications/channels';
 
 export function parseQuery(request: Request, allowed: string[]) {
   const search = new URL(request.url).searchParams;
@@ -71,6 +73,11 @@ async function authRoute(request: Request, action: string) {
 export async function dispatch(request: Request, path: string[]): Promise<unknown> {
   const method = request.method;
   if (path[0] === 'auth' && path.length === 2) return authRoute(request, path[1]);
+  // Public by design: the VAPID public key is what browsers need to subscribe.
+  if (path.join('/') === 'notifications/vapid-public-key' && method === 'GET') {
+    const config = pushConfig(); if (!config) throw new ApiError(503, 'PUSH_UNCONFIGURED');
+    return { publicKey: config.publicKey } satisfies C.VapidPublicKeyDTO;
+  }
   const admin = path[0] === 'admin';
   const { client, identity, user } = await authenticated(admin);
   const privateMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && ['me', 'reservations', 'admin'].includes(path[0]);
@@ -93,6 +100,16 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 1) return read('sessions', null, parseQuery(request, ['limit', 'offset', 'from', 'to']));
     if (path.length === 2) return read('sessions', id(path[1]));
     if (path.length === 3 && path[2] === 'bikes') return read('session_bikes', id(path[1]));
+  }
+  if (path[0] === 'me' && path[1] === 'notifications') {
+    const notifications = (action: string, input: unknown = {}) => rpc<C.NotificationPrefsDTO>(client, 'studio_notifications_me', { p_action: action, p_body: input, p_expected_actor: boundActor });
+    if (path.length === 2 && method === 'GET') return notifications('read');
+    if (path.length === 2 && method === 'PATCH') return notifications('update', await body(request, C.notificationPrefsUpdate));
+    if (path.length === 3 && path[2] === 'push' && method === 'POST') {
+      const input = await body(request, C.pushSubscriptionInput);
+      return notifications('push.subscribe', { endpoint: input.endpoint, keys: input.keys, userAgent: request.headers.get('user-agent')?.slice(0, 300) ?? null });
+    }
+    if (path.length === 4 && path[2] === 'push' && path[3] === 'remove' && method === 'POST') return notifications('push.unsubscribe', await body(request, C.pushSubscriptionRemove));
   }
   const billing = (action: string, input: unknown = {}, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_billing', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor });
   if (path[0] === 'me' && path[1] === 'billing') {
@@ -174,8 +191,14 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       }
       if (path.length === 3 && method === 'GET') return read(`admin.${resource}`, id(path[2]));
       if (path.length === 2 && method === 'POST') return command(`admin.${resource}.create`, await body(request, schemas[resource].create));
-      if (path.length === 3 && method === 'PATCH') return command(`admin.${resource}.update`, await body(request, schemas[resource].update), id(path[2]), version(request));
-      if (path.length === 3 && method === 'DELETE') return command(`admin.${resource}.archive`, await emptyBody(request), id(path[2]), version(request));
+      if (path.length === 3 && (method === 'PATCH' || method === 'DELETE')) {
+        const result = method === 'PATCH'
+          ? await command(`admin.${resource}.update`, await body(request, schemas[resource].update), id(path[2]), version(request))
+          : await command(`admin.${resource}.archive`, await emptyBody(request), id(path[2]), version(request));
+        // A cancelled class queued notices in the same transaction: send them now (best effort).
+        if (resource === 'sessions' && result.sessionStatus === 'cancelled') await dispatchSoon();
+        return result;
+      }
     }
   }
   throw new ApiError(404, 'NOT_FOUND');

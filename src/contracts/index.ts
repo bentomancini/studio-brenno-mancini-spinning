@@ -102,8 +102,24 @@ export type AdminPaymentDTO = PaymentDTO & { studentName: string };
 export type StudentMembershipDTO = { studentId: string; fullName: string; archivedAt: string | null; membership: MembershipDTO };
 
 export type SessionIdentity = { userId: string; role: 'student' | 'admin'; studentId: string | null };
-export type ReservationDTO = { id: string; sessionId: string; studentId: string; bikeId: string | null; status: 'confirmed' | 'cancelled'; createdAt: string; cancelledAt: string | null; version: number; attendance: 'unmarked' | 'present' | 'absent' };
-export type SessionDTO = { id: string; title: string; instructor: { id: string; name: string }; startsAt: string; endsAt: string; timezone: string; durationMinutes: number; sessionStatus: 'draft' | 'published' | 'cancelled' | 'completed'; capacity: number; availability: number; bikeMode: 'none' | 'required'; myReservation: ReservationDTO | null; allowedActions: { reserve: boolean; reasonCode: string | null }; asOf: string; version: number };
+export type ReservationDTO = { id: string; sessionId: string; studentId: string; bikeId: string | null; bikeLabel: string | null; status: 'confirmed' | 'cancelled'; createdAt: string; cancelledAt: string | null; version: number; attendance: 'unmarked' | 'present' | 'absent' };
+export type SessionDTO = { id: string; title: string; instructor: { id: string; name: string }; startsAt: string; endsAt: string; timezone: string; durationMinutes: number; sessionStatus: 'draft' | 'published' | 'cancelled' | 'completed'; capacity: number; availability: number; bikeMode: 'none' | 'required'; cancelUntil: string | null; myReservation: ReservationDTO | null; allowedActions: { reserve: boolean; reasonCode: string | null }; asOf: string; version: number };
 export type SessionSeriesCreateDTO = { id: string; occurrenceCount: number; firstStartsAt: string; lastStartsAt: string };
 export type OperationResult = { outcome: 'applied' | 'rejected'; reference: { reservationId: string; sessionId: string } | null; resource?: ReservationDTO; error?: { code: string }; replayed?: boolean; currentResource?: ReservationDTO | null };
 export type OperationObservation = { state: 'not_observed' } | { state: 'observed'; operation: OperationResult; currentResource: ReservationDTO | null };
+
+// Notifications (e-mail + Web Push). Only browser push services are accepted as
+// endpoints (the server POSTs to them); keep in sync with app_private.push_endpoint_allowed.
+export const pushEndpointPattern = /^https:\/\/([a-z0-9-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\/\S*$/;
+const pushEndpoint = z.string().min(20).max(1000).regex(pushEndpointPattern);
+// Accepts PushSubscription.toJSON() as is (expirationTime is ignored).
+export const pushSubscriptionInput = z.strictObject({
+  endpoint: pushEndpoint,
+  expirationTime: z.number().nullable().optional(),
+  keys: z.strictObject({ p256dh: z.string().regex(/^[A-Za-z0-9_-]{80,100}={0,2}$/), auth: z.string().regex(/^[A-Za-z0-9_-]{16,32}={0,2}$/) }),
+});
+export type PushSubscriptionInput = z.input<typeof pushSubscriptionInput>;
+export const pushSubscriptionRemove = z.strictObject({ endpoint: z.string().min(1).max(1000) });
+export const notificationPrefsUpdate = z.strictObject({ emailReminders: z.boolean() });
+export type NotificationPrefsDTO = { emailReminders: boolean; pushSubscriptions: number };
+export type VapidPublicKeyDTO = { publicKey: string };

@@ -17,7 +17,8 @@ export async function serverClient(scope: AuthScope = 'normal') {
     global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store', signal: init?.signal ?? AbortSignal.timeout(15000) }) },
   });
 }
-// Only Auth/rate-limit/invitation bridge uses this client. Never reservations.
+// Only Auth/rate-limit/invitation bridge and the notification dispatcher
+// (studio_notifications_dispatch) use this client. Never reservations.
 export function authAdminClient() {
   const config = env();
   return createClient(config.SUPABASE_URL, serviceKey(), {

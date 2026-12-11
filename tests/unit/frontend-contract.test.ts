@@ -11,7 +11,7 @@ import { GET as confirmation } from '@/app/auth/confirm/route';
 afterEach(() => vi.unstubAllGlobals());
 const actor = randomUUID(); const sessionId = randomUUID();
 const intent: Intent = { action: 'reserve', sessionId, key: randomUUID(), bikeId: randomUUID() };
-const reservation: ReservationDTO = { id: randomUUID(), sessionId, studentId: randomUUID(), bikeId: null, status: 'confirmed', createdAt: '2035-01-01T00:00:00Z', cancelledAt: null, version: 1, attendance: 'unmarked' };
+const reservation: ReservationDTO = { id: randomUUID(), sessionId, studentId: randomUUID(), bikeId: null, bikeLabel: null, status: 'confirmed', createdAt: '2035-01-01T00:00:00Z', cancelledAt: null, version: 1, attendance: 'unmarked' };
 describe('frontend booking safety, read models and navigation', () => {
   test('catalog query trims search and bounds its length and pagination', () => {
     expect(listQuery.parse({q:'  Maria  ',limit:'20',offset:'40'})).toMatchObject({q:'Maria',limit:20,offset:40});

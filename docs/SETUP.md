@@ -40,6 +40,11 @@ Criar `.env.local` manualmente a partir dos nomes de `.env.example`, sem commita
 | `SUPABASE_SERVICE_ROLE_KEY` | somente bridge Auth/rate limit/convites; nunca fluxo normal de reservas |
 | `RATE_LIMIT_SECRET` | aleatório independente, mínimo 32 caracteres; HMAC dos buckets, não senha/JWT |
 | `TRUSTED_CLIENT_IP_HEADER` | opcional; somente se ingress confiável remover/substituir esse header |
+| `BREVO_API_KEY` | opcional; chave da **API** transacional da Brevo (não a senha SMTP). Sem ela, e-mails de notificação são pulados |
+| `NOTIFY_SENDER_EMAIL` | opcional; remetente verificado na Brevo (padrão `studiobrennomancini@gmail.com`) |
+| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | opcional; par Web Push (`npx web-push generate-vapid-keys`). Sem ele, push é pulado e `GET /api/v1/notifications/vapid-public-key` responde 503 |
+| `VAPID_SUBJECT` | `mailto:studiobrennomancini@gmail.com` |
+| `NOTIFY_CRON_SECRET` | ≥ 32 caracteres aleatórios; Bearer de `/api/cron/notifications` (mesmo valor no Vault). `CRON_SECRET` (Vercel Cron) também é aceito |
 
 Desenvolvimento exige origem de aplicação loopback; teste exige também Supabase loopback. Produção exige HTTPS para ambas as URLs, cookies `Secure`. Isso não substitui isolamento de projetos/chaves/bancos por ambiente. Um build otimizado pode ser testado localmente com `APP_ENV=test`; `NODE_ENV=production` não autoriza uso de dados de produção. Configuração é lida sob demanda, não durante importação/build.
 
@@ -129,7 +134,28 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202611290002_timezone_lookup_once.sql` | Valida o fuso uma vez por transação. Séries semanais longas passavam do limite de 8 s do Supabase. Aplicada em 30/11/2026. |
 | `202611300001_restrict_function_owner.sql` | SEC-01: funções e tabelas privadas passam ao papel restrito `studio_owner`. No Supabase gerenciado (Auth com RLS) ela não altera nada e emite um NOTICE: risco aceito, ver a revisão de segurança. Onde for aplicável, tem autoteste interno; se algo falhar, nada é aplicado. **Rode de novo ao fim de toda migration futura** que crie objetos em `app_private` ou RPCs `studio_*`: ela é idempotente e reatribui o dono. |
 
-Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava.
+| `202612100001_active_reservations_health_housekeeping.sql` | Reservas ativas ignoram aulas encerradas, admin cancela fora da janela, `cancelUntil`/`bikeLabel`, `studio_health()` e `housekeeping()` (agendada via pg_cron se disponível). |
+| `202612100002_notifications.sql` | Notificações (outbox, push, preferência de e-mail) e agendamento a cada 5 min via pg_cron + pg_net + Vault, se os segredos já existirem. |
+
+Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava. As migrations de 2026-12-10 já reatribuem o dono quando `studio_owner` existe; não é preciso rodar `202611300001` de novo depois delas.
+
+## Notificações (e-mail + push)
+
+Fluxo: o cancelamento de aula grava o aviso na mesma transação (`app_private.notification_outbox`); a cada 5 min o Supabase chama `POST /api/cron/notifications`, que enfileira lembretes (2 h antes), envia e-mail (API Brevo) e push (Web Push/VAPID) e confirma cada item. Ao cancelar uma aula, o BFF já dispara um envio imediato (best effort, até 5 s).
+
+1. **Vercel → Environment Variables (Production)**: `BREVO_API_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `NOTIFY_CRON_SECRET` (gerar com `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`). `SUPABASE_SERVICE_ROLE_KEY` já existe e é usada pelo despacho. Redeploy.
+2. **Supabase → Database → Extensions**: habilitar `pg_cron` e `pg_net` (a migration tenta criá-las se estiverem disponíveis).
+3. **Supabase → SQL Editor**, como `postgres` (o segredo é o MESMO valor de `NOTIFY_CRON_SECRET`):
+
+```sql
+select vault.create_secret('https://studio-brenno-mancini-spinning.vercel.app/api/cron/notifications', 'studio_notify_url', 'Studio: URL do despacho de notificações');
+select vault.create_secret('COLE-AQUI-O-NOTIFY_CRON_SECRET', 'studio_notify_secret', 'Studio: Bearer do despacho de notificações');
+select app_private.schedule_notifications();   -- deve responder 'scheduled: studio-notifications every 5 minutes'
+```
+
+Trocar segredo depois: `select vault.update_secret((select id from vault.secrets where name = 'studio_notify_secret'), 'NOVO-VALOR');` (vale na próxima execução; não é preciso reagendar). Conferir: `select jobname, schedule, active from cron.job;` e `select status_code, created from net._http_response order by created desc limit 5;` (200 esperado; 401 = segredo divergente; 503 = variável ausente na Vercel). Pausar: `select cron.unschedule('studio-notifications');`. O texto do job não contém o segredo: ele lê o Vault a cada execução.
+
+Sem `BREVO_API_KEY` ou sem VAPID, o respectivo canal é marcado como pulado (`last_error` `email:unconfigured`/`push:unconfigured`) e o outro continua. Itens são abandonados após 5 tentativas ou 24 h; o outbox é apagado após 30 dias pela `housekeeping()`.
 
 ## Testes de navegador completos
 
