@@ -47,7 +47,7 @@
 .termsStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; margin: 0 0 20px; border: 1px solid rgba(100, 181, 246, 0.25); border-radius: 10px; background: var(--info-bg); color: var(--text); font-size: 15px; }
 .termsStrip svg { color: var(--info); flex: none; }
 .termsStrip span { flex: 1 1 200px; }
-.termsStrip button { min-height: 40px; }
+.termsStrip button { min-height: 44px; }
 
 /* Lista de espera (aluno) */
 .waitlist { display: grid; gap: 12px; padding: 16px; border: 1px solid rgba(245, 166, 35, 0.3); border-radius: 12px; background: var(--warning-bg); margin-bottom: 16px; }

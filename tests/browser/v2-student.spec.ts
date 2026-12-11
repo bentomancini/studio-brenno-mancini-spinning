@@ -57,12 +57,6 @@ test('aula lotada: entrar e sair da lista de espera, com selo na agenda', async 
     expect(posts.map(post => post.url)).toEqual([`/api/v1/sessions/${state.sessionId}/waitlist`, `/api/v1/sessions/${state.sessionId}/waitlist/leave`]);
     expect(posts.every(post => /^[0-9a-f-]{36}$/.test(post.actor ?? ''))).toBe(true);
 
-    // Sem o campo `waitlist` (backend antigo) a aula lotada segue como hoje.
-    await page.unrouteAll({ behavior: 'wait' });
-    await page.route(apiPath(`sessions/${state.sessionId}`), route => patchJson<SessionDTO>(route, session => ({ ...session, availability: 0, allowedActions: { reserve: false, reasonCode: 'SESSION_FULL' } })));
-    await page.reload();
-    await expect(panel.getByText('Esta aula está lotada. Veja outros horários na agenda.')).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Entrar na lista de espera' })).toHaveCount(0);
     expect(student.errors).toEqual([]);
   } finally { await student.close(); }
 });
@@ -89,11 +83,6 @@ test('faixa de regras atualizadas: aparece só sem o aceite da versão atual e r
     await page.goto('/aluno/agenda');
     await expect(page.getByRole('note', { name: 'Regras e privacidade atualizadas' })).toHaveCount(0);
 
-    // Backend sem o campo (antes do A1): nenhuma faixa.
-    await page.unrouteAll({ behavior: 'wait' });
-    await page.goto('/aluno');
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByRole('note', { name: 'Regras e privacidade atualizadas' })).toHaveCount(0);
     expect(student.errors).toEqual([]);
   } finally { await student.close(); }
 });
@@ -110,9 +99,6 @@ test('perfil: seus dados (baixar e pedir exclusão), links legais e a lista de a
     await expect(data.getByRole('link', { name: 'Regras do Studio' })).toHaveAttribute('href', '/regras');
     await expect(data.getByRole('link', { name: 'Privacidade' })).toHaveAttribute('href', '/privacidade');
 
-    // Sem a rota (antes do A1): mensagem clara, nada é baixado.
-    await data.getByRole('button', { name: 'Baixar meus dados' }).click();
-    await expect(data.getByRole('alert')).toContainText('Não foi possível gerar o arquivo agora.');
 
     await page.route(apiPath('me/export'), route => route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', headers: { 'Content-Disposition': 'attachment; filename="meus-dados-studio.json"' }, body: JSON.stringify({ profile: { fullName: 'Aluno UI' }, reservations: [], payments: [] }) }));
     const download = page.waitForEvent('download');

@@ -32,7 +32,7 @@ function ShellContents({ identity, admin = false, children }: { identity: Sessio
     window.addEventListener('online', connectivity); window.addEventListener('offline', connectivity); window.addEventListener('studio:expired', expired); window.visualViewport?.addEventListener('resize', keyboard);
     return () => { window.removeEventListener('online', connectivity); window.removeEventListener('offline', connectivity); window.removeEventListener('studio:expired', expired); window.visualViewport?.removeEventListener('resize', keyboard); delete document.documentElement.dataset.studioKeyboard; };
   }, [identity.userId, identity.role, path]);
-  async function signOut() { setLoggingOut(true); setError(undefined); try { await api('auth/logout', { method: 'POST', body: {} }); clearIntents(); await unsubscribeThisDevice(); window.location.replace('/entrar'); } catch (error) { setError(error); setLoggingOut(false); } }
+  async function signOut() { setLoggingOut(true); setError(undefined); try { await unsubscribeThisDevice(); await api('auth/logout', { method: 'POST', body: {} }); clearIntents(); window.location.replace('/entrar'); } catch (error) { setError(error); setLoggingOut(false); } }
   // One light read: pending Pix orders, shown as a badge on "Pagamentos"/"Mais".
   const pendingPayments = useResource<PageResult<AdminPaymentDTO>>(admin ? 'admin/payments?status=pending&limit=100' : null);
   const pending = pendingPayments.data?.items.length ?? 0;

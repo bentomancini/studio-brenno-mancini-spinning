@@ -1,4 +1,4 @@
-﻿// QA (main 8bb2f83): public pages, sign-in/sign-up/recovery validations and
+// QA (main 8bb2f83): public pages, sign-in/sign-up/recovery validations and
 // the private-page guard, on a phone (390x844) and a desktop (1366x900).
 // Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue/SMTP).
 import { test, expect } from '@playwright/test';
@@ -60,6 +60,7 @@ for (const { name, viewport } of VIEWPORTS) {
       await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
       await page.getByLabel('E-mail', { exact: true }).fill(`cadastro-${name}@example.invalid`);
       await page.getByLabel('Senha', { exact: true }).fill('12345');
+    await page.getByRole('checkbox', { name: /Li e aceito/ }).check();
       await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
       await expect(page.getByLabel('Senha', { exact: true })).toBeFocused();
       expect(await page.getByLabel('Senha', { exact: true }).evaluate((input: HTMLInputElement) => input.validity.tooShort)).toBe(true);

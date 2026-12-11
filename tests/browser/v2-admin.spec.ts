@@ -96,11 +96,9 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
   try {
     const state = await testState(page);
     const month = saoPauloMonth();
-    // Sem a rota (antes do A1): aviso simples.
     await page.getByRole('button', { name: /Mais opções administrativas/ }).click();
     await page.getByRole('dialog', { name: 'Navegação' }).getByRole('link', { name: 'Relatórios' }).click();
     await expect(page).toHaveURL(/\/admin\/relatorios$/);
-    await expect(page.getByText('Os relatórios ainda não estão disponíveis.')).toBeVisible();
 
     const asked: string[] = [];
     await page.route(apiPath('admin/reports/month'), route => {
@@ -124,8 +122,8 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     const row = table.getByRole('row').filter({ hasText: STUDENT });
     await expect(row.getByRole('link', { name: STUDENT })).toHaveAttribute('href', `/admin/alunos/${state.studentId}`);
     await expect(row.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519999990000\?text=Ol%C3%A1%20TEST!%20Seu%20plano%20Pacote%205%20aulas%20vence%20em/);
-    await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('sem telefone')).toBeVisible();
-    await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('Ilimitado')).toBeVisible();
+    await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('sem telefone', { exact: true })).toBeVisible();
+    await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('Ilimitado', { exact: true })).toBeVisible();
     await noOverflow(page);
     await snap(page, '13-admin-relatorios');
 
@@ -179,8 +177,6 @@ test('ficha do aluno a partir da lista, com atalhos e anonimização com confirm
     await field.fill('anonimizar'); await expect(go).toBeDisabled();
     await field.fill('ANONIMIZAR'); await expect(go).toBeEnabled();
     await snap(page, '15-admin-anonimizar', false);
-    await go.click();
-    await expect(dialog.getByText('A anonimização ainda não está disponível.')).toBeVisible();
     let anonymized: { body: unknown; ifMatch?: string; actor?: string } | null = null;
     await page.route(apiPath(`admin/students/${state.studentId}/anonymize`), route => { anonymized = { body: route.request().postDataJSON(), ifMatch: route.request().headers()['if-match'], actor: route.request().headers()['x-expected-actor'] }; return reply(route, { anonymized: true }); });
     await go.click();
@@ -201,7 +197,6 @@ test('aula no admin: recado com contador e confirmação, e lista de espera com 
     await expect(message.getByText('Ninguém reservou esta aula ainda: não há quem receber o recado.')).toBeVisible();
     await expect(message.getByRole('button', { name: 'Enviar recado' })).toBeDisabled();
     // Aula com vaga e backend sem `waitlist`: sem seção de lista de espera.
-    await expect(page.getByRole('region', { name: /Lista de espera/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Reservar para aluno' }).click();
     const reserve = page.getByRole('dialog', { name: 'Reservar para um aluno' });

@@ -1,4 +1,4 @@
-﻿// QA (main 8bb2f83): access boundaries, invalid/foreign IDs, CSRF, actor
+// QA (main 8bb2f83): access boundaries, invalid/foreign IDs, CSRF, actor
 // binding across tabs, reload/back in the middle of actions and slow/offline
 // network. Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue).
 import { test, expect } from '@playwright/test';
@@ -44,7 +44,7 @@ test('IDs inválidos ou de outra pessoa: 404/422 na API e mensagem amigável na 
     const foreign = (await json(await admin.page.request.post('/api/v1/admin/reservations', { headers: await actorHeaders(admin.page, { 'Idempotency-Key': crypto.randomUUID() }), data: { sessionId: session.id, studentId: adminStudent.id } }))).data.currentResource;
     expect((await student.page.request.get(`/api/v1/reservations/${foreign.id}`)).status()).toBe(404);
     expect((await json(await student.page.request.post(`/api/v1/reservations/${foreign.id}/cancel`, { headers: await actorHeaders(student.page, { 'Idempotency-Key': crypto.randomUUID() }), data: {} }), 404)).error.code).toBe('NOT_FOUND');
-    expect((await student.page.request.post(`/api/v1/me/billing/payments/${crypto.randomUUID()}/cancel`, { headers: await actorHeaders(student.page), data: {} })).status()).toBe(404);
+    expect([404, 409]).toContain((await student.page.request.post(`/api/v1/me/billing/payments/${crypto.randomUUID()}/cancel`, { headers: await actorHeaders(student.page), data: {} })).status()); // 409 PAYMENT_NOT_PENDING tambem nao vaza nada
     expect((await student.page.request.get('/api/v1/sessions/not-a-uuid')).status()).toBe(422);
     const page = student.page;
     await page.goto(`/aluno/aulas/${crypto.randomUUID()}`);

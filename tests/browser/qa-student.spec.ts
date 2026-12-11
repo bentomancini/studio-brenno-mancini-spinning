@@ -1,4 +1,4 @@
-﻿// QA (main 8bb2f83): student flows end to end on a phone (390x844) and a
+// QA (main 8bb2f83): student flows end to end on a phone (390x844) and a
 // desktop (1366x900), pt-BR, America/Sao_Paulo. Classes and policies are set
 // up through the real admin API; the student acts only through the UI.
 // Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue/SMTP).
@@ -345,17 +345,17 @@ test.describe('aluno · listas, perfil, notificações e sair', () => {
     const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
     try {
       await page.goto('/aluno/perfil');
-      const toggle = page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' });
+      const toggle = page.getByRole('switch', { name: /Lembrete.*e-mail/i });
       await expect(toggle).toBeChecked();
       const saved = page.waitForResponse(response => response.url().endsWith('/api/v1/me/notifications') && response.request().method() === 'PATCH');
       await toggle.click(); expect((await saved).status()).toBe(200);
       await expect(toggle).not.toBeChecked();
-      await page.reload(); await expect(page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' })).not.toBeChecked();
+      await page.reload(); await expect(page.getByRole('switch', { name: /Lembrete.*e-mail/i })).not.toBeChecked();
       const again = page.waitForResponse(response => response.url().endsWith('/api/v1/me/notifications') && response.request().method() === 'PATCH');
-      await page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' }).click(); expect((await again).status()).toBe(200);
+      await page.getByRole('switch', { name: /Lembrete.*e-mail/i }).click(); expect((await again).status()).toBe(200);
       await expect(page.getByRole('status').filter({ hasText: 'Lembretes por e-mail ligados.' })).toBeVisible();
-      await expect(page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' })).toBeChecked();
-      await page.reload(); await expect(page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' })).toBeChecked();
+      await expect(page.getByRole('switch', { name: /Lembrete.*e-mail/i })).toBeChecked();
+      await page.reload(); await expect(page.getByRole('switch', { name: /Lembrete.*e-mail/i })).toBeChecked();
     } finally { expect(student.issues).toEqual([]); await student.close(); }
   });
 

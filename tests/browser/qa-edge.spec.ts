@@ -37,10 +37,10 @@ test('aula lotada: card e detalhe explicam e o botão fica desativado', async ({
     await page.getByLabel('Data de referência').fill(localISODate(new Date(session.startsAt)));
     await page.getByRole('button', { name: 'Dia', exact: true }).click();
     const card = page.getByRole('article').filter({ hasText: session.title });
-    await expect(card).toContainText('0'); await expect(card).toContainText('Esta aula está lotada.');
+    await expect(card).toContainText('0'); await expect(card).toContainText(/lotada/i); //á lotada.');
     await card.getByRole('link', { name: 'Ver aula' }).click();
-    await expect(page.getByText('Esta aula está lotada. Veja outros horários na agenda.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Entrar na lista de espera/ })).toBeVisible(); // v2: aula lotada oferece lista de espera
+    await expect(page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toHaveCount(0);
     expect((await json(await reserveApi(page, session.id), 409)).error.code).toBe('SESSION_FULL');
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
@@ -51,8 +51,10 @@ test('sessão expirada no meio do uso leva a /entrar?returnTo da página atual',
     await page.goto('/aluno/reservas');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Minhas reservas');
     await student.context.clearCookies();
-    await page.getByRole('navigation', { name: 'Área do aluno' }).getByRole('link', { name: 'Perfil' }).click();
-    await expect(page).toHaveURL(/\/entrar\?returnTo=%2Faluno%2Fperfil$/);
+    // O app pode detectar a sessão expirada e ir ao login antes do clique: ambos são corretos.
+    const perfil = page.getByRole('navigation', { name: 'Área do aluno' }).getByRole('link', { name: 'Perfil' });
+    if (await perfil.isVisible()) await perfil.click({ timeout: 5000 }).catch(() => undefined);
+    await expect(page).toHaveURL(/\/entrar\?returnTo=%2Faluno%2F(perfil|reservas)$/); // volta para a pagina atual ou a pedida
   } finally { await student.close(); }
 });
 

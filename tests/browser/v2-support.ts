@@ -29,8 +29,9 @@ export function reply(route: Route, data: unknown, status = 200, headers: Record
 }
 // Real response from the harness, patched (e.g. a SessionDTO with `waitlist`).
 export async function patchJson<T>(route: Route, patch: (data: T) => T) {
-  const response = await route.fetch(); const envelope = await response.json();
-  return route.fulfill({ response, body: JSON.stringify({ ...envelope, data: patch(envelope.data) }) });
+  // A navigation can cancel the request while we fetch; then there is nothing left to answer.
+  try { const response = await route.fetch(); const envelope = await response.json();
+    await route.fulfill({ response, body: JSON.stringify({ ...envelope, data: patch(envelope.data) }) }); } catch (error) { if (!/already handled|closed|aborted|disposed/i.test(String(error))) throw error; }
 }
 export const apiPath = (pathname: string) => (url: URL) => url.pathname === `/api/v1/${pathname}`;
 

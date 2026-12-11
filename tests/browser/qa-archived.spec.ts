@@ -54,7 +54,7 @@ test('admin: "Sair" no menu encerra a sessão e /admin volta a pedir login', asy
     await page.getByRole('complementary').getByRole('button', { name: 'Sair', exact: true }).click();
     const confirm = page.getByRole('dialog');
     await expect(confirm.or(page.getByRole('heading', { name: 'Bom ter você por aqui.' }))).toBeVisible();
-    if (await confirm.isVisible()) await confirm.getByRole('button', { name: 'Sair', exact: true }).click();
+    if (await confirm.isVisible()) await confirm.getByRole('button', { name: /^Sair( da conta)?$/ }).click();
     await expect(page).toHaveURL(/\/entrar/);
     await page.goto('/admin/alunos'); await expect(page).toHaveURL(/\/entrar\?returnTo=%2Fadmin%2Falunos$/);
     expect((await page.request.get('/api/v1/admin/students')).status()).toBe(401);
