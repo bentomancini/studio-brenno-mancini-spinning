@@ -2,12 +2,12 @@ import { describe, expect, test } from 'vitest';
 import type { SessionDTO } from '@/contracts';
 import { googleCalendarUrl, icsContent } from '@/lib/ui/calendar';
 import { studioInfo, studioInstagramLink, studioWhatsappLink, whatsappLink } from '@/lib/ui/studio-info';
-import { bikeLabelOf, cancelDeadline, sessionSummary, shortDateTime, zonedDateTime } from '@/lib/ui/format';
+import { bikeLabelOf, sessionSummary, shortDateTime, zonedDateTime } from '@/lib/ui/format';
 
 const session = {
   id: '00000000-0000-4000-8000-000000000001', title: 'Spinning, ritmo; forte', instructor: { id: 'i', name: 'Brenno' },
   startsAt: '2026-12-12T21:00:00.000Z', endsAt: '2026-12-12T21:45:00.000Z', timezone: 'America/Sao_Paulo', durationMinutes: 45,
-  sessionStatus: 'published', capacity: 5, availability: 3, bikeMode: 'required', myReservation: null,
+  sessionStatus: 'published', capacity: 5, availability: 3, bikeMode: 'required', cancelUntil: '2026-12-12T17:40:00.000Z', myReservation: null,
   allowedActions: { reserve: true, reasonCode: null }, asOf: '2026-12-10T12:00:00.000Z', version: 1,
 } satisfies SessionDTO;
 
@@ -20,13 +20,12 @@ describe('compact date labels in the Studio timezone', () => {
     expect(zonedDateTime(session.startsAt, 'America/Sao_Paulo')).toBe('2026-12-12T18:00');
     expect(zonedDateTime(session.startsAt, 'Europe/Lisbon')).toBe('2026-12-12T21:00');
   });
-  test('optional API fields degrade gracefully', () => {
-    expect(cancelDeadline(session)).toBeNull();
-    expect(cancelDeadline({ ...session, cancelUntil: '2026-12-12T17:40:00.000Z' } as SessionDTO)).toBe('2026-12-12T17:40:00.000Z');
-    expect(bikeLabelOf({ bikeId: 'b1', bikeLabel: 'B03' } as never)).toBe('B03');
-    expect(bikeLabelOf({ bikeId: 'b1' }, [{ id: 'b1', label: 'B01' }])).toBe('B01');
-    expect(bikeLabelOf({ bikeId: 'b1' })).toBeNull();
-    expect(bikeLabelOf({ bikeId: null }, [{ id: 'b1', label: 'B01' }])).toBeNull();
+  test('bike label comes from the API, with the class inventory as fallback', () => {
+    expect(bikeLabelOf({ bikeId: 'b1', bikeLabel: 'B03' })).toBe('B03');
+    expect(bikeLabelOf({ bikeId: 'b1', bikeLabel: null }, [{ id: 'b1', label: 'B01' }])).toBe('B01');
+    expect(bikeLabelOf({ bikeId: 'b1', bikeLabel: null })).toBeNull();
+    expect(bikeLabelOf({ bikeId: null, bikeLabel: null }, [{ id: 'b1', label: 'B01' }])).toBeNull();
+    expect(shortDateTime(session.cancelUntil!, session.timezone)).toBe('Sáb 12/12, 14:40');
   });
 });
 

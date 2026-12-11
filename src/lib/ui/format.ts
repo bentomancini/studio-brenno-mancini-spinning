@@ -43,10 +43,9 @@ export function zonedDateTime(value: string, zone: string) {
   const parts = Object.fromEntries(formatter('en-US', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(value)).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
-// Fields that the API may send before the shared contract is updated.
-export function cancelDeadline(session: SessionDTO): string | null { return (session as SessionDTO & { cancelUntil?: string | null }).cancelUntil ?? null; }
-export function bikeLabelOf(reservation: { bikeId: string | null }, bikes?: { id: string; label: string }[]): string | null {
-  const label = (reservation as { bikeLabel?: string | null }).bikeLabel;
-  if (label) return label;
+// Bike label sent by the API; the class inventory is only a fallback for an
+// archived or renamed bike whose label the API could not resolve.
+export function bikeLabelOf(reservation: { bikeId: string | null; bikeLabel: string | null }, bikes?: { id: string; label: string }[]): string | null {
+  if (reservation.bikeLabel) return reservation.bikeLabel;
   return reservation.bikeId ? bikes?.find(bike => bike.id === reservation.bikeId)?.label ?? null : null;
 }
