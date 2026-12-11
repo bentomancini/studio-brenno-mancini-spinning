@@ -5,6 +5,14 @@
 1. `202610300001_domain.sql`: owner NOLOGIN, schema privado, tabelas/FKs/índices/RLS/trigger de identidade/backfill apenas aluno.
 2. `202610300002_queries_auth.sql`: guard de sessão, consultas/DTOs, ponte restrita de Auth.
 3. `202610300003_commands.sql`: validação SQL, comandos autorizados, transações/idempotência e grants finais.
+4. `202610300004`–`202611300002`: busca de catálogo, histórico de canceladas, séries semanais, planos/Pix, fuso validado uma vez, owner restrito (no-op no Supabase gerenciado) e segundo admin.
+5. `202612100001_active_reservations_health_housekeeping.sql`:
+   - **Reserva ativa** = confirmada, em aula `published` que ainda não terminou (`ends_at > now()`). Vale para `RESERVATION_LIMIT` e para `history=false`; `history=true` traz canceladas, aulas `cancelled/completed` **e aulas já encerradas** mesmo `published`.
+   - **Janela de cancelamento só para o aluno**: `admin.cancel` (e qualquer cancelamento feito por admin) ignora `cancellation.minNoticeMinutes`; continuam valendo reserva existente, aula `published` e `adminOnBehalf`. O crédito volta como antes (o `credit_use` deixa de contar quando a reserva é cancelada).
+   - DTOs: `SessionDTO.cancelUntil` (`startsAt - minNoticeMinutes` se `cancellation` restrita, senão `null`) e `ReservationDTO.bikeLabel`.
+   - `public.studio_health()` (anon/authenticated, sem acesso a tabelas) para `GET /api/health`.
+   - `app_private.housekeeping()` (retenção, ver abaixo), agendada às 06:15 UTC via `pg_cron` **somente se a extensão existir**; sem ela a migração emite NOTICE e segue.
+   - Funções novas seguem o owner das demais (`studio_owner` quando existir, senão o role que migra). Reaplicável.
 
 Cada arquivo tem transação explícita. Migrações foram executadas contra um PostgreSQL nativo **descartável de teste**, não contra serviço remoto/produção. Não existe schema remoto inspecionado/configurado neste lote; a inspeção inicial encontrou somente README. Antes de migrar ambiente existente, inventariar schema/roles/Auth e verificar backup/diff com operador. Depois de aplicadas, correções são novas migrações, não edição retroativa. Role preexistente com privilégios perigosos bloqueia a instalação; reset local pode reutilizar owner seguro.
 
@@ -22,14 +30,14 @@ Cada arquivo tem transação explícita. Migrações foram executadas contra um 
 
 ## Superfície e permissões
 
-Somente quatro RPCs no schema exposto `public`:
+RPCs principais no schema exposto `public`:
 
 - `studio_session(action)`: register/check/revoke, ator obtido do JWT já validado pelo gateway.
 - `studio_read(resource,id,query)`: projeções autorizadas por ator/objeto.
 - `studio_command(action,id,body,key,version)`: todas as mutações de domínio.
 - `studio_auth_bridge(action,body)`: **apenas service_role**, para rate limit, grants/reset/revogação/convites; não concede edição de papéis nem bypass de reservas.
 
-As três primeiras são concedidas somente a `authenticated`, não service_role/anon/PUBLIC. `app_private` não está no PostgREST, sem USAGE/grants externos; RLS habilitado em todas as tabelas, sem políticas externas permissivas. Funções SECURITY DEFINER têm owner `studio_owner` sem login/superuser/bypassrls, search_path vazio e referências qualificadas. Owner tem somente projeções necessárias de `auth.users/auth.sessions`, REFERENCES para FK e execução dos helpers JWT, não Auth Admin SQL amplo. Nenhum endpoint de execução de SQL livre; parâmetros do SDK/PostgreSQL, sem interpolação de valores de cliente.
+Além delas: `studio_catalog_search`, `studio_cancelled_history`, `studio_create_session_series`, `studio_billing` (authenticated) e `studio_health()` (anon/authenticated, devolve só `{ok,at}`). As três primeiras são concedidas somente a `authenticated`, não service_role/anon/PUBLIC. `app_private` não está no PostgREST, sem USAGE/grants externos; RLS habilitado em todas as tabelas, sem políticas externas permissivas. Funções SECURITY DEFINER têm owner `studio_owner` sem login/superuser/bypassrls, search_path vazio e referências qualificadas. Owner tem somente projeções necessárias de `auth.users/auth.sessions`, REFERENCES para FK e execução dos helpers JWT, não Auth Admin SQL amplo. Nenhum endpoint de execução de SQL livre; parâmetros do SDK/PostgreSQL, sem interpolação de valores de cliente.
 
 ## Protocolo de concorrência
 
@@ -56,8 +64,8 @@ Adaptador BFF repete no máximo **três transações RPC inteiras** apenas para 
 - Backup pré-migração com acesso restrito + capacidade de restaurar **Auth e domínio consistentes**. Fazer restore ensaiado em banco isolado; usar PITR do provedor conforme plano contratado. Backup de domínio sozinho não restaura senhas/sessões do provedor.
 - Falha em arquivo transacional: rollback desse arquivo; verificar tabela de migrações/role global antes de repetir. Migrações anteriores bem-sucedidas permanecem. Não prometer rollback mágico de dados após uso do sistema. Preferir forward-fix e restaurar backup somente com janela/impacto aprovados.
 - Não há `down.sql` que destrói histórico. Arquivar/cancelar não equivale a anonimizar. Eliminação definitiva, retenção de PII/auditoria/idempotência e eventuais merges dependem de política de privacidade aprovada. FKs impedem hard delete de Auth com perfil/histórico; não usar Auth Admin delete como CRUD de aluno.
-- Não expirar operações idempotentes sem política: apagar resultado pode permitir repetir uma intenção antiga. Não apagar tombstones de logout enquanto a sessão do provedor puder ser aceita. Revogação global também usa barreira temporal para sessões antigas.
-- Manutenção técnica de rate limit: operador pode remover buckets cujo `window_at < now() - interval '1 day'` (janela máxima atual de 60s); executar somente no ambiente correto e preservar controles de segurança. Planejar job operacional; não há scheduler escondido neste lote.
+- Retenção (`app_private.housekeeping()`, diária via `pg_cron`; manual: `select app_private.housekeeping();` como `postgres`): remove `rate_limits` com `window_at` > 1 dia (janela máxima 86400 s), `recovery_grants` expirados há > 1 dia, `idempotency_operations` com > 90 dias (nada as referencia; depois disso a chave aparece como `not_observed` e um reenvio seria tratado como nova intenção) e `session_guards` com > 60 dias cuja sessão já não existe em `auth.sessions` e sem `recovery_grants` (sem sessão do provedor o guard não autentica nem pode ser re-registrado). **Nunca** apaga `audit_events`, reservas, pagamentos ou perfis. Retorna as contagens apagadas.
+- Revogação global também usa barreira temporal para sessões antigas.
 - Convite tem chamada externa antes do vínculo: envio pode acontecer e depois a escrita falhar/concorrer com ativação/edição. API retorna erro, nunca reatribui conta por e-mail nem sobrescreve aluno existente. Operador deve reconciliar Auth identity/registro com prova, histórico e audit trail antes de reenviar. Não existe garantia exactly-once de SMTP. Evitar reenviar cegamente em 503.
 - Reset consome grant antes da chamada externa e revoga guards/barreira; falha exige nova recuperação. Não reativar grant consumido para esconder falha do provedor. Logout revoga domínio primeiro: se revogação do banco falha, não retorna sucesso nem apaga a prova necessária ao retry.
 

@@ -2,7 +2,11 @@
 
 ## Fronteiras e ameaças
 
-Ativos: identidade/sessões, PII dos alunos, capacidade/inventário, histórico/presença, credencial Auth Admin e trilha de auditoria. Atores: anônimo, aluno, admin, operador de banco e provedor. Fronteiras: navegador -> BFF cookie-auth -> Auth/PostgREST primário -> PostgreSQL; Auth Admin isolado em fluxos de identidade. Não há pagamentos, arquivos, webhooks ou agente com ferramentas externas neste escopo.
+Ativos: identidade/sessões, PII dos alunos, capacidade/inventário, histórico/presença, credencial Auth Admin e trilha de auditoria. Atores: anônimo, aluno, admin, operador de banco e provedor. Fronteiras: navegador -> BFF cookie-auth -> Auth/PostgREST primário -> PostgreSQL; Auth Admin isolado em fluxos de identidade. Não há arquivos, webhooks ou agente com ferramentas externas neste escopo.
+
+**Pagamentos (Pix manual).** O app não fala com banco/PSP: gera um BR Code estático com a chave Pix do Studio, o valor do pedido e uma referência única `SBM…` (`plan_payments.reference`). O plano só é liberado quando um admin confirma o pedido (`admin.payments.confirm`, com versão e auditoria). Não há confirmação automática nem webhook, logo nada de pagamento "simulado" vira crédito sozinho. Riscos e controles: (1) o admin **deve conferir no extrato** valor exato **e** referência `SBM…` antes de confirmar — comprovante/print enviado pelo aluno não é prova; (2) Pix estático permite pagar valor diferente ou sem referência: nesses casos não confirmar e conciliar manualmente; (3) confirmar por engano libera aulas — não há estorno automático, a correção é operacional (registro em `audit_events`); (4) a chave Pix é configuração do admin (`admin.billing.update`) e alterá-la redireciona pagamentos futuros: tratar conta admin como crítica.
+
+**Endpoint público** `GET /api/health`: sem sessão, usa só a publishable key e a RPC `studio_health()` (sem acesso a tabelas); responde `{ok:true}` ou 503 `{ok:false}`, sem detalhes de erro, `no-store`.
 
 Abusos considerados: cadastro com promoção, IDOR/leitura de outro aluno, alteração direta de capacidade/reserva via API Supabase, última vaga/bike sob disputa, replay/resultado de rede ambíguo, JWT antigo após logout, callback/redirect malicioso, login CSRF, reset sem prova, enumeração por conteúdo de recovery e abuso de credenciais/rate limit.
 
@@ -17,7 +21,7 @@ Abusos considerados: cadastro com promoção, IDOR/leitura de outro aluno, alter
 - Logs BFF de falha técnica têm somente requestId/code. Headers defensivos: nosniff, DENY/frame-ancestors, no-referrer, permissions-policy e HSTS em runtime otimizado. CSP mínima para runtime Next, com inline scripts/estilos necessários ao shell; **não é CSP nonce/strict-dynamic** nem proteção completa contra XSS futura. Sem HTML de usuário/terceiro renderizado; formulário de callback usa alfabeto estrito.
 - Dependências fixadas/lock e lifecycle scripts negados por padrão. CI somente contents:read, sem secrets de produção, deploy ou migrações remotas. Não foram alteradas permissões/configurações pessoais do executor.
 
-Tooling usa ESLint 10 com plugin Next e typescript-eslint compatíveis, sem forçar plugins React legados que ainda não declaram suporte ao ESLint 10. O shell React mínimo é typechecked; regras visuais/React adicionais são responsabilidade do lote frontend futuro. Auditoria completa ainda aponta advisory moderado transitivo de `minimatch` no tooling de lint (GHSA-g3hv-75wg-m249); não está no runtime de produção. Não foi aplicado downgrade destrutivo/override incompatível sugerido por `audit fix --force`. Ver evidências e necessidade de atualização upstream em VERIFICATION.md.
+Tooling usa ESLint 10 com plugin Next e typescript-eslint compatíveis, sem forçar plugins React legados que ainda não declaram suporte ao ESLint 10. O shell React mínimo é typechecked; regras visuais/React adicionais são responsabilidade do lote frontend futuro. Em 2026-12-10, `npm audit fix` (sem `--force`) atualizou `cross-spawn` 7.1.2 e `minimatch` 11.0.12 (transitivas de tooling); `npm audit` e `npm audit --omit=dev` reportam 0 vulnerabilidades. Nunca aplicar `audit fix --force` sem revisar downgrades.
 
 ## Revogação: o que é e o que não é garantido
 
