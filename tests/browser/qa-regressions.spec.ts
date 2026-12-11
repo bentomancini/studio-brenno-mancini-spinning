@@ -43,7 +43,7 @@ test('QA1: late A response after SPA navigation cannot erase uncertain B; reload
     await page.getByRole('navigation', { name: 'Área do aluno' }).getByRole('link', { name: 'Agenda', exact: true }).click();
     await page.getByLabel('Data de referência').fill(b.startsAt.slice(0, 10)); await page.getByRole('button', { name: 'Dia', exact: true }).click();
     await page.getByRole('article').filter({ hasText: b.title }).getByRole('link', { name: 'Ver aula', exact: true }).click(); await page.getByLabel('TEST-B02Disponível').check();
-    await page.getByRole('button', { name: 'Confirmar reserva', exact: true }).click(); await expect(page.locator('.unresolved').filter({ hasText: b.id })).toBeVisible();
+    await page.getByRole('button', { name: 'Confirmar reserva', exact: true }).click(); await expect(page.locator(`.unresolved[data-session-id="${b.id}"]`)).toBeVisible();
     expect(bRequests).toHaveLength(1); expect((await storageIntents(page)).map(item => item.key)).toEqual([aKey, bRequests[0].key]);
     const lateResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.request().headers()['idempotency-key'] === aKey);
     releaseA(); await (await lateResponse).finished();
@@ -52,9 +52,9 @@ test('QA1: late A response after SPA navigation cannot erase uncertain B; reload
     // was ignored. B must remain byte-for-byte the same intention.
     const afterA = await storageIntents(page); expect(afterA.map(item => item.key)).toEqual([aKey, bRequests[0].key]); expect(intentRequest(afterA[1]).body).toEqual(bRequests[0].body);
     await page.reload(); const restored = await storageIntents(page); expect(restored).toEqual(afterA);
-    const blockB = page.locator('.unresolved').filter({ hasText: b.id }); await blockB.getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.getByRole('status').filter({ hasText: 'ainda não foi observada' })).toBeVisible();
-    await blockB.getByRole('button', { name: 'Repetir mesma intenção' }).click(); await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible(); expect(bRequests).toHaveLength(2); expect(bRequests[1]).toEqual(bRequests[0]);
-    expect((await storageIntents(page)).map(item => item.key)).toEqual([aKey]); await page.locator('.unresolved').filter({ hasText: a.id }).getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.locator('.unresolved')).toHaveCount(0);
+    const blockB = page.locator(`.unresolved[data-session-id="${b.id}"]`); await blockB.getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.getByRole('status').filter({ hasText: 'Ainda não temos a resposta' })).toBeVisible();
+    await blockB.getByRole('button', { name: 'Tentar de novo' }).click(); await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible(); expect(bRequests).toHaveLength(2); expect(bRequests[1]).toEqual(bRequests[0]);
+    expect((await storageIntents(page)).map(item => item.key)).toEqual([aKey]); await page.locator(`.unresolved[data-session-id="${a.id}"]`).getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.locator('.unresolved')).toHaveCount(0);
   } finally { releaseA(); }
 });
 

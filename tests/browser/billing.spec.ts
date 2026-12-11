@@ -75,6 +75,15 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await expect(offer.getByText(money('27,99'))).toBeVisible();
     await offer.getByRole('button', { name: 'Escolher plano' }).click();
     await expect(student.page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
+    // On the phone: amount, then the big copy button, then the steps; the QR is folded.
+    const copyButton = student.page.getByRole('button', { name: 'Copiar código Pix' });
+    await expect(copyButton).toBeInViewport();
+    await expect(student.page.getByRole('img', { name: /QR Code Pix/ })).toBeHidden();
+    const showQr = student.page.getByText('Mostrar QR Code (para pagar por outro aparelho)');
+    expect((await copyButton.boundingBox())!.y).toBeLessThan((await showQr.boundingBox())!.y);
+    expect((await copyButton.boundingBox())!.width).toBeGreaterThan(300);
+    await expect(student.page.getByText(/O código SBM[A-Z0-9]+ aparece na descrição do Pix/)).toBeVisible();
+    await showQr.click();
     await expect(student.page.getByRole('img', { name: /QR Code Pix de R\$\s139,95 para Recebedor Teste/ })).toBeVisible();
     const code = await student.page.getByLabel('Pix copia e cola').inputValue();
     expect(code).toMatch(/^000201.*br\.gov\.bcb\.pix.*pix-teste@example\.invalid.*5406139\.95.*5802BR5915Recebedor Teste6009Sao Paulo.*6304[0-9A-F]{4}$/);
@@ -83,8 +92,18 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     expect(await student.page.evaluate(() => navigator.clipboard.readText())).toBe(code);
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
+    await student.page.reload();
+    await expect(student.page.getByRole('heading', { name: /Pagamento em análise — Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
     await student.page.goto('/aluno');
     await expect(student.page.getByRole('link', { name: /Seu pagamento está aguardando confirmação/ })).toContainText('Ver pedido');
+
+    // The admin home shows the pending Pix first, and the "Mais" tab counts it.
+    await admin.page.goto('/admin');
+    const attention = admin.page.getByRole('main').getByRole('link', { name: /1 Pix aguardando confirmação/ });
+    await expect(attention).toContainText('Conferir');
+    await expect(admin.page.getByRole('navigation', { name: 'Administração' }).getByRole('link', { name: /Pagamentos/ })).toContainText('1');
+    await attention.click();
+    await expect(admin.page).toHaveURL(/\/admin\/pagamentos$/);
 
     // Admin finds the pending order by its reference and confirms it.
     await admin.page.getByRole('tab', { name: 'Alunos' }).click();
@@ -104,6 +123,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await student.page.goto('/aluno');
     await expect(student.page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(student.page.getByRole('link', { name: /Escolha seu plano|aguardando confirmação/ })).toHaveCount(0);
+    await expect(student.page.getByRole('link', { name: /Pacote 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toHaveAttribute('href', '/aluno/planos');
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByText(/aulas restantes no pacote, para usar até/)).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();

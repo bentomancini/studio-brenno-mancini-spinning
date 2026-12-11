@@ -47,9 +47,10 @@ test('populated agenda: day/week, long content and no sideways movement', async 
         if (width < 768) {
           const dateBorder = await page.locator('.date-input-shell').boundingBox();
           const dateInput = await page.getByLabel('Data de referência').boundingBox();
-          const instructor = await page.getByLabel('Instrutor nesta semana').boundingBox();
-          expect(Math.abs(dateBorder!.x - instructor!.x)).toBeLessThan(1);
-          expect(Math.abs(dateBorder!.width - instructor!.width)).toBeLessThan(1);
+          await expect(page.getByLabel('Instrutor nesta semana')).toHaveCount(0);
+          const toggle = await page.getByRole('group', { name: 'Visualização da agenda' }).boundingBox();
+          expect(Math.abs(dateBorder!.x - toggle!.x)).toBeLessThan(1);
+          expect(Math.abs(dateBorder!.width - toggle!.width)).toBeLessThan(1);
           expect(dateInput!.x).toBeGreaterThanOrEqual(dateBorder!.x);
           expect(dateInput!.x + dateInput!.width).toBeLessThanOrEqual(dateBorder!.x + dateBorder!.width);
         }

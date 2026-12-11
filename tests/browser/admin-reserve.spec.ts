@@ -7,6 +7,10 @@ test('admin can reserve a student from a class detail without loading the entire
   await page.getByLabel('Senha', { exact: true }).fill('test-browser-password-123');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
+  // Only requests issued BY the class detail page count. The overview (/admin)
+  // used to fire its own paged admin/sessions read right after login; when it
+  // landed after the listener below, this test failed about once in four runs.
+  await page.waitForLoadState('networkidle');
   const classRequests: string[] = [];
   page.on('request', req => { if (req.url().includes('/api/v1/admin/sessions')) classRequests.push(req.url()); });
   await page.goto(`/admin/aulas/${state.sessionId}`);

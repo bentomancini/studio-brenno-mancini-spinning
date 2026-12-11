@@ -128,7 +128,7 @@ test('AUDIT2: pending intention must not execute under a different actor while f
     const current = (await (await otherTab.request.get('/api/v1/session')).json()).data;
     expect(current.userId).not.toBe(original.userId);
     await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await checked;
-    const retry = page.getByRole('button', { name: 'Repetir mesma intenção' });
+    const retry = page.getByRole('button', { name: 'Tentar de novo' });
     const blockedInUI = await retry.isDisabled();
     const saving = blockedInUI ? Promise.resolve(null) : page.waitForResponse(response => response.url().endsWith('/api/v1/reservations') && response.request().method() === 'POST', { timeout: 3000 }).catch(() => null);
     if (!blockedInUI) await retry.click();

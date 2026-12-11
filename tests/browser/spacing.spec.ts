@@ -18,14 +18,18 @@ test('spacing: notices, reservation labels and detail headings on mobile and des
   for (const width of [320, 360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/admin/aulas/${state.sessionId}`);
-    await expect(page.getByRole('article')).toBeVisible();
-    const label = page.locator('p.hint').filter({ hasText: /^Aluno:/ }).filter({ hasNot: page.locator('code') }).first();
-    const card = page.getByRole('article').first();
-    const labelBox = await label.boundingBox(); const cardBox = await card.boundingBox();
-    expect(cardBox!.y - labelBox!.y - labelBox!.height).toBeGreaterThanOrEqual(11);
+    // One compact line per student: name, bike and attendance buttons, without UUIDs.
+    const row = page.getByRole('listitem').filter({ has: page.getByRole('group', { name: /^Presença de / }) });
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Bike TEST-B01');
+    await expect(row.locator('code')).toHaveCount(0);
+    const heading = await page.getByRole('heading', { name: /^Alunos/ }).boundingBox(); const rowBox = await row.boundingBox();
+    expect(rowBox!.y - heading!.y - heading!.height).toBeGreaterThanOrEqual(11);
+    for (const name of ['Veio', 'Faltou']) expect((await row.getByRole('button', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const back = page.getByRole('link', { name: '← Agenda do Studio' });
-    const heading = page.locator('.page-heading').first();
-    const backBox = await back.boundingBox(); const headingBox = await heading.boundingBox();
+    const pageHeading = page.locator('.page-heading').first();
+    const backBox = await back.boundingBox(); const headingBox = await pageHeading.boundingBox();
+    expect(backBox!.height).toBeGreaterThanOrEqual(44);
     expect(headingBox!.y - backBox!.y - backBox!.height).toBeGreaterThanOrEqual(20);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
