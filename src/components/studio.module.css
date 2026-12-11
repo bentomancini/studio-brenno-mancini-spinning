@@ -66,6 +66,9 @@
 .drawerNav { display: grid; gap: 4px; padding: 16px 0; }
 .drawerNav a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 48px; text-decoration: none; color: var(--text); font-weight: 600; border-radius: 8px; }
 .drawerNav a[aria-current=page] { background: rgba(255, 135, 95, 0.15); color: var(--accent); font-weight: 700; }
+/* Contador de Pix aguardando confirmação */
+.navBadge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 9999px; background: var(--warning); color: #141715; font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
+.tabBadge { position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9999px; background: var(--warning); color: #141715; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px rgba(18, 22, 19, 0.94); }
 .statusPage { max-width: 680px; padding: 64px 24px; margin: auto; }
 .statusPage :global(.brand) { margin-bottom: 64px; }
 
@@ -89,7 +92,9 @@
   .publicHeader { padding: 16px 20px; gap: 12px; }
   .publicNav { gap: 14px; }
   .publicNav :global(.button) { display: none; }
-  .landing .publicNav a:not(:global(.button)) { display: none; }
+  /* Na home pública, "Entrar" fica visível ao lado de "Criar conta". */
+  .landing .publicNav { gap: 6px; }
+  .landing .publicNav a:not(:global(.button)) { padding-inline: 8px; }
   .landing .publicNav :global(.button) { display: inline-flex; padding-inline: 12px; }
   .hero { padding: 56px 20px 40px; }
   .hero h1 { font-size: 42px; line-height: 44px; margin-bottom: 20px; }
@@ -145,8 +150,8 @@
     padding: 4px 2px;
     color: var(--secondary);
     text-decoration: none;
-    font-size: 11px;
-    line-height: 13px;
+    font-size: 12px;
+    line-height: 14px;
     font-weight: 600;
     letter-spacing: 0.01em;
     cursor: pointer;
@@ -223,8 +228,10 @@
 
 @media(max-width: 380px) {
   .publicHeader :global(.brand) { font-size: 14px; }
-  .tabItem { font-size: 10px; }
+  .tabItem { font-size: 12px; letter-spacing: 0; }
   .tabIcon svg { width: 20px; height: 20px; }
+  .landing .publicHeader { padding-inline: 12px; }
+  .landing .publicNav :global(.button) { padding-inline: 10px; }
 }
 
 @media(max-height: 480px) {

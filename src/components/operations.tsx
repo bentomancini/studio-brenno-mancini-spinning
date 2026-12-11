@@ -4,9 +4,17 @@ import type { OperationObservation, OperationResult, SessionIdentity } from '@/c
 import { errorMessage, RequestError } from '@/lib/ui/api';
 import { INTENT_STORAGE, intentRequest, operationMessage, type Intent } from '@/lib/ui/intent';
 import { closeIntentScope, invalidateIntentScopes, loadScopedIntents, openIntentScope, ownsIntentScope, updateScopedIntents, type IntentScope } from '@/lib/ui/intent-store';
-import { clearResourceCache, revalidateStudio, scopeResourceCache } from '@/lib/ui/hooks';
+import type { SessionDTO } from '@/contracts';
+import { clearResourceCache, revalidateStudio, scopeResourceCache, useResource } from '@/lib/ui/hooks';
+import { shortDateTime } from '@/lib/ui/format';
 import { Button, Notice } from './ui';
 import { useActorStatus, usePrivateApi } from './private-actor';
+
+// Names the class of a pending operation; shows nothing while unknown.
+function IntentSession({ id }: { id: string }) {
+  const session = useResource<SessionDTO>(`sessions/${id}`).data;
+  return session ? <p className="hint">Aula: {session.title} · {shortDateTime(session.startsAt, session.timezone)}</p> : null;
+}
 
 type OperationContext = { intents: Intent[]; busy: string | null; ready: boolean; run: (input: Omit<Intent, 'key'>) => Promise<void> };
 const Context = createContext<OperationContext | null>(null);
@@ -45,7 +53,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
       if (error instanceof RequestError && ['ACTOR_CHANGED', 'ACTOR_UNVERIFIED'].includes(error.code)) { setNotice({ message: errorMessage(error), danger: true }); return; }
       if (error instanceof RequestError && error.operation) resolve(lease, intent, error.operation);
       else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: errorMessage(error), danger: true }); revalidateStudio(); }
-      else setNotice({ message: 'Ainda não sabemos se a operação foi concluída. Verifique a situação antes de tentar outra reserva para esta aula.', danger: true });
+      else setNotice({ message: 'A conexão falhou e ainda não sabemos se deu certo. Toque em “Verificar situação” antes de tentar de novo.', danger: true });
     } finally { if (scope.current === lease && ownsIntentScope(lease)) { active.current = false; setBusy(null); } }
   }, [persist, resolve, privateApi]);
   const run = useCallback(async (input: Omit<Intent, 'key'>) => {
@@ -61,7 +69,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
     const lease = scope.current;
     if (!lease || lease.actor !== privateApi.actor || privateApi.getStatus() !== 'verified' || !ownsIntentScope(lease) || active.current) return;
     active.current = true; setBusy(intent.key);
-    try { const observation = await privateApi.request<OperationObservation>(`me/operations/${intent.key}`); if (scope.current !== lease || !ownsIntentScope(lease)) return; if (observation.state === 'observed') resolve(lease, intent, observation.operation, observation); else setNotice({ message: 'A operação ainda não foi observada. Isso não significa que falhou. Verifique novamente ou repita exatamente a mesma intenção com o botão abaixo.', informational: true }); }
+    try { const observation = await privateApi.request<OperationObservation>(`me/operations/${intent.key}`); if (scope.current !== lease || !ownsIntentScope(lease)) return; if (observation.state === 'observed') resolve(lease, intent, observation.operation, observation); else setNotice({ message: 'Ainda não temos a resposta. Aguarde alguns segundos e verifique de novo.', informational: true }); }
     catch (error) { if (scope.current === lease && ownsIntentScope(lease)) setNotice({ message: errorMessage(error), danger: true }); }
     finally { if (scope.current === lease && ownsIntentScope(lease)) { active.current = false; setBusy(null); } }
   }
@@ -70,13 +78,13 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
       {notice && <Notice tone={notice.danger ? 'warning' : notice.informational ? 'info' : 'success'}>
         {notice.message}<button className="text-button" onClick={() => setNotice(null)}>Dispensar mensagem</button>
       </Notice>}
-      {intents.map(intent => <section key={intent.key} className="unresolved" aria-label="Operação a verificar">
+      {intents.map(intent => <section key={intent.key} className="unresolved" aria-label="Operação a verificar" data-session-id={intent.sessionId}>
         <h2>{busy === intent.key ? 'Consultando sua solicitação…' : `Verifique sua ${intent.action.endsWith('cancel') ? 'solicitação de cancelamento' : 'reserva'}`}</h2>
-        <p>{busy === intent.key ? 'Aguardando a resposta do servidor. Não repita a operação.' : 'Ainda não sabemos se a operação foi concluída. Apenas as ações desta aula ficam pausadas.'}</p>
-        <p className="hint">Aula: <code>{intent.sessionId}</code></p>
+        <p>{busy === intent.key ? 'Aguardando a resposta. Não toque de novo.' : `A conexão falhou e não sabemos se ${intent.action.endsWith('cancel') ? 'o cancelamento foi feito' : 'a reserva foi feita'}. Só esta aula fica em espera até você verificar.`}</p>
+        <IntentSession id={intent.sessionId} />
         <div className="actions">
           <Button className="secondary" busy={busy === intent.key} disabled={!!busy || actorStatus !== 'verified'} onClick={() => check(intent)}>Verificar situação</Button>
-          <Button className="quiet" disabled={!!busy || actorStatus !== 'verified'} onClick={() => send(intent)}>Repetir mesma intenção</Button>
+          <Button className="quiet" disabled={!!busy || actorStatus !== 'verified'} onClick={() => send(intent)}>Tentar de novo</Button>
         </div>
       </section>)}
     </div>{children}
