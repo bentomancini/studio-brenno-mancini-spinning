@@ -304,6 +304,14 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
 .studio-contact.buttons a { width: 100%; justify-content: center; }
 .talk-to-studio { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 700; }
 
+/* Interruptor liga/desliga (checkbox com role="switch") */
+.switch-label { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; cursor: pointer; }
+.switch-label input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; margin: 0; border-radius: 9999px; background: var(--neutral-bg); border: 1px solid var(--control); position: relative; transition: background var(--fast); flex-shrink: 0; }
+.switch-label input[type=checkbox]::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--secondary); transition: transform var(--fast), background var(--fast); }
+.switch-label input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+.switch-label input[type=checkbox]:checked::after { transform: translateX(18px); background: var(--on-accent); }
+.switch-label input[type=checkbox]:disabled { opacity: .6; cursor: progress; }
+
 /* Link "← Voltar" com área de toque de 44px */
 .back-link { display: inline-flex; align-items: center; min-height: 44px; padding-right: 12px; font-weight: 600; }
 .empty > .button { margin-inline: auto; }

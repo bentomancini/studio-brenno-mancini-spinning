@@ -1,0 +1,100 @@
+'use client';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import type { NotificationPrefsDTO, VapidPublicKeyDTO } from '@/contracts';
+import { RequestError } from '@/lib/ui/api';
+import { useResource } from '@/lib/ui/hooks';
+import { browserPushEnvironment, currentPushSubscription, pushState, subscribeThisDevice, type PushState } from '@/lib/ui/push';
+import { Button, ErrorState, Icon, Loading, Notice } from './ui';
+import { usePrivateApi } from './private-actor';
+import styles from './product.module.css';
+
+// null = still checking; false = the server has no VAPID key (push "em breve").
+function usePushConfig() {
+  const vapid = useResource<VapidPublicKeyDTO>('notifications/vapid-public-key');
+  const configured = vapid.data ? true : vapid.error !== undefined ? false : null;
+  return { configured, publicKey: vapid.data?.publicKey ?? null, unavailable: vapid.error instanceof RequestError && vapid.error.code !== 'PUSH_UNCONFIGURED' };
+}
+
+export function NotificationSettings() {
+  const privateApi = usePrivateApi();
+  const prefs = useResource<NotificationPrefsDTO>('me/notifications');
+  const push = usePushConfig();
+  const [state, setState] = useState<PushState | null>(null);
+  const [subscription, setSubscription] = useState<PushSubscription | null | undefined>(undefined);
+  const [busy, setBusy] = useState<'push' | 'email' | null>(null); const [error, setError] = useState<unknown>(); const [message, setMessage] = useState('');
+  const [email, setEmail] = useState<boolean | null>(null);
+  useEffect(() => {
+    const current = pushState(browserPushEnvironment()); setState(current);
+    if (current === 'default' || current === 'granted') currentPushSubscription().then(setSubscription).catch(() => setSubscription(null)); else setSubscription(null);
+    if (location.hash === '#notificacoes') requestAnimationFrame(() => document.getElementById('notificacoes')?.scrollIntoView({ block: 'start' }));
+  }, []);
+  const emailOn = email ?? prefs.data?.emailReminders ?? null;
+
+  async function activate() {
+    if (!push.publicKey || busy) return;
+    setBusy('push'); setError(undefined); setMessage('');
+    try {
+      const result = await subscribeThisDevice(push.publicKey);
+      if (result === 'denied') { setState('denied'); return; }
+      if (result === 'unavailable') { setState(pushState(browserPushEnvironment())); setMessage('Não foi possível ativar neste aparelho agora. Tente de novo em instantes.'); return; }
+      await privateApi.request<NotificationPrefsDTO>('me/notifications/push', { method: 'POST', body: result.toJSON() });
+      setSubscription(result); setState('granted'); setMessage('Notificações ativadas neste aparelho.'); prefs.reload();
+    } catch (caught) { setError(caught); } finally { setBusy(null); }
+  }
+  async function deactivate() {
+    if (!subscription || busy) return;
+    setBusy('push'); setError(undefined); setMessage('');
+    try {
+      // Server first: if it fails, the device stays subscribed and can retry.
+      await privateApi.request<NotificationPrefsDTO>('me/notifications/push/remove', { method: 'POST', body: { endpoint: subscription.endpoint } });
+      await subscription.unsubscribe().catch(() => false);
+      setSubscription(null); setMessage('Notificações desativadas neste aparelho.'); prefs.reload();
+    } catch (caught) { setError(caught); } finally { setBusy(null); }
+  }
+  async function toggleEmail(value: boolean) {
+    if (busy) return;
+    setBusy('email'); setError(undefined); setMessage(''); setEmail(value);
+    try { await privateApi.request<NotificationPrefsDTO>('me/notifications', { method: 'PATCH', body: { emailReminders: value } }); setMessage(value ? 'Lembretes por e-mail ligados.' : 'Lembretes por e-mail desligados.'); prefs.reload(); }
+    catch (caught) { setEmail(null); setError(caught); } finally { setBusy(null); }
+  }
+
+  let pushBody;
+  if (push.configured === false) pushBody = <p className="hint">{push.unavailable ? 'Não foi possível consultar agora. Tente mais tarde.' : 'Em breve.'}</p>;
+  else if (push.configured === null || state === null || subscription === undefined) pushBody = <Loading label="Verificando este aparelho…" />;
+  else if (state === 'ios-install') pushBody = <p className="hint">No iPhone, primeiro adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e volte aqui.</p>;
+  else if (state === 'unsupported') pushBody = <p className="hint">Este navegador não recebe notificações. No Android, use o Chrome; no iPhone, instale o app na Tela de Início.</p>;
+  else if (state === 'denied') pushBody = <p className="hint">Notificações bloqueadas. Libere nas configurações do navegador.</p>;
+  else if (subscription) pushBody = <div className={styles.notifyRow}><span className={styles.notifyOn}><Icon name="check" size={18} />Ativadas neste aparelho</span><Button className="secondary" busy={busy === 'push'} disabled={!!busy} onClick={deactivate}>Desativar</Button></div>;
+  else pushBody = <Button busy={busy === 'push'} disabled={!!busy} onClick={activate}>Ativar notificações</Button>;
+
+  return <section className={styles.profileFoot} id="notificacoes" aria-labelledby="notifications-title">
+    <h2 id="notifications-title">Notificações</h2>
+    <p className="muted">Avisamos quando o Studio cancelar uma aula sua e 2 horas antes de cada aula reservada.</p>
+    <div className={styles.notifyGroup}><h3>Avisos no celular</h3>{pushBody}</div>
+    <div className={styles.notifyGroup}>
+      <h3>E-mail</h3>
+      {prefs.error !== undefined && !prefs.data ? <ErrorState error={prefs.error} retry={prefs.reload} /> : emailOn === null ? <Loading /> :
+        <label className="switch-label"><input type="checkbox" role="switch" checked={emailOn} disabled={!!busy} onChange={event => void toggleEmail(event.target.checked)} />Lembrete por e-mail 2h antes da aula</label>}
+      <p className="hint">O aviso de aula cancelada pelo Studio sempre chega por e-mail.</p>
+    </div>
+    {error !== undefined && <ErrorState error={error} />}
+    {message && <Notice tone="success">{message}</Notice>}
+  </section>;
+}
+
+// Light invitation after a booking: never asks for permission by itself.
+const DISMISSED = 'studio:push-invite-dismissed';
+export function PushInvite() {
+  const push = usePushConfig(); const [show, setShow] = useState(false);
+  useEffect(() => {
+    let dismissed = false; try { dismissed = localStorage.getItem(DISMISSED) === '1'; } catch { /* Private mode: just show it. */ }
+    if (dismissed || pushState(browserPushEnvironment()) !== 'default') return;
+    let alive = true;
+    currentPushSubscription().then(subscription => { if (alive && !subscription) setShow(true); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  if (!show || !push.configured) return null;
+  const dismiss = () => { try { localStorage.setItem(DISMISSED, '1'); } catch { /* ignore */ } setShow(false); };
+  return <div className={styles.pushInvite} role="note"><Icon name="message" size={18} /><span>Quer receber um lembrete no celular 2h antes?</span><Link href="/aluno/perfil#notificacoes">Ativar</Link><button type="button" className="text-button" onClick={dismiss}>Agora não</button></div>;
+}
