@@ -37,9 +37,9 @@ describe('messages', () => {
   test('reminder: today, bike and cancellation deadline only while it is still open', () => {
     const open = buildMessage(item(), origin, now);
     expect(open.push).toEqual({ title: 'Lembrete de aula', body: 'Lembrete: sua aula Spin <script>alert(1)</script> & Co é hoje às 18:00. Bike B07. Se não puder ir, cancele pelo app até 17:00.', url: expect.stringMatching(/^\/aluno\/aulas\//) });
-    const closed = buildMessage(item({ session: { ...item().session, cancelUntil: '2026-12-12T18:00:00Z' }, bikeLabel: null }), origin, now);
+    const closed = buildMessage(item({ session: { ...item().session!, cancelUntil: '2026-12-12T18:00:00Z' }, bikeLabel: null }), origin, now);
     expect(closed.push.body).toBe('Lembrete: sua aula Spin <script>alert(1)</script> & Co é hoje às 18:00.');
-    expect(buildMessage(item({ session: { ...item().session, cancelUntil: null } }), origin, now).push.body).not.toContain('cancele');
+    expect(buildMessage(item({ session: { ...item().session!, cancelUntil: null } }), origin, now).push.body).not.toContain('cancele');
   });
   test('cancellation text depends on how the class was paid', () => {
     const base = { kind: 'session_cancelled' as const };

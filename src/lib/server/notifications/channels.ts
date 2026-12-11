@@ -57,14 +57,15 @@ export async function sendPush(item: ClaimedItem, message: Message, config: Push
   if (!item.push.length) return { state: 'skipped', error: 'push:no-device' };
   if (!config) return { state: 'skipped', error: 'push:unconfigured' };
   const payload = JSON.stringify(message.push);
-  const ttl = item.kind === 'class_reminder' ? 7200 : 86400;
+  // A spot is taken fast and a reminder is useless after the class: short lives.
+  const ttl = item.kind === 'class_reminder' ? 7200 : item.kind === 'waitlist_spot' ? 3600 : 86400;
   const okEndpoints: string[] = []; const goneEndpoints: string[] = []; let failed = 0;
   await Promise.all(item.push.map(async device => {
     // Defense in depth: never POST to a host that is not a browser push service.
     if (!pushEndpointPattern.test(device.endpoint)) { goneEndpoints.push(device.endpoint); return; }
     try {
       await send({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload,
-        { vapidDetails: config, TTL: ttl, timeout: 5000, urgency: item.kind === 'session_cancelled' ? 'high' : 'normal' });
+        { vapidDetails: config, TTL: ttl, timeout: 5000, urgency: item.kind === 'session_cancelled' || item.kind === 'waitlist_spot' ? 'high' : 'normal' });
       okEndpoints.push(device.endpoint);
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;

@@ -27,7 +27,12 @@ export async function runDispatch(options: DispatchOptions): Promise<DispatchCou
     if (!items.length) break;
     counts.claimed += items.length; counts.batches++;
     const acks = await Promise.all(items.map(async item => {
-      const message = buildMessage(item, origin, options.now?.() ?? new Date());
+      let message;
+      try { message = buildMessage(item, origin, options.now?.() ?? new Date()); } catch {
+        // Unknown kind or missing data (e.g. newer DB than code): close it, never block the batch.
+        counts.skipped++;
+        return { id: item.id, ...(item.emailPending ? { email: 'skipped' } : {}), ...(item.pushPending ? { push: 'skipped' } : {}), error: 'message:invalid', okEndpoints: [], goneEndpoints: [] };
+      }
       const [mail, device] = await Promise.all([sendEmail(item, message, email, options.fetcher), sendPush(item, message, push, options.pushSend)]);
       for (const outcome of [mail, device]) {
         if (outcome.state === 'skipped') counts.skipped++;

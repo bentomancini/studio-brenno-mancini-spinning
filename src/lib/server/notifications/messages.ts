@@ -1,17 +1,26 @@
 import 'server-only';
 
+export type NotificationKind = 'session_cancelled' | 'class_reminder' | 'payment_confirmed' | 'plan_expiring' | 'waitlist_spot' | 'class_message';
+export type ClaimedSession = { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
+/** Present for payment_confirmed/plan_expiring. method exists after 202612110001 (null before). */
+export type ClaimedPayment = { id: string; planName: string; kind: 'period' | 'credits'; classCredits: number | null; creditsLeft: number | null; startsAt: string | null; expiresAt: string | null; method?: string | null };
 export type ClaimedItem = {
-  id: string; kind: 'session_cancelled' | 'class_reminder'; attempt: number;
+  id: string; kind: NotificationKind; attempt: number;
   emailPending: boolean; pushPending: boolean;
   recipient: { name: string; email: string | null; emailOptOut: boolean };
-  session: { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
+  /** null only for payment notices. */
+  session: ClaimedSession | null;
   bikeLabel: string | null; charge: 'credit' | 'period' | 'none' | null;
+  payment?: ClaimedPayment | null;
+  message?: { text: string } | null;
   push: { endpoint: string; p256dh: string; auth: string }[];
 };
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
 
 export const STUDIO = {
   name: 'Studio Brenno Mancini',
+  /** Plans have no class zone: their dates are shown in the Studio's zone. */
+  timezone: 'America/Sao_Paulo',
   senderEmail: 'studiobrennomancini@gmail.com',
   whatsappLabel: '(19) 99838-1528', whatsappUrl: 'https://wa.me/5519998381528',
   instagramLabel: '@brennomancini', instagramUrl: 'https://www.instagram.com/brennomancini',
@@ -59,8 +68,57 @@ function text(origin: string, greeting: string, paragraphs: string[], button: { 
     `WhatsApp ${STUDIO.whatsappLabel} ${STUDIO.whatsappUrl}`, `Instagram ${STUDIO.instagramLabel}`, origin, ...(footerNote ? ['', footerNote] : [])].join('\n');
 }
 
+/** "15/01" in the given zone. */
+export function dayMonthLabel(iso: string, zone: string) { const p = parts(iso, zone); return `${p.day}/${p.month}`; }
+function classes(n: number, suffix = '') { return `${n} ${n === 1 ? `aula${suffix}` : `aulas${suffix ? `${suffix}s` : ''}`}`; }
+function clip(value: string, max: number) { return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`; }
+const REMINDER_NOTE = 'Para não receber lembretes por e-mail, desative-os no seu perfil do app.';
+
+function build(origin: string, greeting: string, paragraphs: string[], button: { label: string; url: string }, subject: string, push: { title: string; body: string; url: string }, note?: string): Message {
+  return { subject, text: text(origin, greeting, paragraphs, button, note), html: html(origin, greeting, paragraphs, button, note), push };
+}
+
+function paymentMessage(item: ClaimedItem, origin: string, greeting: string): Message {
+  const pay = item.payment;
+  if (!pay) throw new Error('payment notice without payment');
+  const until = pay.expiresAt ? dayMonthLabel(pay.expiresAt, STUDIO.timezone) : null;
+  const url = '/aluno/planos';
+  if (item.kind === 'payment_confirmed') {
+    const courtesy = pay.method === 'courtesy';
+    const sentences = [courtesy ? 'Plano liberado!' : 'Pagamento confirmado!', until ? `Seu plano ${pay.planName} está ativo até ${until}.` : `Seu plano ${pay.planName} está ativo.`];
+    const credits = pay.kind === 'credits' ? pay.creditsLeft ?? pay.classCredits : null;
+    if (credits !== null) sentences.push(`Você tem ${classes(credits)}.`);
+    const body = sentences.join(' '); const title = courtesy ? 'Plano liberado' : 'Pagamento confirmado';
+    return build(origin, greeting, [body, 'Já pode reservar suas aulas pela agenda do app.'], { label: 'Ver meu plano', url: `${origin}${url}` },
+      `${title}: ${pay.planName}`, { title, body, url });
+  }
+  const left = pay.kind === 'credits' && pay.creditsLeft !== null ? ` (${classes(pay.creditsLeft, ' restante')})` : '';
+  const body = `Seu plano ${pay.planName} vence em ${until ?? 'breve'}${left}. Renove pelo app para não ficar sem aulas.`;
+  return build(origin, greeting, [body], { label: 'Renovar plano', url: `${origin}${url}` },
+    `Seu plano ${pay.planName} vence em ${until ?? 'breve'}`, { title: 'Plano vencendo', body, url }, REMINDER_NOTE);
+}
+
 export function buildMessage(item: ClaimedItem, origin: string, now = new Date()): Message {
-  const s = item.session; const greeting = `Olá, ${firstName(item.recipient.name)}!`;
+  const greeting = `Olá, ${firstName(item.recipient.name)}!`;
+  if (item.kind === 'payment_confirmed' || item.kind === 'plan_expiring') return paymentMessage(item, origin, greeting);
+  const s = item.session;
+  if (!s) throw new Error('class notice without class');
+  if (item.kind === 'waitlist_spot') {
+    const when = dateTimeLabel(s.startsAt, s.timezone);
+    const body = `Abriu vaga na aula ${s.title} de ${when}. Reserve rápido pelo app: a vaga é de quem reservar primeiro.`;
+    const url = `/aluno/aulas/${s.id}`;
+    return build(origin, greeting, [body], { label: 'Reservar agora', url: `${origin}${url}` }, `Abriu vaga: ${s.title} (${when})`,
+      { title: 'Abriu vaga!', body, url }, 'Você recebeu este aviso porque entrou na lista de espera desta aula.');
+  }
+  if (item.kind === 'class_message') {
+    const when = dateTimeLabel(s.startsAt, s.timezone);
+    const message = (item.message?.text ?? '').trim();
+    const title = `Recado do Studio — ${s.title} (${when})`;
+    const lines = message.split(/\r?\n+/).map(line => line.trim()).filter(Boolean);
+    const url = `/aluno/aulas/${s.id}`;
+    return build(origin, greeting, [`Recado sobre a sua aula ${s.title} de ${when}:`, ...lines], { label: 'Ver aula', url: `${origin}${url}` }, title,
+      { title, body: clip(lines.join(' '), 300), url });
+  }
   if (item.kind === 'session_cancelled') {
     const when = dateTimeLabel(s.startsAt, s.timezone);
     const outcome = item.charge === 'credit' ? 'O crédito da aula voltou para o seu saldo.'
@@ -71,6 +129,7 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
     const paragraphs = [body, 'Se quiser, escolha outro horário na agenda.'];
     return { subject: `Aula cancelada: ${s.title} (${when})`, text: text(origin, greeting, paragraphs, button), html: html(origin, greeting, paragraphs, button), push: { title: 'Aula cancelada', body, url } };
   }
+  if (item.kind !== 'class_reminder') throw new Error('unknown notice kind');
   const when = relativeLabel(s.startsAt, s.timezone, now);
   const sentences = [`Lembrete: sua aula ${s.title} é ${when}.`];
   if (item.bikeLabel) sentences.push(`Bike ${item.bikeLabel}.`);
@@ -80,6 +139,5 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
   }
   const body = sentences.join(' ');
   const url = `/aluno/aulas/${s.id}`; const button = { label: 'Ver aula', url: `${origin}${url}` };
-  const note = 'Para não receber lembretes por e-mail, desative-os no seu perfil do app.';
-  return { subject: `Lembrete: ${s.title} ${when}`, text: text(origin, greeting, [body], button, note), html: html(origin, greeting, [body], button, note), push: { title: 'Lembrete de aula', body, url } };
+  return build(origin, greeting, [body], button, `Lembrete: ${s.title} ${when}`, { title: 'Lembrete de aula', body, url }, REMINDER_NOTE);
 }
