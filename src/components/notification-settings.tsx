@@ -70,13 +70,21 @@ export function NotificationSettings() {
 
   return <section className={styles.profileFoot} id="notificacoes" aria-labelledby="notifications-title">
     <h2 id="notifications-title">Notificações</h2>
-    <p className="muted">Avisamos quando o Studio cancelar uma aula sua e 2 horas antes de cada aula reservada.</p>
+    <p className="muted">O Studio avisa você sobre:</p>
+    <ul className={styles.notifyList}>
+      <li>Aula sua cancelada pelo Studio</li>
+      <li>Lembrete 2 horas antes de cada aula reservada</li>
+      <li>Pagamento confirmado e plano liberado</li>
+      <li>Plano perto de vencer</li>
+      <li>Vaga aberta em aula da sua lista de espera</li>
+      <li>Recados do Studio para a sua turma</li>
+    </ul>
     <div className={styles.notifyGroup}><h3>Avisos no celular</h3>{pushBody}</div>
     <div className={styles.notifyGroup}>
       <h3>E-mail</h3>
       {prefs.error !== undefined && !prefs.data ? <ErrorState error={prefs.error} retry={prefs.reload} /> : emailOn === null ? <Loading /> :
-        <label className="switch-label"><input type="checkbox" role="switch" checked={emailOn} disabled={!!busy} onChange={event => void toggleEmail(event.target.checked)} />Lembrete por e-mail 2h antes da aula</label>}
-      <p className="hint">O aviso de aula cancelada pelo Studio sempre chega por e-mail.</p>
+        <label className="switch-label"><input type="checkbox" role="switch" checked={emailOn} disabled={!!busy} onChange={event => void toggleEmail(event.target.checked)} />Lembretes por e-mail (2h antes da aula e plano vencendo)</label>}
+      <p className="hint">Aula cancelada, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.</p>
     </div>
     {error !== undefined && <ErrorState error={error} />}
     {message && <Notice tone="success">{message}</Notice>}
