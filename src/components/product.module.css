@@ -42,7 +42,7 @@
   .day:hover, .day:active, .day[aria-pressed=true], .day[aria-pressed=true]:active { transform: none; }
 }
 
-.dayHeading { font-size: 20px; font-weight: 700; margin-top: 36px; margin-bottom: 16px; text-transform: capitalize; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+.dayHeading { font-size: 20px; font-weight: 700; margin-top: 36px; margin-bottom: 16px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
 
 /* Card da sessão de aula */
 .sessionRow { display: grid; grid-template-columns: 120px minmax(0, 1fr) 150px 140px; align-items: center; gap: 24px; padding: 22px 28px; margin-bottom: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.25); transition: all 0.2s ease; }
