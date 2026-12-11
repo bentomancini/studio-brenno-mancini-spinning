@@ -6,6 +6,8 @@
 .nextReservation :global(.button) { margin-top: 12px; }
 
 .dashboardAside { padding: 12px 0; display: flex; flex-direction: column; justify-content: center; }
+.dashboardAside :global(.actions) { margin-top: 0; }
+.dashboardAside :global(.button) { flex: 1 1 180px; justify-content: center; }
 .dashboardAside h2 { margin-bottom: 14px; font-size: 22px; }
 
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
@@ -31,6 +33,10 @@
 .day[aria-pressed=true] span:first-child { color: rgba(20, 23, 21, 0.8); font-weight: 700; }
 .day[aria-pressed=true] span:last-child { color: var(--on-accent); font-weight: 800; }
 .day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Ponto nos dias que têm aula */
+.day { position: relative; }
+.dayDot { position: absolute; bottom: 6px; left: 50%; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--accent); }
+.day[aria-pressed=true] .dayDot { background: var(--on-accent); }
 @media (prefers-reduced-motion: reduce) {
   .day { transition: none; }
   .day:hover, .day:active, .day[aria-pressed=true], .day[aria-pressed=true]:active { transform: none; }
@@ -65,6 +71,12 @@
 .bookingPanel > :global(.notice), .bookingPanel > :global(.button) { margin-top: 20px; }
 .bookingPanel > :global(.button) { margin-bottom: 14px; }
 .bookingPanel p.hint { margin-top: 12px; margin-bottom: 16px; }
+.bikeLine { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.bikeLine svg { color: var(--accent); flex-shrink: 0; }
+.calendarLinks { margin: 16px 0 4px; }
+.calendarLinks > p.hint { margin: 0 0 8px; }
+.calendarLinks :global(.actions) { margin-top: 0; gap: 8px; }
+.calendarLinks :global(.button) { flex: 1 1 150px; justify-content: center; }
 
 /* Grid de Spots / Bicicletas estilo Estúdio de Spinning */
 .bikeList { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin-block: 20px; }
@@ -165,8 +177,16 @@
   .details div { padding: 14px 0; }
   .details dd { font-size: 17px; }
 
-  .bookingPanel { padding: 20px; position: static; }
-  .bikeList { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  /* No celular, a reserva aparece logo abaixo do título, sem rolar. */
+  .detailGrid { margin-top: 0; }
+  .detailGrid > .bookingPanel { order: -1; }
+  .sessionFacts .details { display: none; }
+  .bookingPanel { padding: 18px; position: static; }
+  .bookingPanel h2 { font-size: 22px; }
+  .bookingPanel p.hint { margin-top: 8px; margin-bottom: 8px; }
+  .bookingPanel > :global(.button) { margin-top: 12px; margin-bottom: 8px; }
+  .bikeList { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-block: 12px; }
+  .bikeOption { min-height: 64px; padding: 10px 6px; gap: 4px; }
 
   .reservationRow { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
   .reservationRow > :global(.actions) { justify-content: stretch; }
