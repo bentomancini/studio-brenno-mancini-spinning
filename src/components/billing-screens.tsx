@@ -11,9 +11,12 @@ import type { PageResult } from '@/lib/ui/types';
 import { Button, Empty, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice, PageHeading, Pager } from './ui';
 import { usePrivateApi } from './private-actor';
 import product from './product.module.css';
+import v2 from './v2.module.css';
 import styles from './billing.module.css';
+import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, paymentStatusLabels, VoidPaymentDialog } from './payment-tools';
+import type { AdminPaymentV2, PaymentStatusV2, PaymentV2 } from '@/lib/ui/types-v2';
 
-const paymentLabels: Record<PaymentDTO['status'], string> = { pending: 'Aguardando confirmação', paid: 'Pago', rejected: 'Recusado', cancelled: 'Cancelado' };
+const paymentLabels = paymentStatusLabels;
 const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const durationLabel = (days: number) => days % 30 === 0 ? `${days / 30} ${days === 30 ? 'mês' : 'meses'}` : `${days} ${days === 1 ? 'dia' : 'dias'}`;
 
@@ -35,9 +38,7 @@ export function MembershipBadge({ membership }: { membership: MembershipDTO }) {
   const state = membershipState(membership);
   return <span className={`badge ${state.tone} ${styles.membershipBadge}`}><Icon name="card" size={14} />{state.label}</span>;
 }
-function PaymentBadge({ status }: { status: PaymentDTO['status'] }) {
-  return <span className={`badge ${status === 'paid' ? 'positive' : status === 'pending' ? 'warning' : 'negative'}`}>{paymentLabels[status]}</span>;
-}
+function PaymentBadge({ status }: { status: PaymentStatusV2 }) { return <PaymentStatusBadge status={status} />; }
 
 /* ---------- Aluno ---------- */
 
@@ -199,9 +200,9 @@ export function StudentPlans() {
             <Button className={pending ? 'secondary' : ''} disabled={!pix.available || !!busy} busy={busy === plan.id} onClick={() => pending ? setConfirmPlan(plan) : checkout(plan)}>{pending ? 'Trocar para este' : 'Escolher plano'}</Button>}
         </article>)}</div>}
     </section>
-    {data.payments.some(payment => payment.status !== 'pending') && <section style={{ marginTop: 40 }}>
+    {(data.payments as PaymentV2[]).some(payment => payment.status !== 'pending') && <section style={{ marginTop: 40 }}>
       <div className={product.sectionHeading}><h2>Histórico de pagamentos</h2></div>
-      <div className={product.catalogRows}>{data.payments.filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} aulas restantes{Date.parse(payment.expiresAt!) <= Date.now() ? ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
+      <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} aulas restantes{Date.parse(payment.expiresAt!) <= Date.now() ? ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
     </section>}
     {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => setConfirmPlan(null)} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação do Studio.</p><div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmPlan(null)}>Manter pedido atual</Button></div></Modal>}
   </>;
@@ -248,14 +249,14 @@ function MembershipsPanel({ onDecide }: { onDecide: (payment: PaymentDTO, name: 
   </>;
 }
 
-function PaymentsPanel({ onDecide }: { onDecide: (payment: PaymentDTO, name: string) => void }) {
-  const [status, setStatus] = useState<'' | PaymentDTO['status']>(''); const [offset, setOffset] = useState(0);
-  const list = useResource<PageResult<AdminPaymentDTO>>(`admin/payments?limit=20&offset=${offset}${status ? `&status=${status}` : ''}`);
+function PaymentsPanel({ onDecide, onVoid }: { onDecide: (payment: PaymentDTO, name: string) => void; onVoid: (payment: AdminPaymentV2) => void }) {
+  const [status, setStatus] = useState<'' | PaymentStatusV2>(''); const [offset, setOffset] = useState(0);
+  const list = useResource<PageResult<AdminPaymentV2>>(`admin/payments?limit=20&offset=${offset}${status ? `&status=${status}` : ''}`);
   return <>
     <div className={product.catalogToolbar}><div className="field"><label htmlFor="payment-status">Situação</label><select id="payment-status" value={status} onChange={event => { setStatus(event.target.value as typeof status); setOffset(0); }}><option value="">Todas</option>{Object.entries(paymentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><Button className="secondary" onClick={list.reload}><Icon name="refresh" />Atualizar</Button></div>
     {list.loading && !list.data && <Loading label="Carregando pagamentos…" />}
     {list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : list.data && !list.data.items.length ? <Empty title="Nenhum pagamento neste filtro." /> :
-      <div className={product.catalogRows}>{list.data?.items.map(item => <article key={item.id} className={product.catalogRow}><div><PaymentBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.studentName}</h2><p>{item.planName} · {formatCents(item.amountCents)} · pedido em {dateOnly(item.createdAt)}</p><p><span className="number">{item.reference}</span>{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}</p></div>{item.status === 'pending' && <div className="actions"><Button onClick={() => onDecide(item, item.studentName)}>Conferir pagamento</Button></div>}</article>)}</div>}
+      <div className={product.catalogRows}>{list.data?.items.map(item => <article key={item.id} className={`${product.catalogRow} ${item.status === 'voided' ? v2.voided : ''}`}><div><PaymentBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.studentName}</h2><p>{item.planName} · {formatCents(item.amountCents)} · {item.method && item.method !== 'pix' ? 'lançado' : 'pedido'} em {dateOnly(item.createdAt)}</p><p><span className="number">{item.reference}</span>{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}</p><PaymentExtraLine payment={item} /></div>{item.status === 'pending' && <div className="actions"><Button onClick={() => onDecide(item as PaymentDTO, item.studentName)}>Conferir pagamento</Button></div>}{item.status === 'paid' && <div className="actions"><Button className="quiet" aria-label={`Desfazer pagamento de ${item.studentName}`} onClick={() => onVoid(item)}>Desfazer</Button></div>}</article>)}</div>}
     {list.data && <Pager offset={offset} count={list.data.items.length} limit={20} onChange={setOffset} />}
   </>;
 }
@@ -364,12 +365,15 @@ function SettingsPanel() {
 export function AdminPayments() {
   const [tab, setTab] = useState<'students' | 'payments' | 'settings'>('students');
   const [decision, setDecision] = useState<{ payment: PaymentDTO; name: string } | null>(null); const [success, setSuccess] = useState('');
+  const [manual, setManual] = useState(false); const [voiding, setVoiding] = useState<AdminPaymentV2 | null>(null);
   const decide = (payment: PaymentDTO, name: string) => { setSuccess(''); setDecision({ payment, name }); };
   return <>
-    <PageHeading title="Pagamentos" description="Pix para conferir, planos dos alunos e configurações." />
+    <PageHeading title="Pagamentos" description="Pix para conferir, planos dos alunos e configurações."><Button onClick={() => { setSuccess(''); setManual(true); }}><Icon name="card" />Lançar pagamento</Button></PageHeading>
     {success && <Notice tone="success">{success}</Notice>}
     <div className={`tabs ${styles.paymentTabs}`} role="tablist" aria-label="Seções de pagamentos">{([['students', 'Alunos'], ['payments', 'Pedidos'], ['settings', 'Planos e Pix']] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
-    <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} /> : <SettingsPanel />}</div>
+    <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} onVoid={payment => { setSuccess(''); setVoiding(payment); }} /> : <SettingsPanel />}</div>
     {decision && <DecisionDialog payment={decision.payment} studentName={decision.name} onClose={() => setDecision(null)} onDone={message => { setDecision(null); setSuccess(message); revalidateStudio(); }} />}
+    {manual && <ManualPaymentDialog onClose={() => setManual(false)} onDone={message => { setManual(false); setSuccess(message); revalidateStudio(); }} />}
+    {voiding && <VoidPaymentDialog payment={voiding} onClose={() => setVoiding(null)} onDone={message => { setVoiding(null); setSuccess(message); revalidateStudio(); }} />}
   </>;
 }

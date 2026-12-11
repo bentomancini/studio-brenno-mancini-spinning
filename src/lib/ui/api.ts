@@ -5,7 +5,8 @@ export class RequestError extends Error {
   get ambiguous() { return this.status === 0 || this.status >= 500; }
 }
 export type ApiOptions = { method?: string; body?: unknown; version?: number; key?: string; signal?: AbortSignal; expectedActor?: string };
-export function isDomainWrite(path: string, method = 'GET') { return /^(?:me|reservations|admin)(?:\/|$)/.test(path) && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase()); }
+// Waitlist join/leave live under sessions/ but are bound to the student like any private write.
+export function isDomainWrite(path: string, method = 'GET') { return (/^(?:me|reservations|admin)(?:\/|$)/.test(path) || /^sessions\/[^/]+\/waitlist(?:\/leave)?$/.test(path)) && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method.toUpperCase()); }
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const domainWrite = isDomainWrite(path, options.method);
   if (domainWrite && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(options.expectedActor ?? '')) throw new RequestError('EXPECTED_ACTOR_REQUIRED', 422);
@@ -58,6 +59,11 @@ const messages: Record<string, string> = {
   PIX_UNCONFIGURED: 'Os pagamentos por Pix ainda não foram configurados pelo Studio.',
   PLAN_UNAVAILABLE: 'Este plano não está disponível no momento. Atualize a página e escolha outro.',
   PAYMENT_NOT_PENDING: 'Este pagamento já foi resolvido. Atualize a lista para ver a situação atual.',
+  PAYMENT_IN_USE: 'Não dá para desfazer: uma aula deste pacote já está reservada para uma aula que ainda não aconteceu. Cancele essa reserva antes (o crédito volta) e tente de novo.',
+  PAYMENT_NOT_PAID: 'Só dá para desfazer um pagamento que está como “Pago”. Atualize a lista.',
+  CLASS_MESSAGE_LIMIT: 'Limite de 5 recados por aula no mesmo dia. Se precisar, avise pelo WhatsApp.',
+  WAITLIST_NOT_AVAILABLE: 'A lista de espera não está disponível para esta aula. Atualize a página: pode ter aberto vaga.',
+  TERMS_VERSION_MISMATCH: 'As regras foram atualizadas de novo. Recarregue a página e aceite a versão atual.',
   IDEMPOTENCY_CONFLICT: 'Já existe um pedido em andamento para esta aula. Toque em “Verificar situação” antes de tentar outro.',
 };
 export function errorMessage(error: unknown) { return error instanceof RequestError ? messages[error.code] ?? (error.status >= 500 || error.status === 0 ? 'O serviço está indisponível no momento. Tente novamente em instantes.' : 'Não foi possível concluir a solicitação. Atualize os dados e tente novamente.') : 'Não foi possível concluir a solicitação. Tente novamente.'; }
