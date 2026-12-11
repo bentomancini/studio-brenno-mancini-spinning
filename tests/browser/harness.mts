@@ -45,12 +45,21 @@ const provider = createServer(async (request, response) => {
     if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') { const account = accounts.get(body.email); return account && body.password === account.password ? send(200, await grant(body.email)) : send(400, { code: 'invalid_credentials', msg: 'Invalid login credentials' }); }
     if (url.pathname === '/auth/v1/user') return auth ? send(200, user(auth.email, auth.actor)) : send(401, { code: 'bad_jwt', msg: 'Invalid test session' });
     if (url.pathname === '/auth/v1/logout') return send(204, undefined);
+    // Auth admin update (LGPD anonymization swaps e-mail/bans): accept and echo.
+    if (url.pathname.startsWith('/auth/v1/admin/users/') && request.method === 'PUT') return send(200, { id: url.pathname.split('/').at(-1), ...body });
     if (url.pathname === '/auth/v1/recover') return send(200, {});
     if (url.pathname === '/auth/v1/signup') return send(200, { user: { id: randomUUID(), email: body.email, identities: [] }, session: null });
     if (url.pathname.startsWith('/rest/v1/rpc/')) {
       const functionName = url.pathname.split('/').at(-1);
       let result;
       if (functionName === 'studio_auth_bridge') result = await db.bridge(body.p_action, body.p_body);
+      else if (functionName === 'studio_public_info') result = (await db.rows<{ result: unknown }>('select public.studio_public_info() result'))[0].result;
+      else if (auth && ['studio_waitlist', 'studio_class_message', 'studio_payments_admin', 'studio_privacy', 'studio_reports'].includes(functionName ?? '')) {
+        // v2 RPCs: forward with named arguments exactly as PostgREST would.
+        const keys = Object.keys(body ?? {}).filter(key => /^p_[a-z_]+$/.test(key));
+        const values = keys.map(key => body[key] !== null && typeof body[key] === 'object' ? JSON.stringify(body[key]) : body[key] ?? null);
+        result = await db.as(auth.actor, async c => (await c.query(`select public.${functionName}(${keys.map((key, index) => `${key} => $${index + 1}`).join(', ')}) result`, values)).rows[0].result);
+      }
       else {
         if (!auth) return send(401, { code: 'PT401', message: 'UNAUTHENTICATED' });
         if (functionName === 'studio_session') result = await db.session(auth.actor, body.p_action);
