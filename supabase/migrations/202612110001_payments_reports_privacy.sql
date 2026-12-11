@@ -437,9 +437,15 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists studio_auth_user_terms on auth.users;
-create trigger studio_auth_user_terms after insert on auth.users
-for each row execute function app_private.on_auth_user_terms();
+-- Managed Supabase allows CREATE TRIGGER on auth.users but may refuse DROP:
+-- create it only when missing (re-run safe without dropping).
+do $trigger$
+begin
+  if not exists (select 1 from pg_trigger where tgrelid = 'auth.users'::regclass and tgname = 'studio_auth_user_terms') then
+    create trigger studio_auth_user_terms after insert on auth.users
+    for each row execute function app_private.on_auth_user_terms();
+  end if;
+end $trigger$;
 
 create or replace function public.studio_privacy(p_action text, p_id uuid default null, p_body jsonb default '{}', p_version bigint default null,
   p_expected_actor uuid default null) returns jsonb

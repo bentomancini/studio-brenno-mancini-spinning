@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { TestPostgres, type Actor, type Json } from '../helpers/postgres';
 import { paymentsCsv, reservationsCsv } from '@/lib/server/billing-extra';
 
@@ -259,6 +261,21 @@ describe('public info', () => {
     for (const sql of ["select public.studio_reports('month','{}')", "select public.studio_privacy('me.export')", "select public.studio_payments_admin('admin.payments.create')"]) {
       await expect(db.as(null, c => c.query(sql), 'anon')).rejects.toMatchObject({ code: '42501' });
     }
+  });
+});
+
+describe('migration', () => {
+  test('can be applied again without changing the rules (single consent trigger, named checks)', async () => {
+    await db.dba(async c => c.query(await readFile(resolve('supabase/migrations/202612110001_payments_reports_privacy.sql'), 'utf8')));
+    expect(await db.rows("select tgname from pg_trigger where tgrelid='auth.users'::regclass and not tgisinternal order by tgname"))
+      .toEqual([{ tgname: 'studio_auth_user_created' }, { tgname: 'studio_auth_user_terms' }]);
+    const checks = await db.rows<{ conname: string }>("select conname from pg_constraint where conrelid='app_private.plan_payments'::regclass and contype='c' and conname like 'plan_payments\\_%\\_valid' order by conname");
+    expect(checks.map(row => row.conname)).toEqual(['plan_payments_amount_valid', 'plan_payments_key_valid', 'plan_payments_list_price_valid', 'plan_payments_method_valid',
+      'plan_payments_note_valid', 'plan_payments_period_valid', 'plan_payments_status_valid', 'plan_payments_void_valid']);
+    const studentId = await preRegistered('TEST Depois de reaplicar');
+    const monthly = await plan('TEST Reaplicar', 'period', 1000);
+    expect(await pay(studentId, monthly, 'courtesy')).toMatchObject({ status: 'paid', amountCents: 0 });
+    await expect(db.rows("update app_private.plan_payments set amount_cents=5 where student_id=$1", [studentId])).rejects.toMatchObject({ code: '23514' });
   });
 });
 
