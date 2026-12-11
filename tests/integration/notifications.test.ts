@@ -58,6 +58,7 @@ describe('cancellation notices', () => {
     await drain();
     const credit = await db.actor(); const period = await db.actor(); const none = await db.actor(); const left = await db.actor();
     await buy(credit, 'Pacote 5 aulas'); await buy(period, 'Mensal ilimitado');
+    await drain(); // payment_confirmed notices (202612110002) are not the subject here
     const session = await createClass(2 * day, 4);
     const ids = { credit: await reserve(credit, session), period: await reserve(period, session), none: await reserve(none, session), left: await reserve(left, session) };
     expect((await billing(credit, 'me.read')).membership).toMatchObject({ credits: 4 });
