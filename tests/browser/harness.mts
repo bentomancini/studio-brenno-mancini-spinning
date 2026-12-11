@@ -59,6 +59,7 @@ const provider = createServer(async (request, response) => {
         else if (functionName === 'studio_cancelled_history') result = await db.as(auth.actor, async c => (await c.query('select public.studio_cancelled_history($1,$2,$3) result', [body.p_limit, body.p_offset, body.p_session_id])).rows[0].result);
         else if (functionName === 'studio_create_session_series') result = await db.as(auth.actor, async c => (await c.query('select public.studio_create_session_series($1::jsonb,$2,$3::uuid) result', [JSON.stringify(body.p_body), body.p_key, body.p_expected_actor])).rows[0].result);
         else if (functionName === 'studio_billing') result = await db.as(auth.actor, async c => (await c.query('select public.studio_billing($1,$2,$3::jsonb,$4,$5::uuid) result', [body.p_action, body.p_id ?? null, JSON.stringify(body.p_body ?? {}), body.p_version ?? null, body.p_expected_actor ?? null])).rows[0].result);
+        else if (functionName === 'studio_notifications_me') result = await db.as(auth.actor, async c => (await c.query('select public.studio_notifications_me($1,$2::jsonb,$3::uuid) result', [body.p_action, JSON.stringify(body.p_body ?? {}), body.p_expected_actor ?? null])).rows[0].result);
         else if (functionName === 'studio_command') result = await command(auth.actor, body.p_action, body.p_body, body.p_id, body.p_key, body.p_version, body.p_expected_actor ?? null);
         else return send(404, { code: 'not_found' });
       }
@@ -68,7 +69,11 @@ const provider = createServer(async (request, response) => {
   } catch (error) { const detail = error as { code?: string; message?: string }; return send(/^PT\d{3}$/.test(detail.code ?? '') ? Number(detail.code!.slice(2)) : 500, { code: detail.code ?? 'TEST_ERROR', message: detail.message ?? 'Test provider failed' }); }
 });
 await new Promise<void>(resolve => provider.listen(3211, '127.0.0.1', resolve));
-const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', '3210'], { cwd: process.cwd(), env: { ...process.env, APP_ENV: 'test', APP_ORIGIN: 'http://127.0.0.1:3210', SUPABASE_URL: 'http://127.0.0.1:3211', SUPABASE_PUBLISHABLE_KEY: 'test-publishable-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-placeholder', RATE_LIMIT_SECRET: 'test-browser-only-rate-secret-1234567890' }, stdio: 'inherit', windowsHide: true });
+// Throwaway VAPID pair per harness run so the push UI can be exercised; never a
+// real key. HARNESS_PUSH=off runs the app as if push were not configured.
+const vapid = process.env.HARNESS_PUSH === 'off' ? null : (require('web-push') as { generateVAPIDKeys: () => { publicKey: string; privateKey: string } }).generateVAPIDKeys();
+const pushEnv = vapid ? { VAPID_PUBLIC_KEY: vapid.publicKey, VAPID_PRIVATE_KEY: vapid.privateKey, VAPID_SUBJECT: 'mailto:harness@example.invalid' } : { VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '' };
+const child = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', '3210'], { cwd: process.cwd(), env: { ...process.env, ...pushEnv, APP_ENV: 'test', APP_ORIGIN: 'http://127.0.0.1:3210', SUPABASE_URL: 'http://127.0.0.1:3211', SUPABASE_PUBLISHABLE_KEY: 'test-publishable-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-placeholder', RATE_LIMIT_SECRET: 'test-browser-only-rate-secret-1234567890' }, stdio: 'inherit', windowsHide: true });
 let stopped = false;
 async function shutdown() { if (stopped) return; stopped = true; child.kill(); provider.close(); await db.stop(); process.exit(0); }
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown); child.on('exit', shutdown);

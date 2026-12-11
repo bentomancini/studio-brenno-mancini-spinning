@@ -33,8 +33,16 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     }
     await expect(student.page.getByText('Vagas não ficam retidas')).toHaveCount(0);
 
+    // Production cancellation policy (200 min) so the API sends a real cancelUntil.
+    const adminIdentity = (await (await admin.page.request.get('/api/v1/session')).json()).data;
+    const settings = (await (await admin.page.request.get('/api/v1/admin/settings')).json()).data;
+    const saved = await admin.page.request.patch('/api/v1/admin/settings', { headers: { Origin: 'http://127.0.0.1:3210', 'X-Expected-Actor': adminIdentity.userId, 'If-Match': `"${settings.version}"` }, data: { policies: { ...settings.policies, cancellation: { mode: 'restricted', minNoticeMinutes: 200 } } } });
+    expect(saved.status()).toBe(200);
+    const deadline = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(Date.parse(state.startsAt) - 200 * 60000));
+
     // 2. Class screen: summary line, and the booking panel above the fold.
     await student.page.goto(`/aluno/aulas/${state.sessionId}`);
+    await expect(student.page.getByText(new RegExp(`^Cancelamento grátis até \\S+ \\d{2}/\\d{2}, ${deadline}\\.$`))).toBeVisible();
     await expect(student.page.locator('.page-heading p')).toHaveText(/^\S+ \d{2}\/\d{2} · \d{2}:\d{2}–\d{2}:\d{2} · TEST · Instrutor de contrato · \d de 3 vagas$/);
     const confirm = student.page.getByRole('button', { name: 'Confirmar reserva', exact: true });
     const nav = await student.page.getByRole('navigation', { name: 'Navegação rápida do aluno' }).boundingBox();
@@ -49,6 +57,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     await expect(student.page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible();
     await expect(student.page.getByText('Sua vaga está garantida.')).toBeVisible();
     await expect(student.page.getByText('Bike TEST-B02')).toBeVisible();
+    await expect(student.page.getByText(new RegExp(`^Você pode cancelar até \\S+ \\d{2}/\\d{2}, ${deadline}\\.$`))).toBeVisible();
     await expect(student.page.getByText(/^Presença/)).toHaveCount(0);
     const google = student.page.getByRole('link', { name: 'Google Agenda' });
     await expect(google).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
