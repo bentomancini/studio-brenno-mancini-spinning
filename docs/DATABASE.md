@@ -91,3 +91,6 @@ Adaptador BFF repete no máximo **três transações RPC inteiras** apenas para 
 ## Próximos gates
 
 Homologar migrações contra **Supabase PostgreSQL 17/Auth reais** (fixture de teste usa 18.6), grants do owner no schema gerenciado, configuração JWT/PKCE, redirects/templates, SMTP e limites. Medir índices/latência/contenda com carga realista antes de produção. Política comercial, privacidade/retention, observabilidade e plano de restauração são decisões de operador/produto, não defaults inventados no código.
+
+### 202612110003_only_pix_payments.sql
+O Studio aceita somente **Pix** (e **cortesia**, plano liberado sem cobrança). A constraint `plan_payments_method_valid` passa a aceitar só `pix` e `courtesy`; o BFF também recusa outras formas (422). A migração aborta sem mudar nada se já existir pagamento com outra forma. Se a 202612110001 for reaplicada, reaplique a 0003 em seguida (a 0001 recria a constraint ampla).

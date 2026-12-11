@@ -9,12 +9,12 @@ const isoDaysAgo = (days: number) => new Date(Date.now() - days * 86400000).toIS
 const payment = (patch: Record<string, unknown>) => ({
   id: '00000000-0000-4000-8000-0000000000a1', studentId: '00000000-0000-4000-8000-0000000000b1', planId: '00000000-0000-4000-8000-0000000000c1', planName: 'Pacote 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5,
   bookUntilPreviousDay: false, amountCents: 27990, listPriceCents: 27990, durationDays: 30, reference: 'SBMTESTE00000001', status: 'paid', startsAt: isoDaysAgo(1), expiresAt: isoDaysAgo(-29), decidedAt: isoDaysAgo(1),
-  createdAt: isoDaysAgo(1), version: 1, studentName: STUDENT, method: 'cash', note: 'Pagou na recepção', voidedAt: null, voidReason: null, ...patch,
+  createdAt: isoDaysAgo(1), version: 1, studentName: STUDENT, method: 'pix', note: 'Pagou na recepção', voidedAt: null, voidReason: null, ...patch,
 });
 const saoPauloMonth = (date = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(date).slice(0, 7);
 async function optionValue(page: Page, select: string, text: string) { return page.locator(`${select} option`).filter({ hasText: text }).first().getAttribute('value'); }
 
-test('lançar pagamento (dinheiro, cortesia trava valor) e desfazer com motivo, incluindo PAYMENT_IN_USE', async ({ browser }) => {
+test('lançar pagamento (só Pix ou cortesia; cortesia trava valor) e desfazer com motivo, incluindo PAYMENT_IN_USE', async ({ browser }) => {
   const admin = await signedIn(browser, 'admin');
   const page = admin.page;
   try {
@@ -46,20 +46,21 @@ test('lançar pagamento (dinheiro, cortesia trava valor) e desfazer com motivo, 
     await expect(amount).toHaveValue('279,90');
     await dialog.getByRole('radio', { name: 'Cortesia' }).check();
     await expect(amount).toHaveValue('0,00'); await expect(amount).toHaveAttribute('readonly', '');
-    await dialog.getByRole('radio', { name: 'Dinheiro' }).check();
+    await expect(dialog.getByRole('radio', { name: 'Dinheiro' })).toHaveCount(0); await expect(dialog.getByRole('radio', { name: 'Cartão' })).toHaveCount(0);
+    await dialog.getByRole('radio', { name: 'Pix' }).check();
     await expect(amount).toHaveValue('279,90'); await expect(amount).not.toHaveAttribute('readonly', '');
     await dialog.getByLabel('Observação (opcional)').fill('Pagou na recepção');
     await noOverflow(page);
     await snap(page, '10-admin-lancar-pagamento', false);
     await dialog.getByRole('button', { name: 'Lançar pagamento' }).click();
-    await expect(page.getByRole('status').filter({ hasText: `Pagamento de ${STUDENT} lançado (Dinheiro, R$` })).toContainText('O plano Pacote 5 aulas já está ativo.');
-    expect(created!.body).toEqual({ studentId: state.studentId, planId, method: 'cash', amountCents: 27990, note: 'Pagou na recepção' });
+    await expect(page.getByRole('status').filter({ hasText: `Pagamento de ${STUDENT} lançado (Pix, R$` })).toContainText('O plano Pacote 5 aulas já está ativo.');
+    expect(created!.body).toEqual({ studentId: state.studentId, planId, method: 'pix', amountCents: 27990, note: 'Pagou na recepção' });
     expect(created!.key).toMatch(/^[0-9a-f-]{36}$/); expect(created!.actor).toMatch(/^[0-9a-f-]{36}$/);
 
     // Lista: forma, observação e “desfeito”.
     await page.getByRole('tab', { name: 'Pedidos' }).click();
     const paid = page.getByRole('article').filter({ hasText: 'SBMTESTE00000001' });
-    await expect(paid.getByText('Dinheiro')).toBeVisible();
+    await expect(paid.getByText('Pix', { exact: true }).first()).toBeVisible();
     await expect(paid.getByText('Obs.: Pagou na recepção')).toBeVisible();
     const undone = page.getByRole('article').filter({ hasText: 'SBMTESTE00000002' });
     await expect(undone.getByText('Desfeito', { exact: true })).toBeVisible();
@@ -103,7 +104,7 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     const asked: string[] = [];
     await page.route(apiPath('admin/reports/month'), route => {
       const requested = new URL(route.request().url()).searchParams.get('month')!; asked.push(requested);
-      return reply(route, { month: requested, revenueCents: 123450, revenueByMethod: { pix: 83460, cash: 39990 }, paymentsCount: 5, courtesyCount: 1, activeStudents: 11, newStudents: 2, classesHeld: 4, reservationsConfirmed: 19, attendancePresent: 17, attendanceAbsent: 2, occupancyPct: 76.4,
+      return reply(route, { month: requested, revenueCents: 123450, revenueByMethod: { pix: 113450 }, paymentsCount: 5, courtesyCount: 1, activeStudents: 11, newStudents: 2, classesHeld: 4, reservationsConfirmed: 19, attendancePresent: 17, attendanceAbsent: 2, occupancyPct: 76.4,
         expiringNext7Days: [{ studentId: state.studentId, studentName: STUDENT, planName: 'Pacote 5 aulas', expiresAt: isoDaysAgo(-3), creditsLeft: 2 }, { studentId: '00000000-0000-4000-8000-0000000000d1', studentName: 'Maria Sem Telefone', planName: 'Mensal ilimitado', expiresAt: isoDaysAgo(-5), creditsLeft: null }] });
     });
     await page.route(apiPath('admin/students'), route => patchJson<{ items: { id: string; phone: string | null }[] }>(route, data => ({ ...data, items: data.items.map(item => item.id === state.studentId ? { ...item, phone: '(19) 99999-0000' } : item) })));
@@ -113,7 +114,7 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     const cards = page.getByRole('main').locator('dl').first();
     await expect(cards.getByText(/R\$\s1\.234,50/)).toBeVisible();
     await expect(cards.getByText('5 pagamentos · 1 cortesia')).toBeVisible();
-    await expect(cards.getByRole('listitem').filter({ hasText: 'Dinheiro' })).toContainText(/R\$\s399,90/);
+    await expect(cards.getByRole('listitem').filter({ hasText: 'Pix' })).toContainText(/R\$\s1\.134,50/); await expect(cards.getByRole('listitem').filter({ hasText: 'Dinheiro' })).toHaveCount(0);
     await expect(cards.getByText('2 novos no mês')).toBeVisible();
     await expect(cards.getByText('76%')).toBeVisible();
     await expect(cards.getByText('2 faltas')).toBeVisible();

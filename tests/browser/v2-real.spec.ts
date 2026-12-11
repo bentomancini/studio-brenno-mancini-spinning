@@ -18,24 +18,26 @@ test('info pública sem login: planos, políticas e próximas aulas sem dados pe
   expect(JSON.stringify(body.data)).not.toMatch(/@example\.invalid|fullName|studentId/);
 });
 
-test('admin: lança pagamento em dinheiro, aparece na lista e pode ser desfeito', async ({ browser }) => {
+test('admin: lança pagamento Pix, aparece na lista e pode ser desfeito; dinheiro é recusado', async ({ browser }) => {
   const admin = await signedIn(browser, 'admin', DESKTOP);
   try {
     const page = admin.page; await page.goto('/admin/pagamentos');
     const billing = (await json(await page.request.get('/api/v1/admin/billing'))).data;
     const plan = billing.plans.find((item: { active: boolean; kind: string }) => item.active !== false && item.kind === 'credits') ?? billing.plans[0];
-    const created = (await json(await page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: state.studentId, planId: plan.id, method: 'cash', note: 'Pago na recepção (teste)' } }))).data;
-    expect(created.status).toBe('paid'); expect(created.method).toBe('cash');
+    const created = (await json(await page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: state.studentId, planId: plan.id, method: 'pix', note: 'Pix direto na conta (teste)' } }))).data;
+    expect(created.status).toBe('paid'); expect(created.method).toBe('pix');
     const list = (await json(await page.request.get('/api/v1/admin/payments'))).data;
     const row = (list.items ?? list).find((item: { id: string }) => item.id === created.id);
-    expect(row?.method).toBe('cash');
+    expect(row?.method).toBe('pix');
     const voided = (await json(await page.request.post(`/api/v1/admin/payments/${created.id}/void`, { headers: await actorHeaders(page, { 'If-Match': `"${row.version}"` }), data: { reason: 'Lançado por engano (teste)' } }))).data;
     expect(voided.status).toBe('voided');
     // cortesia sempre com valor zero
     const courtesy = (await json(await page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: state.studentId, planId: plan.id, method: 'courtesy', amountCents: 9999 } }))).data;
     expect(courtesy.amountCents).toBe(0);
     await page.reload(); await page.getByRole('tab', { name: 'Pedidos' }).or(page.getByRole('button', { name: 'Pedidos' })).first().click();
-    await expect(page.getByText(/Dinheiro|Cortesia/).first()).toBeVisible();
+    await expect(page.getByText(/Cortesia/).first()).toBeVisible();
+    const cash = await page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: state.studentId, planId: plan.id, method: 'cash' } });
+    expect(cash.status()).toBe(422);
     expect(admin.issues).toEqual([]);
   } finally { await admin.close(); }
 });

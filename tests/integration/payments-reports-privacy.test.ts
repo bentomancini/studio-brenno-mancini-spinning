@@ -65,14 +65,14 @@ describe('manual payments', () => {
     const studentId = await preRegistered('TEST Sem Login');
     await setRequirePlan(true);
     const paymentKey = key();
-    const paid = await pay(studentId, pack, 'cash', { note: '  pagou na recepção  ' }, paymentKey);
-    expect(paid).toMatchObject({ status: 'paid', method: 'cash', amountCents: 9000, listPriceCents: 9000, note: 'pagou na recepção', creditsLeft: 2,
+    const paid = await pay(studentId, pack, 'pix', { note: '  pagou na recepção  ' }, paymentKey);
+    expect(paid).toMatchObject({ status: 'paid', method: 'pix', amountCents: 9000, listPriceCents: 9000, note: 'pagou na recepção', creditsLeft: 2,
       studentName: 'TEST Sem Login', voidedAt: null, voidReason: null, reference: expect.stringMatching(/^MAN[A-Z0-9]{12}$/), membership: { status: 'active', credits: 2 } });
     expect(paid.startsAt).toEqual(expect.any(String)); expect(Date.parse(paid.expiresAt as string) - Date.parse(paid.startsAt as string)).toBe(30 * day);
     // Same key, same intent: same payment. Same key, other intent: conflict. No key: refused.
-    expect((await pay(studentId, pack, 'cash', { note: 'pagou na recepção' }, paymentKey)).id).toBe(paid.id);
+    expect((await pay(studentId, pack, 'pix', { note: 'pagou na recepção' }, paymentKey)).id).toBe(paid.id);
     await expect(pay(studentId, pack, 'pix', {}, paymentKey)).rejects.toMatchObject(error('PT409', 'IDEMPOTENCY_CONFLICT'));
-    await expect(payments(admin, 'admin.payments.create', null, { studentId, planId: pack.id, method: 'cash' }, null)).rejects.toMatchObject(error('PT422', 'IDEMPOTENCY_KEY_REQUIRED'));
+    await expect(payments(admin, 'admin.payments.create', null, { studentId, planId: pack.id, method: 'pix' }, null)).rejects.toMatchObject(error('PT422', 'IDEMPOTENCY_KEY_REQUIRED'));
     expect(Number((await db.rows<{ n: string }>("select count(*) n from app_private.plan_payments where student_id=$1", [studentId]))[0].n)).toBe(1);
 
     const session = await createClass(2 * day);
@@ -88,21 +88,21 @@ describe('manual payments', () => {
     const courtesy = await pay(studentId, monthly, 'courtesy', { amountCents: 15000 });
     expect(courtesy).toMatchObject({ method: 'courtesy', amountCents: 0, listPriceCents: 15000, status: 'paid', membership: { status: 'active' } });
     // Another unlimited plan paid early extends the current one (same rule as confirm).
-    const card = await pay(studentId, monthly, 'card', { amountCents: 16000 });
+    const card = await pay(studentId, monthly, 'pix', { amountCents: 16000 });
     expect(card).toMatchObject({ amountCents: 16000, listPriceCents: 16000 });
     expect(card.startsAt).toBe(courtesy.expiresAt);
     const student = await db.actor('student');
-    await expect(payments(student, 'admin.payments.create', null, { studentId, planId: monthly.id, method: 'cash' }, key())).rejects.toMatchObject(error('PT403', 'FORBIDDEN'));
-    await expect(payments(admin, 'admin.payments.create', null, { studentId, planId: monthly.id, method: 'cash' }, key(), null, null)).rejects.toMatchObject(error('PT422', 'EXPECTED_ACTOR_REQUIRED'));
+    await expect(payments(student, 'admin.payments.create', null, { studentId, planId: monthly.id, method: 'pix' }, key())).rejects.toMatchObject(error('PT403', 'FORBIDDEN'));
+    await expect(payments(admin, 'admin.payments.create', null, { studentId, planId: monthly.id, method: 'pix' }, key(), null, null)).rejects.toMatchObject(error('PT422', 'EXPECTED_ACTOR_REQUIRED'));
     await expect(pay(studentId, monthly, 'boleto')).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
-    await expect(pay(studentId, monthly, 'cash', { amountCents: -1 })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
-    await expect(pay(studentId, monthly, 'cash', { note: 'x'.repeat(201) })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
-    await expect(pay(studentId, monthly, 'cash', { extra: true })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
-    await expect(pay(randomUUID(), monthly, 'cash')).rejects.toMatchObject(error('PT404', 'NOT_FOUND'));
-    await expect(pay(studentId, { id: randomUUID() }, 'cash')).rejects.toMatchObject(error('PT409', 'PLAN_UNAVAILABLE'));
+    await expect(pay(studentId, monthly, 'pix', { amountCents: -1 })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
+    await expect(pay(studentId, monthly, 'pix', { note: 'x'.repeat(201) })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
+    await expect(pay(studentId, monthly, 'pix', { extra: true })).rejects.toMatchObject(error('PT422', 'INVALID_INPUT'));
+    await expect(pay(randomUUID(), monthly, 'pix')).rejects.toMatchObject(error('PT404', 'NOT_FOUND'));
+    await expect(pay(studentId, { id: randomUUID() }, 'pix')).rejects.toMatchObject(error('PT409', 'PLAN_UNAVAILABLE'));
     const archived = await db.command(admin, 'admin.students.create', { fullName: 'TEST Arquivado' });
     await db.command(admin, 'admin.students.archive', {}, archived.id as string, null, archived.version as number);
-    await expect(pay(archived.id as string, monthly, 'cash')).rejects.toMatchObject(error('PT409', 'STUDENT_INACTIVE'));
+    await expect(pay(archived.id as string, monthly, 'pix')).rejects.toMatchObject(error('PT409', 'STUDENT_INACTIVE'));
   });
 
   test('a manual payment closes the open Pix order of the same plan', async () => {
@@ -111,7 +111,7 @@ describe('manual payments', () => {
     const monthly = await plan('TEST Pix e dinheiro', 'period', 12000);
     const student = await db.actor('student');
     const order = await billing(student, 'me.checkout', null, { planId: monthly.id });
-    await pay(student.studentId, monthly, 'cash');
+    await pay(student.studentId, monthly, 'pix');
     expect((await db.rows<{ status: string }>('select status from app_private.plan_payments where id=$1', [order.id]))[0].status).toBe('cancelled');
     expect((await billing(student, 'me.read')).membership).toMatchObject({ status: 'active', pending: null });
   });
@@ -142,7 +142,7 @@ describe('undo (void)', () => {
   test('credits used in classes that already ended do not block; an unlimited plan can always be voided', async () => {
     const pack = await plan('TEST Desfazer usado', 'credits', 8000, 3);
     const studentId = await preRegistered('TEST Desfazer passado');
-    const paid = await pay(studentId, pack, 'cash');
+    const paid = await pay(studentId, pack, 'pix');
     const session = await createClass(2 * day);
     const reservation = await adminReserve(studentId, session);
     await moveClass(session.id as string, new Date(Date.now() - 3 * hour).toISOString());
@@ -166,11 +166,11 @@ describe('reports and export', () => {
     const s1 = await preRegistered('TEST José; "Zé" Ação', { phone: '(19) 99999-0000' });
     const s2 = await preRegistered('TEST Relatório Dois');
     await db.rows("update app_private.students set created_at='2026-03-10T15:00:00Z' where id = any($1::uuid[])", [[s1, s2]]);
-    const p1 = await pay(s1, pack, 'cash', { amountCents: 10000, note: '=1+1; ação "x"' });
+    const p1 = await pay(s1, pack, 'pix', { amountCents: 10000, note: '=1+1; ação "x"' });
     const p2 = await pay(s2, monthly, 'pix', { amountCents: 20000 });
     const p3 = await pay(s1, monthly, 'courtesy');
-    const p4 = await pay(s2, pack, 'card', { amountCents: 5000 });
-    const p5 = await pay(s2, pack, 'other', { amountCents: 3000 });
+    const p4 = await pay(s2, pack, 'pix', { amountCents: 5000 });
+    const p5 = await pay(s2, pack, 'pix', { amountCents: 3000 });
     const p6 = await pay(s1, pack, 'pix', { amountCents: 7000 });
     await movePayment(p1.id as string, '2026-03-05T13:00:00Z');
     await movePayment(p2.id as string, '2026-03-06T13:00:00Z');
@@ -193,7 +193,7 @@ describe('reports and export', () => {
 
     const report = await reports(admin, 'month', { month: '2026-03' });
     expect(report).toEqual({
-      month: '2026-03', revenueCents: 33000, revenueByMethod: { pix: 20000, cash: 10000, card: 0, courtesy: 0, other: 3000 },
+      month: '2026-03', revenueCents: 33000, revenueByMethod: { pix: 33000, cash: 0, card: 0, courtesy: 0, other: 0 },
       paymentsCount: 4, courtesyCount: 1, activeStudents: 2, newStudents: 2, classesHeld: 2, reservationsConfirmed: 3,
       attendancePresent: 2, attendanceAbsent: 1, occupancyPct: 62.5, expiringNext7Days: expect.any(Array),
     });
@@ -202,13 +202,13 @@ describe('reports and export', () => {
     // Export: same period, CSV built by the BFF formatter.
     const exported = (await reports(admin, 'export.payments', { from: '2026-03-01', to: '2026-03-31' })).items as Json[];
     expect(exported.map(item => [item.date, item.method, item.status, item.amountCents])).toEqual([
-      ['05/03/2026', 'cash', 'paid', 10000], ['06/03/2026', 'pix', 'paid', 20000], ['07/03/2026', 'courtesy', 'paid', 0],
-      ['08/03/2026', 'card', 'voided', 5000], ['31/03/2026', 'other', 'paid', 3000],
+      ['05/03/2026', 'pix', 'paid', 10000], ['06/03/2026', 'pix', 'paid', 20000], ['07/03/2026', 'courtesy', 'paid', 0],
+      ['08/03/2026', 'pix', 'voided', 5000], ['31/03/2026', 'pix', 'paid', 3000],
     ]);
     const csv = paymentsCsv(exported as never);
     expect(csv.startsWith('\uFEFFdata;aluno;plano;forma;valor;status;referencia;observacao\r\n')).toBe(true);
-    expect(csv).toContain(`05/03/2026;"TEST José; ""Zé"" Ação";TEST Relatório pacote;Dinheiro;100,00;Pago;${p1.reference};"'=1+1; ação ""x"""\r\n`);
-    expect(csv).toContain(';Cartão;50,00;Desfeito;');
+    expect(csv).toContain(`05/03/2026;"TEST José; ""Zé"" Ação";TEST Relatório pacote;Pix;100,00;Pago;${p1.reference};"'=1+1; ação ""x"""\r\n`);
+    expect(csv).toContain(';Pix;50,00;Desfeito;');
     const rows = (await reports(admin, 'export.reservations', { from: '2026-03-01', to: '2026-03-31' })).items as Json[];
     expect(rows.filter(r => String(r.title).startsWith('TEST Março')).map(r => [r.date, r.time, r.title, r.status, r.attendance])).toEqual([
       ['14/03/2026', '18:00', 'TEST Março A', 'confirmed', 'present'], ['14/03/2026', '18:00', 'TEST Março A', 'confirmed', 'absent'],
@@ -230,7 +230,7 @@ describe('reports and export', () => {
     const pack = await plan('TEST Vencendo', 'credits', 5000, 4);
     const ending = await preRegistered('TEST Vence logo', { phone: '19 98888-7777' });
     const renewed = await preRegistered('TEST Já renovou');
-    const a = await pay(ending, pack, 'pix'); const b = await pay(renewed, pack, 'pix'); await pay(renewed, pack, 'cash');
+    const a = await pay(ending, pack, 'pix'); const b = await pay(renewed, pack, 'pix'); await pay(renewed, pack, 'pix');
     await db.rows("update app_private.plan_payments set expires_at=now()+interval '3 days' where id = any($1::uuid[])", [[a.id, b.id]]);
     const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(new Date());
     const list = (await reports(admin, 'month', { month })).expiringNext7Days as Json[];
@@ -267,6 +267,8 @@ describe('public info', () => {
 describe('migration', () => {
   test('can be applied again without changing the rules (single consent trigger, named checks)', async () => {
     await db.dba(async c => c.query(await readFile(resolve('supabase/migrations/202612110001_payments_reports_privacy.sql'), 'utf8')));
+    // 202612110003 (só Pix) restringe o que a 0001 recria: reaplicar sempre nesta ordem.
+    await db.dba(async c => c.query(await readFile(resolve('supabase/migrations/202612110003_only_pix_payments.sql'), 'utf8')));
     expect(await db.rows("select tgname from pg_trigger where tgrelid='auth.users'::regclass and not tgisinternal order by tgname"))
       .toEqual([{ tgname: 'studio_auth_user_created' }, { tgname: 'studio_auth_user_terms' }]);
     const checks = await db.rows<{ conname: string }>("select conname from pg_constraint where conrelid='app_private.plan_payments'::regclass and contype='c' and conname like 'plan_payments\\_%\\_valid' order by conname");
@@ -299,7 +301,7 @@ describe('consent and LGPD', () => {
     const mine = await db.actor('student', { full_name: 'TEST Meus Dados' });
     const other = await db.actor('student', { full_name: 'TEST Outra Pessoa' });
     const pack = await plan('TEST Export pacote', 'credits', 6000, 2);
-    await pay(mine.studentId, pack, 'cash', { note: 'nota minha' }); await pay(other.studentId, pack, 'pix', { note: 'nota alheia' });
+    await pay(mine.studentId, pack, 'pix', { note: 'nota minha' }); await pay(other.studentId, pack, 'pix', { note: 'nota alheia' });
     const session = await createClass(day, 3, 'TEST Export aula');
     await adminReserve(mine.studentId, session); await adminReserve(other.studentId, session);
     const data = await privacy(mine, 'me.export');
@@ -346,4 +348,10 @@ describe('consent and LGPD', () => {
     const kept = JSON.stringify(await db.rows('select s.*, p.full_name pname, p.phone pphone from app_private.students s left join app_private.profiles p on p.id=s.user_id where s.id=$1', [target.studentId]));
     for (const leak of ['TEST Apagar', '97777-0000']) expect(kept).not.toContain(leak);
   });
+});
+
+test('somente Pix e cortesia: o banco recusa dinheiro, cartão e outro', async () => {
+  const [definition] = await db.rows<{ d: string }>("select pg_get_constraintdef(oid) d from pg_constraint where conname = 'plan_payments_method_valid'");
+  expect(definition.d).toContain('pix'); expect(definition.d).toContain('courtesy');
+  for (const method of ['cash', 'card', 'other']) expect(definition.d).not.toContain(method);
 });

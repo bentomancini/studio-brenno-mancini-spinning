@@ -9,6 +9,8 @@ export const TERMS_VERSION = '2026-12-11';
 
 export const PAYMENT_METHODS = ['pix', 'cash', 'card', 'courtesy', 'other'] as const;
 export type PaymentMethod = typeof PAYMENT_METHODS[number];
+/** O Studio aceita somente Pix (e cortesia = plano liberado sem cobrança). As demais formas só existem para exibir histórico. */
+export const MANUAL_PAYMENT_METHODS = ['pix', 'courtesy'] as const;
 export type PaymentStatus = 'pending' | 'paid' | 'rejected' | 'cancelled' | 'voided';
 export const paymentMethodLabels: Record<PaymentMethod, string> = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão', courtesy: 'Cortesia', other: 'Outro' };
 export const paymentStatusLabels: Record<PaymentStatus, string> = { pending: 'Pendente', paid: 'Pago', rejected: 'Recusado', cancelled: 'Cancelado', voided: 'Desfeito' };
@@ -27,7 +29,7 @@ export const termsAccept = z.strictObject({ termsVersion: z.literal(TERMS_VERSIO
 
 // POST /admin/payments (+ Idempotency-Key). courtesy is always registered as 0.
 export const manualPaymentCreate = z.strictObject({
-  studentId: id, planId: id, method: z.enum(PAYMENT_METHODS),
+  studentId: id, planId: id, method: z.enum(MANUAL_PAYMENT_METHODS),
   amountCents: z.number().int().min(0).max(10_000_000).optional(),
   note: z.string().trim().max(200).nullable().optional(),
 });

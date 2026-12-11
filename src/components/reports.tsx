@@ -34,7 +34,7 @@ export function AdminReports() {
       <h2 className="sr-only">Resumo de {monthLabel(data.month)}</h2>
       <dl className={styles.cards}>
         <div className={styles.card}><dt>Receita</dt><dd>{formatCents(data.revenueCents)}<small>{data.paymentsCount} {data.paymentsCount === 1 ? 'pagamento' : 'pagamentos'}{data.courtesyCount ? ` · ${data.courtesyCount} ${data.courtesyCount === 1 ? 'cortesia' : 'cortesias'}` : ''}</small></dd></div>
-        <div className={styles.card}><dt>Por forma de pagamento</dt><dd><ul className={styles.methodList}>{paymentMethods.filter(method => method !== 'courtesy' || data.courtesyCount).map(method => <li key={method}><span>{methodLabels[method]}</span><strong>{formatCents(data.revenueByMethod[method] ?? 0)}</strong></li>)}</ul></dd></div>
+        <div className={styles.card}><dt>Por forma de pagamento</dt><dd><ul className={styles.methodList}>{paymentMethods.filter(method => method === 'pix' || (method === 'courtesy' ? data.courtesyCount : (data.revenueByMethod[method] ?? 0) > 0)).map(method => <li key={method}><span>{methodLabels[method]}</span><strong>{formatCents(data.revenueByMethod[method] ?? 0)}</strong></li>)}</ul></dd></div>
         <div className={styles.card}><dt>Alunos ativos</dt><dd>{data.activeStudents}<small>{data.newStudents} {data.newStudents === 1 ? 'novo' : 'novos'} no mês</small></dd></div>
         <div className={styles.card}><dt>Aulas dadas</dt><dd>{data.classesHeld}<small>{data.reservationsConfirmed} {data.reservationsConfirmed === 1 ? 'reserva' : 'reservas'}</small></dd></div>
         <div className={styles.card}><dt>Ocupação média</dt><dd>{Math.round(data.occupancyPct)}%<small>das vagas das aulas do mês</small></dd></div>

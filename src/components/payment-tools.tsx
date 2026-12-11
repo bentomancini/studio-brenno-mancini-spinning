@@ -8,7 +8,7 @@ import { RequestError } from '@/lib/ui/api';
 import { allPages, useResource } from '@/lib/ui/hooks';
 import { methodLabel, methodLabels, parseReais, toReais } from '@/lib/ui/extras';
 import type { Student } from '@/lib/ui/types';
-import { paymentMethods, type AdminPaymentV2, type PaymentMethod, type PaymentStatusV2 } from '@/lib/ui/types-v2';
+import { manualPaymentMethods, type AdminPaymentV2, type PaymentMethod, type PaymentStatusV2 } from '@/lib/ui/types-v2';
 import { Button, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice } from './ui';
 import { usePrivateApi } from './private-actor';
 import styles from './v2.module.css';
@@ -65,7 +65,7 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
   }
   const uncertain = error instanceof RequestError && error.ambiguous;
   return <Modal title="Lançar pagamento" onClose={onClose} busy={busy}><form className="form-stack" onSubmit={submit} noValidate>
-    <p className="muted">Para pagamentos feitos fora do app (dinheiro, cartão, Pix direto) ou cortesia. O plano fica ativo na hora, mesmo para aluno sem login.</p>
+    <p className="muted">Para Pix recebido fora do app (por exemplo, direto na sua conta) ou cortesia. O Studio aceita somente Pix. O plano fica ativo na hora, mesmo para aluno sem login.</p>
     {student ? <div className="field"><span className="label">Aluno</span><div className={styles.chosen}><strong>{student.fullName}</strong>{!initialStudent && <button type="button" className="text-button" onClick={() => setStudent(null)}>Trocar</button>}</div></div> : <div className={styles.studentPicker}>
       <Field label="Aluno" type="search" placeholder="Digite o nome" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} error={errors.student} autoComplete="off" />
       {students.loading && !students.data ? <Loading label="Carregando alunos…" /> : students.error !== undefined ? <ErrorState error={students.error} retry={students.reload} /> :
@@ -74,7 +74,7 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
     <div className="field"><label htmlFor="manual-plan">Plano</label>{billing.loading && !billing.data ? <Loading /> : billing.error !== undefined ? <ErrorState error={billing.error} retry={billing.reload} /> :
       <select id="manual-plan" value={planId} onChange={event => choosePlan(event.target.value)} aria-invalid={!!errors.planId || undefined} aria-describedby={errors.planId ? 'manual-plan-error' : undefined}><option value="">Selecione</option>{plans.map(item => <option key={item.id} value={item.id}>{item.name} · {formatCents(item.effectivePriceCents ?? item.priceCents)}{item.active ? '' : ' (oculto)'}</option>)}</select>}
       {errors.planId && <p id="manual-plan-error" className="field-error">{errors.planId}</p>}</div>
-    <fieldset><legend>Forma de pagamento</legend><div className="actions" style={{ marginTop: 8 }}>{paymentMethods.map(value => <label key={value} className="check-label"><input type="radio" name="manual-method" value={value} checked={method === value} onChange={() => chooseMethod(value)} />{methodLabels[value]}</label>)}</div></fieldset>
+    <fieldset><legend>Forma de pagamento</legend><div className="actions" style={{ marginTop: 8 }}>{manualPaymentMethods.map(value => <label key={value} className="check-label"><input type="radio" name="manual-method" value={value} checked={method === value} onChange={() => chooseMethod(value)} />{methodLabels[value]}</label>)}</div></fieldset>
     <Field label="Valor (R$)" inputMode="decimal" value={amount} readOnly={courtesy} aria-readonly={courtesy || undefined} onChange={event => { setAmount(event.target.value); setErrors({ ...errors, amount: '' }); }} error={errors.amount} hint={courtesy ? 'Cortesia é sempre R$ 0,00.' : 'Preenchido com o preço do plano. Ajuste se cobrou outro valor.'} />
     <div className="field"><label htmlFor="manual-note">Observação (opcional)</label><textarea id="manual-note" rows={2} maxLength={200} value={note} onChange={event => setNote(event.target.value)} aria-invalid={!!errors.note || undefined} /><p className="hint">{note.length}/200</p></div>
     {error !== undefined && <ErrorState error={error} />}

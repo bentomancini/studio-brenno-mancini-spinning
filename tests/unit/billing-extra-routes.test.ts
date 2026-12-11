@@ -74,7 +74,8 @@ describe('manual payment and undo', () => {
   });
 
   test('contract schemas', () => {
-    expect(manualPaymentCreate.parse({ studentId: randomUUID(), planId: randomUUID(), method: 'cash', note: '  oi  ' }).note).toBe('oi');
+    expect(manualPaymentCreate.parse({ studentId: randomUUID(), planId: randomUUID(), method: 'pix', note: '  oi  ' }).note).toBe('oi');
+    for (const method of ['cash', 'card', 'other']) expect(manualPaymentCreate.safeParse({ studentId: randomUUID(), planId: randomUUID(), method }).success).toBe(false);
     expect(signupWithTerms.safeParse({ email: 'a@example.invalid', password: '123456', fullName: 'A', acceptTerms: true, termsVersion: TERMS_VERSION }).success).toBe(true);
     expect(signupWithTerms.safeParse({ email: 'a@example.invalid', password: '123456', fullName: 'A', acceptTerms: false, termsVersion: TERMS_VERSION }).success).toBe(false);
     expect(reportExportQuery.safeParse({ kind: 'payments', from: '2025-01-01', to: '2026-01-01' }).success).toBe(true);

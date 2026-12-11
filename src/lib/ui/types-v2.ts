@@ -11,6 +11,8 @@ export const TERMS_VERSION = '2026-12-11';
 
 export type PaymentMethod = 'pix' | 'cash' | 'card' | 'courtesy' | 'other';
 export const paymentMethods: PaymentMethod[] = ['pix', 'cash', 'card', 'courtesy', 'other'];
+/** Formas aceitas ao lançar um pagamento: o Studio aceita somente Pix (cortesia = plano grátis). */
+export const manualPaymentMethods: PaymentMethod[] = ['pix', 'courtesy'];
 export type PaymentStatusV2 = PaymentDTO['status'] | 'voided';
 // Fields A1 adds to PaymentDTO/AdminPaymentDTO. Optional here so the screens
 // keep working against today's backend, which does not send them yet.
