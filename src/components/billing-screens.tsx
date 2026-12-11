@@ -40,15 +40,17 @@ function PaymentBadge({ status }: { status: PaymentDTO['status'] }) {
 
 /* ---------- Aluno ---------- */
 
-// Shown on the student home only while there is no active plan or pack.
+// Shown on the student home: a call to action without an active plan, and a
+// discreet status line (credits/validity) while the plan is active.
 export function PlanCallout() {
   const billing = useResource<StudentBillingDTO>('me/billing');
   const data = billing.data; const membership = data?.membership;
-  if (!data || !membership || membership.status === 'active') return null;
+  if (!data || !membership) return null;
+  if (membership.status === 'active') return <PlanStatusLine billing={data} />;
   const pending = !!membership.pending; const expired = membership.status === 'expired';
   const title = pending ? 'Seu pagamento está aguardando confirmação' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
   const text = pending
-    ? `Pedido de ${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). Veja o código Pix ou acompanhe a confirmação do Studio.`
+    ? `Pedido de ${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). O Studio confere o Pix e libera seu plano.`
     : `${expired ? 'Renove' : 'Contrate'} um pacote de aulas ou o mensal ilimitado e pague por Pix.${data.requirePlan ? ' Sem um plano ativo, não é possível reservar aulas.' : ''}`;
   return <Link href="/aluno/planos" className={`${styles.planCallout} ${pending ? styles.planCalloutPending : ''}`} prefetch={true}>
     <span className={styles.planCalloutIcon} aria-hidden="true"><Icon name="card" size={26} /></span>
@@ -57,34 +59,78 @@ export function PlanCallout() {
   </Link>;
 }
 
+const DAY = 86400000;
+const dayMonthOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+// "Pacote 10 aulas · 7 aulas restantes · até 10/03" or "Mensal ilimitado · até 10/03".
+export function planStatus(billing: StudentBillingDTO, now = Date.now()) {
+  const { membership } = billing; const parts: string[] = []; let warning = '';
+  if (membership.validUntil) {
+    parts.push(`${membership.planName ?? 'Plano'} · até ${dayMonthOnly(membership.validUntil)}`);
+    const days = Math.ceil((Date.parse(membership.validUntil) - now) / DAY);
+    if (days <= 5) warning = days <= 1 ? 'Vence amanhã — renovar' : `Vence em ${days} dias — renovar`;
+  }
+  if (membership.credits > 0) {
+    const pack = billing.payments.find(payment => payment.status === 'paid' && payment.kind === 'credits' && (payment.creditsLeft ?? 0) > 0 && (!payment.expiresAt || Date.parse(payment.expiresAt) > now));
+    parts.push(`${pack?.planName ?? 'Pacote'} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
+    const days = membership.creditsExpireAt ? Math.ceil((Date.parse(membership.creditsExpireAt) - now) / DAY) : Infinity;
+    if (!membership.validUntil) warning = membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? `Suas aulas vencem em ${Math.max(days, 1)} ${days <= 1 ? 'dia' : 'dias'} — renovar` : '';
+  }
+  return { label: parts.join(' + '), warning };
+}
+function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
+  const status = planStatus(billing); const pending = billing.membership.pending;
+  return <Link href="/aluno/planos" className={`${styles.planLine} ${status.warning ? styles.planLineWarning : ''}`} prefetch={true}>
+    <Icon name="card" size={18} />
+    <span>{status.label}{pending ? ' · pagamento em análise' : ''}</span>
+    <strong>{status.warning || 'Planos'}<Icon name="chevron-right" size={16} /></strong>
+  </Link>;
+}
+
 function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; onCancel: () => void; busy: boolean }) {
   const payload = pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
-  const [qr, setQr] = useState<string>(); const [copied, setCopied] = useState(false);
+  const [qr, setQr] = useState<string>(); const [copied, setCopied] = useState(false); const [copyFailed, setCopyFailed] = useState(false);
+  // The QR is for paying from another device: open on computers, folded on phones.
+  const [showQr, setShowQr] = useState(false);
+  useEffect(() => { if (window.matchMedia('(min-width: 768px) and (pointer: fine)').matches) setShowQr(true); }, []);
   useEffect(() => {
-    if (!payload) return; let alive = true;
+    if (!payload || !showQr) return; let alive = true;
     // Loaded on demand: the QR encoder is only needed on this panel.
     import('qrcode').then(QR => QR.toDataURL(payload, { margin: 1, width: 280, errorCorrectionLevel: 'M', color: { dark: '#141715', light: '#ffffff' } })).then(url => { if (alive) setQr(url); }).catch(() => { if (alive) setQr(undefined); });
     return () => { alive = false; };
-  }, [payload]);
+  }, [payload, showQr]);
   async function copy() {
     if (!payload) return;
-    try { await navigator.clipboard.writeText(payload); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { setCopied(false); }
+    try { await navigator.clipboard.writeText(payload); setCopied(true); setCopyFailed(false); setTimeout(() => setCopied(false), 2500); }
+    catch { setCopied(false); setCopyFailed(true); setShowQr(true); }
   }
   return <section className={styles.checkout} aria-labelledby="pix-title">
     <div className={styles.checkoutHead}><div><h2 id="pix-title">Pague com Pix</h2><p>{payment.planName} · {planSummary(payment)}</p></div><div className={styles.amountBox}>{payment.listPriceCents > payment.amountCents && <s className={styles.listPrice}>{formatCents(payment.listPriceCents)}</s>}<strong className={styles.amount}>{formatCents(payment.amountCents)}</strong></div></div>
-    {!payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutBody}>
-      <div className={styles.qr}>{qr ? (
-        // A locally generated data: URL; next/image cannot optimize it.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={qr} alt={`QR Code Pix de ${formatCents(payment.amountCents)} para ${pix.name}`} width={240} height={240} />
-      ) : <Loading label="Gerando QR Code…" />}</div>
-      <div className={styles.checkoutSteps}>
-        <ol><li>Abra o app do seu banco e escolha <strong>Pix → Ler QR Code</strong> ou <strong>Pix copia e cola</strong>.</li><li>Confira o recebedor: <strong>{pix.name}</strong>, e o valor de <strong>{formatCents(payment.amountCents)}</strong>.</li><li>Depois de pagar, o Studio confirma o recebimento e seu plano é ativado.</li></ol>
-        <label className="label" htmlFor="pix-code">Pix copia e cola</label>
-        <textarea id="pix-code" className={styles.pixCode} readOnly value={payload} rows={3} onFocus={event => event.currentTarget.select()} />
-        <div className="actions"><Button actorExempt onClick={copy}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Código copiado' : 'Copiar código Pix'}</Button><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>
-        <p className="hint" role="status">{copied ? 'Cole o código no app do seu banco.' : `Identificador do pagamento: ${payment.reference}`}</p>
-      </div>
+    {!payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
+      <Button actorExempt className={`full ${styles.copyButton}`} onClick={copy}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Código copiado' : 'Copiar código Pix'}</Button>
+      <p className="hint" role="status">{copied ? 'Pronto! Agora cole o código no app do seu banco.' : copyFailed ? 'Não foi possível copiar. Toque no código abaixo, selecione tudo e copie.' : ''}</p>
+      <ol>
+        <li>Toque em <strong>Copiar código Pix</strong>.</li>
+        <li>No app do seu banco, escolha <strong>Pix → Pix Copia e Cola</strong> e cole o código.</li>
+        <li>Confira o recebedor, <strong>{pix.name}</strong>, e o valor de <strong>{formatCents(payment.amountCents)}</strong>, e confirme.</li>
+        <li>O Studio confere o Pix e libera seu plano. Você verá <strong>“Plano ativo”</strong> nesta tela.</li>
+      </ol>
+      <p className="hint">O código <span className="number">{payment.reference}</span> aparece na descrição do Pix e ajuda o Studio a achar seu pagamento.</p>
+      <details className={styles.qrDetails} open={showQr} onToggle={event => setShowQr(event.currentTarget.open)}>
+        <summary>{showQr ? 'Esconder QR Code' : 'Mostrar QR Code (para pagar por outro aparelho)'}</summary>
+        <div className={styles.checkoutBody}>
+          <div className={styles.qr}>{qr ? (
+            // A locally generated data: URL; next/image cannot optimize it.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qr} alt={`QR Code Pix de ${formatCents(payment.amountCents)} para ${pix.name}`} width={240} height={240} />
+          ) : <Loading label="Gerando QR Code…" />}</div>
+          <div className={styles.codeBox}>
+            <p className="hint">No outro aparelho, abra o app do banco e escolha <strong>Pix → Ler QR Code</strong>.</p>
+            <label className="label" htmlFor="pix-code">Pix copia e cola</label>
+            <textarea id="pix-code" className={styles.pixCode} readOnly value={payload} rows={4} onFocus={event => event.currentTarget.select()} />
+          </div>
+        </div>
+      </details>
+      <div className="actions"><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>
     </div>}
   </section>;
 }
@@ -111,15 +157,19 @@ export function StudentPlans() {
     {resource.error !== undefined && <ErrorState error={resource.error} retry={resource.reload} />}
     {error !== undefined && <ErrorState error={error} />}
     <section className={`${styles.current} ${membership.status === 'active' ? styles.currentActive : ''}`} aria-label="Seu plano atual">
-      <span className={styles.currentLabel}>Seu plano</span>
-      {membership.status !== 'active' ? <>
+      <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
+      {membership.status !== 'active' ? pending ? <>
+        <h2 className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</h2>
+        <p>Assim que o Studio conferir o Pix, seu plano fica ativo aqui. Ainda não pagou? Use o código abaixo.</p>
+      </> : <>
         <h2>{membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
         <p>{membership.status === 'expired' && membership.lastExpiredAt ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt)}.` : membership.status === 'expired' ? 'Suas aulas do pacote acabaram.' : 'Escolha um dos planos abaixo para começar.'}</p>
       </> : <>
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até a véspera de cada aula.' : ''} Pagar antes do vencimento soma os dias ao final do plano.</p></>}
         {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : 'aulas restantes'} no pacote{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
       </>}
-      {data.requirePlan && membership.status !== 'active' && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
+      {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</p>}
+      {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
     {pending && <PixCheckout payment={pending} pix={pix} busy={busy === pending.id} onCancel={() => cancel(pending)} />}
     <section style={{ marginTop: 36 }}>
@@ -152,7 +202,7 @@ const filters: [Filter, string][] = [['all', 'Todos'], ['pending', 'Aguardando']
 const matches = (row: StudentMembershipDTO, filter: Filter) => filter === 'all' || (filter === 'pending' ? !!row.membership.pending : row.membership.status === filter);
 
 function DecisionDialog({ payment, studentName, onClose, onDone }: { payment: PaymentDTO; studentName: string; onClose: () => void; onDone: (message: string) => void }) {
-  const privateApi = usePrivateApi(); const [busy, setBusy] = useState<'confirm' | 'reject' | null>(null); const [error, setError] = useState<unknown>();
+  const privateApi = usePrivateApi(); const [busy, setBusy] = useState<'confirm' | 'reject' | null>(null); const [error, setError] = useState<unknown>(); const [confirmReject, setConfirmReject] = useState(false);
   async function decide(kind: 'confirm' | 'reject') {
     setBusy(kind); setError(undefined);
     try { await privateApi.request(`admin/payments/${payment.id}/${kind}`, { method: 'POST', body: {}, version: payment.version }); onDone(kind === 'confirm' ? `Pagamento de ${studentName} confirmado. O plano já está ativo.` : `Pagamento de ${studentName} recusado.`); }
@@ -160,9 +210,12 @@ function DecisionDialog({ payment, studentName, onClose, onDone }: { payment: Pa
   }
   return <Modal title={`Pagamento de ${studentName}`} onClose={onClose} busy={!!busy}>
     <dl className={product.details}><div><dt>Plano</dt><dd>{payment.planName} · {planSummary(payment)}</dd></div><div><dt>Valor</dt><dd>{formatCents(payment.amountCents)}</dd></div><div><dt>Identificador</dt><dd className="number">{payment.reference}</dd></div><div><dt>Pedido em</dt><dd>{dateOnly(payment.createdAt)}</dd></div></dl>
-    <Notice tone="warning">Só confirme depois de conferir no extrato que o Pix de <strong>{formatCents(payment.amountCents)}</strong> caiu na conta. O identificador acima costuma aparecer nos detalhes do Pix recebido.</Notice>
+    <Notice tone="warning">Só confirme depois de ver no extrato que o Pix de <strong>{formatCents(payment.amountCents)}</strong> caiu na conta. O identificador acima costuma aparecer na descrição do Pix recebido.</Notice>
     {error !== undefined && <ErrorState error={error} />}
-    <div className="actions"><Button busy={busy === 'confirm'} disabled={!!busy || (error instanceof RequestError && error.code === 'PAYMENT_NOT_PENDING')} onClick={() => decide('confirm')}><Icon name="check" />Confirmar pagamento</Button><Button className="danger" busy={busy === 'reject'} disabled={!!busy} onClick={() => decide('reject')}>Recusar</Button><Button className="secondary" disabled={!!busy} onClick={onClose}>Voltar</Button></div>
+    {confirmReject ? <>
+      <Notice tone="danger" alert>Recusar o pedido de {studentName}? {studentName} verá “Recusado” e precisará gerar outro Pix.</Notice>
+      <div className="actions"><Button className="danger" busy={busy === 'reject'} disabled={!!busy} onClick={() => decide('reject')}>Sim, recusar pedido</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmReject(false)}>Não recusar</Button></div>
+    </> : <div className="actions"><Button busy={busy === 'confirm'} disabled={!!busy || (error instanceof RequestError && error.code === 'PAYMENT_NOT_PENDING')} onClick={() => decide('confirm')}><Icon name="check" />Confirmar pagamento</Button><Button className="danger" disabled={!!busy} onClick={() => setConfirmReject(true)}>Recusar</Button><Button className="secondary" disabled={!!busy} onClick={onClose}>Voltar</Button></div>}
   </Modal>;
 }
 
@@ -175,7 +228,7 @@ function MembershipsPanel({ onDecide }: { onDecide: (payment: PaymentDTO, name: 
   const visible = list.filter(row => matches(row, filter) && (!term || row.fullName.toLowerCase().includes(term)));
   if (!rows.data) return rows.error !== undefined ? <ErrorState error={rows.error} retry={rows.reload} /> : <Loading label="Carregando alunos…" />;
   return <>
-    <div className={product.summaryStrip}><div><strong>{counts.active}</strong><span>Alunos em dia</span></div><div><strong>{counts.pending}</strong><span>Aguardando confirmação</span></div><div><strong>{counts.expired + counts.none}</strong><span>Vencidos ou sem plano</span></div></div>
+    <div className={`${product.summaryStrip} ${styles.desktopOnly}`}><div><strong>{counts.active}</strong><span>Alunos em dia</span></div><div><strong>{counts.pending}</strong><span>Aguardando confirmação</span></div><div><strong>{counts.expired + counts.none}</strong><span>Vencidos ou sem plano</span></div></div>
     <div className={styles.filterBar} role="group" aria-label="Filtrar alunos por situação">{filters.map(([key, label]) => <button key={key} type="button" className={styles.chip} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}<span>{counts[key]}</span></button>)}</div>
     <div className={product.catalogToolbar}><Field label="Buscar aluno" type="search" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /><Button className="secondary" onClick={rows.reload}><Icon name="refresh" />Atualizar</Button></div>
     {visible.length === 0 ? <Empty title={filter === 'pending' ? 'Nenhum pagamento aguardando confirmação.' : 'Nenhum aluno neste filtro.'}>{term ? 'Experimente outro nome.' : 'Escolha outro filtro para ver mais alunos.'}</Empty> :
@@ -301,9 +354,9 @@ export function AdminPayments() {
   const [decision, setDecision] = useState<{ payment: PaymentDTO; name: string } | null>(null); const [success, setSuccess] = useState('');
   const decide = (payment: PaymentDTO, name: string) => { setSuccess(''); setDecision({ payment, name }); };
   return <>
-    <PageHeading title="Pagamentos" description="Planos dos alunos, pedidos de Pix e configurações de recebimento." />
+    <PageHeading title="Pagamentos" description="Pix para conferir, planos dos alunos e configurações." />
     {success && <Notice tone="success">{success}</Notice>}
-    <div className="tabs" role="tablist" aria-label="Seções de pagamentos">{([['students', 'Alunos'], ['payments', 'Pedidos'], ['settings', 'Planos e Pix']] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+    <div className={`tabs ${styles.paymentTabs}`} role="tablist" aria-label="Seções de pagamentos">{([['students', 'Alunos'], ['payments', 'Pedidos'], ['settings', 'Planos e Pix']] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
     <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} /> : <SettingsPanel />}</div>
     {decision && <DecisionDialog payment={decision.payment} studentName={decision.name} onClose={() => setDecision(null)} onDone={message => { setDecision(null); setSuccess(message); revalidateStudio(); }} />}
   </>;

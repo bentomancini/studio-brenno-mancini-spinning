@@ -64,6 +64,30 @@
 .planCalloutCta { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-weight: 700; white-space: nowrap; }
 .planCalloutPending .planCalloutCta { background: var(--warning); }
 
+/* Linha discreta de plano ativo no início do aluno */
+.planLine { display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 0 0 28px; padding: 8px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--secondary); text-decoration: none; font-size: 15px; line-height: 1.35; }
+.planLine > svg { color: var(--success); flex-shrink: 0; }
+.planLine > span { min-width: 0; flex: 1; }
+.planLine > strong { display: inline-flex; align-items: center; gap: 2px; color: var(--accent); font-size: 14px; white-space: nowrap; }
+.planLine:hover { border-color: var(--control); color: var(--text); }
+.planLineWarning { border-color: rgba(245, 166, 35, 0.45); background: var(--warning-bg); }
+.planLineWarning > svg, .planLineWarning > strong { color: var(--warning); }
+
+.currentLabel { display: inline-flex; align-items: center; gap: 6px; }
+.currentActive .currentLabel { color: var(--success); }
+.pendingTitle { color: var(--warning); }
+p.pendingTitle { margin-top: 8px; font-weight: 700; }
+
+/* Pix no celular: valor → copiar → passos → QR recolhido */
+.copyButton { min-height: 56px; font-size: 17px; }
+.checkoutSteps > p.hint:empty { display: none; }
+.qrDetails { border: 1px solid var(--border); border-radius: 12px; background: #161917; }
+.qrDetails > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 16px; cursor: pointer; font-weight: 600; color: var(--accent); list-style-position: inside; }
+.qrDetails[open] > summary { border-bottom: 1px solid var(--border); }
+.qrDetails > .checkoutBody { padding: 16px; }
+.codeBox { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.codeBox > p.hint { margin: 0; }
+
 /* Admin */
 .filterBar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--secondary); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; touch-action: manipulation; transition: all .15s ease; }
@@ -94,6 +118,11 @@
   .planCalloutText strong { font-size: 18px; }
   .planCalloutCta { grid-column: 1 / -1; justify-content: center; }
   .filterBar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desktopOnly { display: none; }
+  :global(.tabs).paymentTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 20px; }
+  :global(.tabs).paymentTabs > button { padding-inline: 4px; font-size: 14px; }
+  .planLine { margin-bottom: 20px; }
+  .qrDetails > .checkoutBody { padding: 12px; }
   .chip { justify-content: space-between; }
 }
 @media(max-width: 340px) {
