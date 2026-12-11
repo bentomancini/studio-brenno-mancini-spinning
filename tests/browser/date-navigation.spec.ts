@@ -29,7 +29,9 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
       expect(Math.abs(dayMode!.x - b!.x)).toBeLessThan(1);
       expect(Math.abs(dayMode!.width - weekMode!.width)).toBeLessThan(1);
       const days = page.locator('[aria-label="Dias da semana"] button');
-      const first = await days.first().boundingBox(); const fourth = await days.nth(3).boundingBox(); const fifth = await days.nth(4).boundingBox(); const last = await days.last().boundingBox();
+      // Measure all days in ONE snapshot (page coordinates): the agenda may scroll to the next class meanwhile.
+      const boxes = await days.evaluateAll(elements => elements.map(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height }; }));
+      const [first, , , fourth, fifth] = boxes; const last = boxes[boxes.length - 1];
       expect(Math.abs(first!.x - b!.x)).toBeLessThan(1);
       expect(Math.abs(fourth!.x + fourth!.width - b!.x - b!.width)).toBeLessThan(1);
       expect(Math.abs(first!.y - fourth!.y)).toBeLessThan(3);
