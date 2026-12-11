@@ -45,11 +45,11 @@ test('profile: e-mail reminder switch and push subscription reach the server', a
     await s.page.goto('/aluno/perfil');
     const section = s.page.locator('#notificacoes');
     await expect(section.getByRole('heading', { name: 'Notificações' })).toBeVisible();
-    await expect(section.getByText('Avisamos quando o Studio cancelar uma aula sua e 2 horas antes de cada aula reservada.')).toBeVisible();
-    await expect(section.getByText('O aviso de aula cancelada pelo Studio sempre chega por e-mail.')).toBeVisible();
+    await expect(section.getByRole('listitem').filter({ hasText: 'Lembrete 2 horas antes de cada aula reservada' })).toBeVisible();
+    await expect(section.getByText('Aula cancelada, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.')).toBeVisible();
 
     // E-mail reminders: PATCH and persisted.
-    const toggle = section.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' });
+    const toggle = section.getByRole('switch', { name: 'Lembretes por e-mail (2h antes da aula e plano vencendo)' });
     await expect(toggle).toBeChecked();
     const patch = s.page.waitForRequest(request => request.url().endsWith('/api/v1/me/notifications') && request.method() === 'PATCH');
     await toggle.click();
@@ -57,8 +57,8 @@ test('profile: e-mail reminder switch and push subscription reach the server', a
     await expect(section.getByRole('status').filter({ hasText: 'Lembretes por e-mail desligados.' })).toBeVisible();
     expect((await prefs(s.page)).emailReminders).toBe(false);
     await s.page.reload();
-    await expect(section.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' })).not.toBeChecked();
-    await section.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' }).click();
+    await expect(section.getByRole('switch', { name: 'Lembretes por e-mail (2h antes da aula e plano vencendo)' })).not.toBeChecked();
+    await section.getByRole('switch', { name: 'Lembretes por e-mail (2h antes da aula e plano vencendo)' }).click();
     await expect(section.getByRole('status').filter({ hasText: 'Lembretes por e-mail ligados.' })).toBeVisible();
     expect((await prefs(s.page)).emailReminders).toBe(true);
 
@@ -92,7 +92,7 @@ test('profile: iPhone outside the installed app, server without VAPID, and the i
     await s.page.route('**/api/v1/notifications/vapid-public-key', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'PUSH_UNCONFIGURED' } }) }));
     await s.page.goto('/aluno/perfil');
     await expect(s.page.locator('#notificacoes').getByText('Em breve.')).toBeVisible();
-    await expect(s.page.getByRole('switch', { name: 'Lembrete por e-mail 2h antes da aula' })).toBeVisible();
+    await expect(s.page.getByRole('switch', { name: 'Lembretes por e-mail (2h antes da aula e plano vencendo)' })).toBeVisible();
     await s.page.unroute('**/api/v1/notifications/vapid-public-key');
 
     // Invite after a confirmed booking: a link, never an automatic permission prompt.

@@ -7,7 +7,7 @@ import { RequestError } from '@/lib/ui/api';
 import { useResource } from '@/lib/ui/hooks';
 import { shortDateTime } from '@/lib/ui/format';
 import type { PageResult, Reservation } from '@/lib/ui/types';
-import { CLASS_MESSAGE_MAX, CLASS_MESSAGE_MIN, type AdminWaitlistDTO, type ClassMessageResult } from '@/lib/ui/types-v2';
+import { CLASS_MESSAGE_MAX, CLASS_MESSAGE_MIN, type AdminWaitlistDTO, type ClassMessageResult, type SessionV2 } from '@/lib/ui/types-v2';
 import { Button, ErrorState, Icon, Loading, Modal, Notice } from './ui';
 import { usePrivateApi } from './private-actor';
 import styles from './v2.module.css';
@@ -66,14 +66,18 @@ function ClassMessage({ session, confirmed }: { session: SessionDTO; confirmed: 
   </section>;
 }
 
-function ClassWaitlist({ session }: { session: SessionDTO }) {
-  const list = useResource<AdminWaitlistDTO>(`admin/sessions/${session.id}/waitlist`);
+function ClassWaitlist({ session }: { session: SessionV2 }) {
+  // With `waitlist` in the class (A2), read the names only when someone is waiting;
+  // without it (older backend), try only when the class is full.
+  const info = session.waitlist; const fetchNames = info ? info.size > 0 : session.availability <= 0;
+  const list = useResource<AdminWaitlistDTO>(fetchNames ? `admin/sessions/${session.id}/waitlist` : null);
+  if (!info && !fetchNames) return null;
   if (list.error !== undefined && unavailable(list.error) && !list.data) return null;
-  const items = list.data?.items ?? [];
+  const items = fetchNames ? list.data?.items ?? [] : [];
   return <section className={styles.toolCard} aria-labelledby="class-waitlist-title">
-    <h2 id="class-waitlist-title">Lista de espera {list.data ? `(${items.length})` : ''}</h2>
+    <h2 id="class-waitlist-title">Lista de espera {!fetchNames || list.data ? `(${items.length})` : ''}</h2>
     <p>Quando abre vaga, todos da lista são avisados ao mesmo tempo. Fica com a vaga quem reservar primeiro.</p>
-    {list.loading && !list.data ? <Loading label="Carregando lista de espera…" /> : list.error !== undefined && !list.data ? <ErrorState error={list.error} retry={list.reload} /> :
+    {fetchNames && list.loading && !list.data ? <Loading label="Carregando lista de espera…" /> : fetchNames && list.error !== undefined && !list.data ? <ErrorState error={list.error} retry={list.reload} /> :
       !items.length ? <p className="hint">{session.availability > 0 ? 'Ninguém na lista. A aula ainda tem vaga.' : 'Ninguém na lista de espera.'}</p> :
       <ol className={styles.waitRows}>{items.map(item => <li key={item.studentId}><div><strong>{item.studentName}</strong><small className="muted">Entrou em {shortDateTime(item.createdAt, session.timezone)}</small></div><span className={`badge ${item.notifiedAt ? 'positive' : ''}`}>{item.notifiedAt ? `Avisado ${shortDateTime(item.notifiedAt, session.timezone)}` : 'Aguardando vaga'}</span></li>)}</ol>}
     <Button actorExempt className="quiet" onClick={list.reload}><Icon name="refresh" />Atualizar lista</Button>
