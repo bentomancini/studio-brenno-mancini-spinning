@@ -1,5 +1,5 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { decodeJwt } from 'jose';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
 import type { SessionIdentity } from '@/contracts';
@@ -81,3 +81,13 @@ export async function authRateLimit(request: Request, action: string, email?: st
   }
 }
 export async function clearScope(scope: AuthScope) { await clearAuthCookies(scope); }
+// LGPD anonymization, after the database step: the Auth identity loses its
+// e-mail and name, gets an unknown password and is banned. No e-mail is sent.
+export async function anonymizeAuthIdentity(userId: string) {
+  const { error } = await authAdminClient().auth.admin.updateUserById(userId, {
+    email: `removido-${userId}@example.invalid`, email_confirm: true,
+    password: randomBytes(32).toString('base64url'), ban_duration: '876000h',
+    user_metadata: { full_name: null, terms_version: null },
+  });
+  if (error) throw new ApiError(503, 'ANONYMIZE_AUTH_FAILED');
+}

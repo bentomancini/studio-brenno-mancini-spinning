@@ -10,7 +10,9 @@ import { authenticated, authRateLimit, establish, grantRecovery, logout, resetWi
 import { bookingCommand } from '@/modules/bookings/service';
 import { dispatchSoon } from './notifications';
 import { pushConfig } from './notifications/channels';
-import { afterReservationCancel, NOT_HANDLED, waitlistRoutes } from './waitlist';
+import { afterReservationCancel, NOT_HANDLED as WAITLIST_NOT_HANDLED, waitlistRoutes } from './waitlist';
+import { billingExtraRoute, NOT_HANDLED as BILLING_NOT_HANDLED, reportExportResponse } from './billing-extra';
+import { meExportResponse, privacyRoute, termsOf } from './privacy';
 
 export function parseQuery(request: Request, allowed: string[]) {
   const search = new URL(request.url).searchParams;
@@ -28,10 +30,11 @@ function key(request: Request) { return C.operationKey.parse(request.headers.get
 async function authRoute(request: Request, action: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED');
   if (action === 'signup') {
-    const input = await body(request, C.signup); await authRateLimit(request, 'signup', input.email);
+    const input = await body(request, C.signupWithTerms); await authRateLimit(request, 'signup', input.email);
     await clearAuthCookies('recovery');
     const client = await serverClient();
-    const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.fullName }, emailRedirectTo: `${env().APP_ORIGIN}/auth/callback` } });
+    // terms_version is recorded with the server time by the studio_auth_user_terms trigger.
+    const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.fullName, terms_version: input.termsVersion }, emailRedirectTo: `${env().APP_ORIGIN}/auth/callback` } });
     if (error && !['user_already_exists', 'email_exists'].includes(error.code ?? '')) throw new ApiError(error.status && error.status < 500 ? 422 : 503, 'SIGNUP_FAILED');
     if (data.session) await establish(client);
     return { accepted: true, message: 'Se necessário, confira seu e-mail para confirmar o cadastro.' };
@@ -86,12 +89,16 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   const boundActor = privateMutation ? expectedActor(request, identity.userId) : null;
   const read = (resource: string, resourceId: string | null = null, query: unknown = {}) => rpc(client, 'studio_read', { p_resource: resource, p_id: resourceId, p_query: query });
   const command = (action: string, input: unknown, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_command', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor }, true);
+  for (const route of [billingExtraRoute, privacyRoute]) {
+    const handled = await route({ request, path, method, client, boundActor });
+    if (handled !== BILLING_NOT_HANDLED) return handled;
+  }
   if (path.length === 1 && path[0] === 'session' && method === 'GET') return identity;
   const extra = await waitlistRoutes(request, path, { client, userId: identity.userId });
-  if (extra !== NOT_HANDLED) return extra;
+  if (extra !== WAITLIST_NOT_HANDLED) return extra;
   if (path.length === 1 && path[0] === 'me') {
-    if (method === 'GET') return { ...await read('me'), email: user.email ?? null };
-    if (method === 'PATCH') return { ...await command('me.update', await body(request, C.profileUpdate), null, version(request)), email: user.email ?? null };
+    if (method === 'GET') return { ...await read('me'), email: user.email ?? null, ...await termsOf(client) };
+    if (method === 'PATCH') return { ...await command('me.update', await body(request, C.profileUpdate), null, version(request)), email: user.email ?? null, ...await termsOf(client) };
   }
   if (path[0] === 'me' && path[1] === 'operations' && path.length === 3 && method === 'GET') return read('operations', null, { key: C.operationKey.parse(path[2]) });
   if (path.join('/') === 'me/reservations' && method === 'GET') {
@@ -210,5 +217,9 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
 }
 
 export function handle(request: Request, path: string[]) {
+  // File downloads (CSV/JSON) answer with the file itself, not { data, requestId }.
+  const file = path.join('/');
+  if (file === 'admin/reports/export') return reportExportResponse(request);
+  if (file === 'me/export') return meExportResponse(request);
   return endpoint(request, () => dispatch(request, path));
 }

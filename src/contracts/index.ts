@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PaymentMethod, PaymentStatus } from './billing-extra';
 
 export const uuid = z.uuid();
 const name = z.string().trim().min(1).max(120);
@@ -88,12 +89,12 @@ export const billingUpdate = z.strictObject({
   pixKey: pixKey.nullable(), pixName: z.string().trim().min(1).max(25).nullable(), pixCity: z.string().trim().min(1).max(15).nullable(), requirePlan: z.boolean(),
 }).refine(v => [v.pixKey, v.pixName, v.pixCity].every(x => x === null) || [v.pixKey, v.pixName, v.pixCity].every(x => x !== null), { path: ['pixKey'], message: 'Preencha chave, nome e cidade do recebedor.' });
 export const paymentsQuery = z.strictObject({
-  status: z.enum(['pending', 'paid', 'rejected', 'cancelled']).optional(),
+  status: z.enum(['pending', 'paid', 'rejected', 'cancelled', 'voided']).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).max(100000).optional(),
 });
 export type PlanKind = 'period' | 'credits';
 export type PlanDTO = { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; priceCents: number | null; promoPriceCents: number | null; promoEndsAt: string | null; effectivePriceCents: number | null; onPromo: boolean; durationDays: number; bookUntilPreviousDay: boolean; active: boolean; sortOrder: number; version: number };
-export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: 'pending' | 'paid' | 'rejected' | 'cancelled'; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number };
+export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: PaymentStatus; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number; method: PaymentMethod; note: string | null; voidedAt: string | null; voidReason: string | null };
 export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; bookUntilPreviousDay: boolean; credits: number; creditsExpireAt: string | null; lastExpiredAt: string | null; pending: PaymentDTO | null };
 export type PixDTO = { available: boolean; key: string | null; name: string | null; city: string | null };
 export type StudentBillingDTO = { requirePlan: boolean; pix: PixDTO; membership: MembershipDTO; plans: PlanDTO[]; payments: PaymentDTO[] };
@@ -124,3 +125,4 @@ export const notificationPrefsUpdate = z.strictObject({ emailReminders: z.boolea
 export type NotificationPrefsDTO = { emailReminders: boolean; pushSubscriptions: number };
 export type VapidPublicKeyDTO = { publicKey: string };
 export * from './notifications-extra';
+export * from './billing-extra';

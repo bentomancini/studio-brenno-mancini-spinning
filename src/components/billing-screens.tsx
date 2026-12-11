@@ -13,7 +13,7 @@ import { usePrivateApi } from './private-actor';
 import product from './product.module.css';
 import styles from './billing.module.css';
 
-const paymentLabels: Record<PaymentDTO['status'], string> = { pending: 'Aguardando confirmação', paid: 'Pago', rejected: 'Recusado', cancelled: 'Cancelado' };
+const paymentLabels: Record<PaymentDTO['status'], string> = { pending: 'Aguardando confirmação', paid: 'Pago', rejected: 'Recusado', cancelled: 'Cancelado', voided: 'Desfeito' };
 const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const durationLabel = (days: number) => days % 30 === 0 ? `${days / 30} ${days === 30 ? 'mês' : 'meses'}` : `${days} ${days === 1 ? 'dia' : 'dias'}`;
 
