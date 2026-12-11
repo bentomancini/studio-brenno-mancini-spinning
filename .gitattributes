@@ -1,0 +1,18 @@
+# The repository stores text with LF. SQL migrations are applied verbatim to
+# Supabase, so they must keep LF in every working tree (also on Windows).
+*.sql text eol=lf
+*.sh text eol=lf
+*.ts text
+*.tsx text
+*.mts text
+*.mjs text
+*.js text
+*.json text
+*.css text
+*.md text
+*.yml text
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff binary
+*.woff2 binary
