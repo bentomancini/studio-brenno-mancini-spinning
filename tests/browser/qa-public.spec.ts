@@ -16,8 +16,8 @@ for (const { name, viewport } of VIEWPORTS) {
       await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Encontre seu ritmo.');
       await expect(page.getByRole('main').getByRole('link', { name: 'Ver agenda' })).toHaveAttribute('href', '/entrar?returnTo=%2Faluno%2Fagenda');
       await expect(page.getByRole('main').getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
-      await expect(page.getByRole('contentinfo').getByRole('link', { name: /WhatsApp \(19\) 99838-1528/ })).toHaveAttribute('href', 'https://wa.me/5519998381528');
-      await expect(page.getByRole('contentinfo').getByRole('link', { name: /Instagram @brennomancini/ })).toHaveAttribute('href', 'https://instagram.com/brennomancini');
+      await expect(page.getByRole('contentinfo').getByRole('list', { name: 'Contato do Studio' })).toHaveCount(0);
+      await expect(page.getByRole('contentinfo')).not.toContainText(/WhatsApp|Instagram|99838-1528/);
       expect(await noHorizontalOverflow(page)).toBe(true);
       await page.getByRole('main').getByRole('link', { name: 'Ver agenda' }).click();
       await expect(page).toHaveURL(/\/entrar\?returnTo=%2Faluno%2Fagenda$/);

@@ -21,23 +21,6 @@
 .legalSection p, .legalSection li { line-height: 1.6; }
 .legalSection ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 
-/* Home pública: próximas aulas + planos */
-.landingExtras { padding: 72px 32px; border-top: 1px solid var(--border); }
-.landingExtrasInner { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: start; }
-.landingExtras h2 { font: 700 40px/1 var(--display); letter-spacing: -.01em; margin: 0 0 20px; }
-.landingExtras h3 { font-size: 18px; margin: 0; }
-.publicClasses, .publicPlans { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
-.publicClasses li { display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.publicClasses time { display: grid; line-height: 1.2; }
-.publicClasses time strong { font-size: 14px; }
-.publicClasses time span { font: 700 24px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
-.publicClasses p { margin: 2px 0 0; color: var(--secondary); font-size: 14px; }
-.publicPlans li { padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.publicPlans p { margin: 6px 0 0; }
-.publicPrice { display: flex; align-items: baseline; gap: 10px; }
-.publicPrice strong { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
-.publicPrice s { color: var(--secondary); font-size: 15px; }
-
 /* Cadastro: aceite das regras */
 .termsCheck { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--neutral-bg); cursor: pointer; line-height: 1.45; }
 .termsCheck input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
@@ -110,11 +93,6 @@
 @media (max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
   .legalMain { padding: 24px 20px 56px; }
   .legalHead h1 { font-size: 38px; }
-  .landingExtras { padding: 48px 20px; }
-  .landingExtrasInner { grid-template-columns: 1fr; gap: 40px; }
-  .landingExtras h2 { font-size: 32px; }
-  .publicClasses li { grid-template-columns: 64px 1fr; }
-  .publicClasses li > :global(.badge) { grid-column: 2; justify-self: start; }
   .classTools { grid-template-columns: 1fr; gap: 16px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cardWide { grid-column: span 2; }

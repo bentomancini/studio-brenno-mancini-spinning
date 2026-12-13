@@ -50,33 +50,19 @@ test('regras usam os números de public/info e caem para os valores de produçã
   } finally { await visitor.close(); }
 });
 
-test('home pública mostra planos e próximas aulas da info pública, e esconde as seções se ela falhar', async ({ browser }) => {
+test('home pública não mostra planos nem próximas aulas', async ({ browser }) => {
   const visitor = await signedIn(browser, null);
   const page = visitor.page;
   try {
     await page.route(apiPath('public/info'), route => reply(route, publicInfo));
     await page.goto('/');
-    const classes = page.getByRole('region', { name: 'Próximas aulas', exact: true });
-    await expect(classes.getByRole('heading', { name: 'Spinning', exact: true })).toBeVisible();
-    await expect(classes.getByText('2 de 5 vagas')).toBeVisible();
-    await expect(classes.getByText('Lotada')).toBeVisible();
-    await expect(classes.getByRole('link', { name: 'Reservar minha bike' })).toHaveAttribute('href', '/entrar?returnTo=%2Faluno%2Fagenda');
-    const plans = page.getByRole('region', { name: 'Planos e preços', exact: true });
-    const pack = plans.getByRole('listitem').filter({ hasText: 'Pacote 5 aulas' });
-    await expect(pack.locator('s')).toHaveText(/R\$\s279,90/);
-    await expect(pack.getByText(/R\$\s139,95/).first()).toBeVisible();
-    await expect(pack.getByText(/5 aulas · validade de 30 dias · R\$\s27,99 por aula/)).toBeVisible();
-    await expect(plans.getByText('Aulas ilimitadas por 1 mês')).toBeVisible();
-    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' })).toBeVisible();
-    await noOverflow(page);
-    await snap(page, '03-home-planos-aulas');
-
-    await page.unrouteAll({ behavior: 'wait' });
-    await page.route(apiPath('public/info'), route => reply(route, 'NOT_FOUND', 404));
-    await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Planos e preços', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Próximas aulas', exact: true })).toHaveCount(0);
+    await expect(page.getByText('Pacote 5 aulas')).toHaveCount(0);
+    await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' })).toBeVisible();
+    await noOverflow(page);
+    await snap(page, '03-home');
     expect(visitor.errors).toEqual([]);
   } finally { await visitor.close(); }
 });

@@ -95,9 +95,7 @@ test('public home on the phone shows both Entrar and Criar conta', async ({ brow
   const nav = page.getByRole('navigation', { name: 'Navegação principal' });
   await expect(nav.getByRole('link', { name: 'Entrar' })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Criar conta' })).toBeVisible();
-  const contact = page.getByRole('list', { name: 'Contato do Studio' });
-  await expect(contact.getByRole('link', { name: 'WhatsApp (19) 99838-1528' })).toHaveAttribute('href', 'https://wa.me/5519998381528');
-  await expect(contact.getByRole('link', { name: 'Instagram @brennomancini' })).toHaveAttribute('href', 'https://instagram.com/brennomancini');
+  await expect(page.getByRole('list', { name: 'Contato do Studio' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await context.close();
 });
