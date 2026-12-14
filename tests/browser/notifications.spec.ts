@@ -78,6 +78,42 @@ test('profile: e-mail reminder switch and push subscription reach the server', a
   } finally { expect(s.errors).toEqual([]); await s.close(); }
 });
 
+test('activation request after sign-in: asks until subscribed, "Agora não" lasts the visit, opting out in the profile stops it', async ({ browser }) => {
+  test.setTimeout(90000);
+  const s = await student(browser, { mockPush: true });
+  try {
+    const dialog = s.page.getByRole('dialog', { name: 'Ative as notificações' });
+    await s.page.goto('/aluno');
+    await expect(dialog).toBeVisible();
+    expect(await s.page.evaluate(() => (window as unknown as { __asked?: number }).__asked ?? 0)).toBe(0);
+    await dialog.getByRole('button', { name: 'Agora não' }).click();
+    await expect(dialog).toHaveCount(0);
+    await s.page.goto('/aluno/agenda');
+    await expect(s.page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    // New visit (tab session cleared): asks again; activating subscribes and closes it.
+    await s.page.evaluate(() => sessionStorage.clear());
+    const before = (await prefs(s.page)).pushSubscriptions;
+    await s.page.goto('/aluno');
+    await dialog.getByRole('button', { name: 'Ativar notificações' }).click();
+    await expect(dialog).toHaveCount(0);
+    expect((await prefs(s.page)).pushSubscriptions).toBe(before + 1);
+
+    // Turning it off in the profile is the opt-out: no more requests on this device.
+    // (The simulated PushManager forgets its subscription on each page load.)
+    await s.page.goto('/aluno/perfil');
+    await expect(dialog).toHaveCount(0);
+    await s.page.locator('#notificacoes').getByRole('button', { name: 'Ativar notificações' }).click();
+    await s.page.locator('#notificacoes').getByRole('button', { name: 'Desativar' }).click();
+    await expect(s.page.locator('#notificacoes').getByRole('button', { name: 'Ativar notificações' })).toBeVisible();
+    await s.page.evaluate(() => sessionStorage.clear());
+    await s.page.goto('/aluno');
+    await expect(s.page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  } finally { expect(s.errors).toEqual([]); await s.close(); }
+});
+
 test('profile: iPhone outside the installed app, server without VAPID, and the invite after booking', async ({ browser, request }) => {
   test.setTimeout(90000);
   const iphone = await student(browser, { userAgent: IPHONE });
@@ -100,6 +136,8 @@ test('profile: iPhone outside the installed app, server without VAPID, and the i
     const booked = await s.page.request.post('/api/v1/reservations', { headers: { ...ORIGIN, 'X-Expected-Actor': s.identity.userId, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: state.sessionId, bikeId: state.bikeIds[2] } });
     expect(booked.status()).toBe(200);
     await s.page.goto(`/aluno/aulas/${state.sessionId}`);
+    // The activation request opens first; "Agora não" closes it for this visit.
+    await s.page.getByRole('dialog', { name: 'Ative as notificações' }).getByRole('button', { name: 'Agora não' }).click();
     await expect(s.page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible();
     const invite = s.page.getByRole('note').filter({ hasText: 'Quer receber um lembrete no celular 2h antes?' });
     await expect(invite).toBeVisible();

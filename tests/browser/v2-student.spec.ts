@@ -87,24 +87,18 @@ test('faixa de regras atualizadas: aparece só sem o aceite da versão atual e r
   } finally { await student.close(); }
 });
 
-test('perfil: seus dados (baixar e pedir exclusão), links legais e a lista de avisos', async ({ browser }) => {
+test('perfil: seus dados (pedir exclusão, sem baixar), links legais e a lista de avisos', async ({ browser }) => {
   const student = await signedIn(browser, 'student');
   const page = student.page;
   try {
     await page.goto('/aluno/perfil');
     const data = page.getByRole('region', { name: 'Seus dados' });
-    await expect(data.getByText(/Baixe uma cópia dos seus dados/)).toBeVisible();
+    await expect(data.getByText(/fale com o Studio/)).toBeVisible();
+    await expect(data.getByRole('button', { name: 'Baixar meus dados' })).toHaveCount(0);
     const deletion = data.getByRole('link', { name: 'Pedir exclusão da conta' });
     await expect(deletion).toHaveAttribute('href', /^https:\/\/wa\.me\/5519998381528\?text=Ol%C3%A1!%20Quero%20pedir%20a%20exclus%C3%A3o%20da%20minha%20conta.*student-ui%40example\.invalid/);
     await expect(data.getByRole('link', { name: 'Regras do Studio' })).toHaveAttribute('href', '/regras');
     await expect(data.getByRole('link', { name: 'Privacidade' })).toHaveAttribute('href', '/privacidade');
-
-
-    await page.route(apiPath('me/export'), route => route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', headers: { 'Content-Disposition': 'attachment; filename="meus-dados-studio.json"' }, body: JSON.stringify({ profile: { fullName: 'Aluno UI' }, reservations: [], payments: [] }) }));
-    const download = page.waitForEvent('download');
-    await data.getByRole('button', { name: 'Baixar meus dados' }).click();
-    expect((await download).suggestedFilename()).toBe('meus-dados-studio.json');
-    await expect(data.getByRole('status')).toContainText('Arquivo “meus-dados-studio.json” baixado.');
 
     const notifications = page.getByRole('region', { name: 'Notificações' });
     for (const item of ['Aula sua cancelada pelo Studio', 'Lembrete 2 horas antes de cada aula reservada', 'Pagamento confirmado e plano liberado', 'Plano perto de vencer', 'Vaga aberta em aula da sua lista de espera', 'Recados do Studio para a sua turma']) await expect(notifications.getByRole('listitem').filter({ hasText: item })).toBeVisible();

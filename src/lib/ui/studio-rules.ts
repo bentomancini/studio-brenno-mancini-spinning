@@ -88,7 +88,7 @@ export function privacySections(): PrivacySection[] {
     ].concat(['Esses serviços podem armazenar dados fora do Brasil, com proteção contratual.']) },
     { id: 'retencao', title: 'Por quanto tempo guardamos', paragraphs: ['Guardamos seus dados enquanto você for aluno do Studio. Registros financeiros (pagamentos) podem ser guardados por até 5 anos, por obrigação legal. Depois disso, os dados são apagados ou anonimizados.'] },
     { id: 'direitos', title: 'Seus direitos', paragraphs: ['Você pode pedir a qualquer momento:'], items: [
-      'Confirmação e acesso aos seus dados — no Perfil, toque em “Baixar meus dados”.',
+      'Confirmação e acesso aos seus dados — peça ao Studio uma cópia dos seus dados.',
       'Correção de dados — no Perfil, toque em “Editar perfil”.',
       'Exclusão ou anonimização da conta — no Perfil, toque em “Pedir exclusão da conta”.',
       'Informações sobre com quem compartilhamos e revogação do consentimento.',

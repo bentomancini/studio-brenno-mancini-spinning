@@ -75,7 +75,9 @@ export async function subscribeThisDevice(publicKey: string): Promise<PushSubscr
 // On sign-out, stop this device from receiving the previous user's notifications
 // (shared phones). Local only: the push service invalidates the endpoint and the
 // server deletes the stored subscription on its next 404/410. Never blocks sign-out.
+// Also clears the "Agora não" of the activation request, so the next sign-in asks again.
 export async function unsubscribeThisDevice(timeoutMs = 2000): Promise<void> {
+  try { sessionStorage.removeItem('studio:push-gate-later'); } catch { /* No storage: nothing to clear. */ }
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   const work = (async () => {
     const registration = await navigator.serviceWorker.getRegistration('/');

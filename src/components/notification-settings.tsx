@@ -5,7 +5,7 @@ import type { NotificationPrefsDTO, VapidPublicKeyDTO } from '@/contracts';
 import { RequestError } from '@/lib/ui/api';
 import { useResource } from '@/lib/ui/hooks';
 import { browserPushEnvironment, currentPushSubscription, pushState, subscribeThisDevice, type PushState } from '@/lib/ui/push';
-import { Button, ErrorState, Icon, Loading, Notice } from './ui';
+import { Button, ErrorState, Icon, Loading, Modal, Notice } from './ui';
 import { usePrivateApi } from './private-actor';
 import styles from './product.module.css';
 
@@ -39,7 +39,7 @@ export function NotificationSettings() {
       if (result === 'denied') { setState('denied'); return; }
       if (result === 'unavailable') { setState(pushState(browserPushEnvironment())); setMessage('Não foi possível ativar neste aparelho agora. Tente de novo em instantes.'); return; }
       await privateApi.request<NotificationPrefsDTO>('me/notifications/push', { method: 'POST', body: result.toJSON() });
-      setSubscription(result); setState('granted'); setMessage('Notificações ativadas neste aparelho.'); prefs.reload();
+      setPushOptOut(false); setSubscription(result); setState('granted'); setMessage('Notificações ativadas neste aparelho.'); prefs.reload();
     } catch (caught) { setError(caught); } finally { setBusy(null); }
   }
   async function deactivate() {
@@ -49,7 +49,7 @@ export function NotificationSettings() {
       // Server first: if it fails, the device stays subscribed and can retry.
       await privateApi.request<NotificationPrefsDTO>('me/notifications/push/remove', { method: 'POST', body: { endpoint: subscription.endpoint } });
       await subscription.unsubscribe().catch(() => false);
-      setSubscription(null); setMessage('Notificações desativadas neste aparelho.'); prefs.reload();
+      setPushOptOut(true); setSubscription(null); setMessage('Notificações desativadas neste aparelho. O app não vai mais pedir para ativar.'); prefs.reload();
     } catch (caught) { setError(caught); } finally { setBusy(null); }
   }
   async function toggleEmail(value: boolean) {
@@ -89,6 +89,57 @@ export function NotificationSettings() {
     {error !== undefined && <ErrorState error={error} />}
     {message && <Notice tone="success">{message}</Notice>}
   </section>;
+}
+
+// Push is expected for students: after sign-in the app asks for it on every
+// visit (tab session) until this device is subscribed. Turning it off in the
+// profile is the explicit opt-out that stops the request on this device.
+const OPTED_OUT = 'studio:push-opted-out';
+const GATE_LATER = 'studio:push-gate-later';
+const readFlag = (storage: () => Storage, key: string) => { try { return storage().getItem(key) === '1'; } catch { return false; } };
+const writeFlag = (storage: () => Storage, key: string, on: boolean) => { try { if (on) storage().setItem(key, '1'); else storage().removeItem(key); } catch { /* Private mode: ignore. */ } };
+const local = () => localStorage; const session = () => sessionStorage;
+const setPushOptOut = (on: boolean) => writeFlag(local, OPTED_OUT, on);
+
+export function PushGate() {
+  const privateApi = usePrivateApi(); const push = usePushConfig();
+  const [state, setState] = useState<PushState | null>(null); const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [note, setNote] = useState('');
+  useEffect(() => {
+    if (readFlag(local, OPTED_OUT) || readFlag(session, GATE_LATER)) return;
+    const current = pushState(browserPushEnvironment()); setState(current);
+    if (current === 'ios-install') { setOpen(true); return; }
+    if (current !== 'default' && current !== 'granted') return;
+    let alive = true;
+    currentPushSubscription().then(subscription => { if (alive && !subscription) setOpen(true); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  if (!open || !push.configured || !push.publicKey) return null;
+  const later = () => { writeFlag(session, GATE_LATER, true); setOpen(false); };
+  async function activate() {
+    if (!push.publicKey || busy) return;
+    setBusy(true); setError(undefined); setNote('');
+    try {
+      const result = await subscribeThisDevice(push.publicKey);
+      if (result === 'denied') { setState('denied'); return; }
+      if (result === 'unavailable') { setNote('Não foi possível ativar agora. Tente de novo em instantes.'); return; }
+      await privateApi.request<NotificationPrefsDTO>('me/notifications/push', { method: 'POST', body: result.toJSON() });
+      setPushOptOut(false); setOpen(false);
+    } catch (caught) { setError(caught); } finally { setBusy(false); }
+  }
+  return <Modal title="Ative as notificações" onClose={later} busy={busy}>
+    {state === 'ios-install'
+      ? <p>Para receber os avisos do Studio no iPhone, adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e ative as notificações.</p>
+      : state === 'denied'
+        ? <p>As notificações estão bloqueadas neste navegador. Para receber os avisos, libere nas configurações do navegador.</p>
+        : <><p>O Studio usa as notificações para avisar você de aula cancelada, lembrete 2h antes da aula, pagamento confirmado, plano vencendo e vaga na lista de espera.</p><p className="hint">Você pode desativar quando quiser em Perfil → Notificações.</p></>}
+    {note && <Notice>{note}</Notice>}
+    {error !== undefined && <ErrorState error={error} />}
+    <div className="actions">
+      {state !== 'ios-install' && state !== 'denied' && <Button busy={busy} onClick={activate}>Ativar notificações</Button>}
+      <Button className="secondary" disabled={busy} onClick={later}>{state === 'ios-install' || state === 'denied' ? 'Entendi' : 'Agora não'}</Button>
+    </div>
+  </Modal>;
 }
 
 // Light invitation after a booking: never asks for permission by itself.
