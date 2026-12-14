@@ -52,7 +52,8 @@ test('sessão expirada no meio do uso leva a /entrar?returnTo da página atual',
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Minhas reservas');
     await student.context.clearCookies();
     // O app pode detectar a sessão expirada e ir ao login antes do clique: ambos são corretos.
-    const perfil = page.getByRole('navigation', { name: 'Área do aluno' }).getByRole('link', { name: 'Perfil' });
+    // No celular o menu do topo fica escondido: usa a barra inferior.
+    const perfil = page.getByRole('navigation', { name: /^(Área do aluno|Navegação rápida do aluno)$/ }).getByRole('link', { name: 'Perfil' }).filter({ visible: true }).first();
     if (await perfil.isVisible()) await perfil.click({ timeout: 5000 }).catch(() => undefined);
     await expect(page).toHaveURL(/\/entrar\?returnTo=%2Faluno%2F(perfil|reservas)$/); // volta para a pagina atual ou a pedida
   } finally { await student.close(); }

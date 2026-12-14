@@ -42,10 +42,13 @@ function NextReservation({ reservation }: { reservation: Reservation }) {
 export function Schedule({ admin = false }: { admin?: boolean }) {
   const [day, setDay] = useState(''); const [mode, setMode] = useState<'day' | 'week'>('day'); const [instructor, setInstructor] = useState('');
   const [now, setNow] = useState('');
-  // On phones the agenda opens on the next day with a class instead of an
-  // empty "today". Any date the person picks cancels this one-time jump.
+  // The agenda opens on the next class instead of an empty view: phones (day
+  // mode) jump to the next day with a class; desktops (week mode) jump to the
+  // week of the next class when the current week has none left (e.g. Sunday
+  // night; students only, the admin week stays on "today"). Any date the person
+  // picks cancels this one-time jump.
   const autoJump = useRef(false);
-  useEffect(() => { setDay(localDate()); setNow(new Date().toISOString()); if (window.matchMedia('(min-width: 768px)').matches) setMode('week'); else autoJump.current = true; }, []);
+  useEffect(() => { setDay(localDate()); setNow(new Date().toISOString()); const desktop = window.matchMedia('(min-width: 768px)').matches; if (desktop) setMode('week'); autoJump.current = !desktop || !admin; }, [admin]);
   const pick = (value: string) => { autoJump.current = false; setDay(value); };
   const zone = browserTimezone();
   const start = day ? weekStart(day) : ''; const range = start ? browserRange(start, 7) : null;
@@ -61,8 +64,8 @@ export function Schedule({ admin = false }: { admin?: boolean }) {
     if (!autoJump.current || !upcoming.data || !day) return;
     autoJump.current = false;
     const first = upcoming.data.items.find(item => item.sessionStatus === 'published' || (admin && item.sessionStatus === 'draft'));
-    if (first) { const date = dateInZone(first.startsAt, browserTimezone()); if (date > day) setDay(date); }
-  }, [upcoming.data, day, admin]);
+    if (first) { const date = dateInZone(first.startsAt, browserTimezone()); const lastVisible = mode === 'week' ? shiftDate(weekStart(day), 6) : day; if (date > lastVisible) setDay(date); }
+  }, [upcoming.data, day, admin, mode]);
   const instructors = Array.from(new Map((sessions.data ?? []).map(item => [item.instructor.id, item.instructor.name]))).sort((a, b) => a[1].localeCompare(b[1]));
   useEffect(() => {
     if (!sessions.loading && sessions.error === undefined && instructor && !sessions.data?.some(item => item.instructor.id === instructor)) setInstructor('');
