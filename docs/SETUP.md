@@ -133,11 +133,14 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202611290001_plans.sql` | Planos e pagamentos Pix. Aplicada em 29/11/2026. |
 | `202611290002_timezone_lookup_once.sql` | Valida o fuso uma vez por transação. Séries semanais longas passavam do limite de 8 s do Supabase. Aplicada em 30/11/2026. |
 | `202611300001_restrict_function_owner.sql` | SEC-01: funções e tabelas privadas passam ao papel restrito `studio_owner`. No Supabase gerenciado (Auth com RLS) ela não altera nada e emite um NOTICE: risco aceito, ver a revisão de segurança. Onde for aplicável, tem autoteste interno; se algo falhar, nada é aplicado. **Rode de novo ao fim de toda migration futura** que crie objetos em `app_private` ou RPCs `studio_*`: ela é idempotente e reatribui o dono. |
-
 | `202612100001_active_reservations_health_housekeeping.sql` | Reservas ativas ignoram aulas encerradas, admin cancela fora da janela, `cancelUntil`/`bikeLabel`, `studio_health()` e `housekeeping()` (agendada via pg_cron se disponível). |
 | `202612100002_notifications.sql` | Notificações (outbox, push, preferência de e-mail) e agendamento a cada 5 min via pg_cron + pg_net + Vault, se os segredos já existirem. |
+| `202612110001_payments_reports_privacy.sql` | Pagamentos, relatórios e privacidade (LGPD). |
+| `202612110002_waitlist_more_notifications.sql` | Lista de espera e novos avisos. |
+| `202612110003_only_pix_payments.sql` | Só Pix e cortesia em pagamentos novos. |
+| `202612140001_bike_unavailable.sql` | Bike "indisponível" (fica no mapa, não pode ser reservada; admin liga/desliga em Admin → Bicicletas). **Na primeira execução** completa o Studio até 12 bikes no mesmo padrão de nome das atuais, deixa a 12 indisponível, coloca as bikes novas nas aulas futuras e sobe a capacidade delas até o número de bikes disponíveis. Rodar de novo não muda dados. O código novo funciona antes dela (só o botão de indisponível falha), mas aplique antes ou junto do deploy. |
 
-Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava. As migrations de 2026-12-10 já reatribuem o dono quando `studio_owner` existe; não é preciso rodar `202611300001` de novo depois delas.
+Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava. As migrations de 2026-12-10 em diante já reatribuem o dono quando `studio_owner` existe; não é preciso rodar `202611300001` de novo depois delas.
 
 ## Notificações (e-mail + push)
 

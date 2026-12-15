@@ -189,7 +189,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     }
     const schemas: Record<string, { create: z.ZodType; update: z.ZodType }> = {
       students: { create: C.studentCreate, update: C.studentUpdate }, instructors: { create: C.instructorCreate, update: C.instructorUpdate },
-      bikes: { create: C.bikeCreate, update: C.bikeUpdate }, sessions: { create: C.sessionCreate, update: C.sessionUpdate },
+      bikes: { create: C.bikeCreate, update: z.union([C.bikeAvailability, C.bikeUpdate]) }, sessions: { create: C.sessionCreate, update: C.sessionUpdate },
     };
     if (schemas[resource]) {
       if (path.length === 2 && method === 'GET') {
@@ -202,8 +202,12 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       if (path.length === 3 && method === 'GET') return read(`admin.${resource}`, id(path[2]));
       if (path.length === 2 && method === 'POST') return command(`admin.${resource}.create`, await body(request, schemas[resource].create));
       if (path.length === 3 && (method === 'PATCH' || method === 'DELETE')) {
+        const input = method === 'PATCH' ? await body(request, schemas[resource].update) : null;
+        if (resource === 'bikes' && input && typeof input === 'object' && 'unavailable' in input) {
+          return rpc(client, 'studio_bike_availability', { p_id: id(path[2]), p_unavailable: (input as { unavailable: boolean }).unavailable, p_version: version(request), p_expected_actor: boundActor }, true);
+        }
         const result = method === 'PATCH'
-          ? await command(`admin.${resource}.update`, await body(request, schemas[resource].update), id(path[2]), version(request))
+          ? await command(`admin.${resource}.update`, input, id(path[2]), version(request))
           : await command(`admin.${resource}.archive`, await emptyBody(request), id(path[2]), version(request));
         // A cancelled class queued notices in the same transaction: send them now (best effort).
         if (resource === 'sessions' && result.sessionStatus === 'cancelled') await dispatchSoon();

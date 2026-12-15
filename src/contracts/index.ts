@@ -23,6 +23,8 @@ export const instructorCreate = z.strictObject({ name, bio: z.string().max(2000)
 export const instructorUpdate = instructorCreate.partial().extend({ restore: z.literal(true).optional() }).refine(v => Object.keys(v).length > 0);
 export const bikeCreate = z.strictObject({ label: z.string().trim().min(1).max(40) });
 export const bikeUpdate = bikeCreate.partial().extend({ restore: z.literal(true).optional() }).refine(v => Object.keys(v).length > 0);
+/** Admin → Bicicletas: a bike stays in the class map but cannot be booked. */
+export const bikeAvailability = z.strictObject({ unavailable: z.boolean() });
 const sessionFields = {
   title: z.string().trim().min(1).max(160), instructorId: uuid,
   startsAt: z.iso.datetime({ offset: true }), endsAt: z.iso.datetime({ offset: true }),

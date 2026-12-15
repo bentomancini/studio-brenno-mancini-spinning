@@ -85,6 +85,10 @@
 .bikeOption:has(input:checked) { border-color: var(--accent); background: rgba(255, 135, 95, 0.12); box-shadow: 0 0 0 3px rgba(255, 135, 95, 0.25); font-weight: 700; color: var(--accent); }
 .bikeOption:has(input:disabled) { border-color: transparent; background: #181b19; opacity: 0.45; cursor: not-allowed; }
 .bikeOption small { display: block; font-size: 12px; color: var(--secondary); }
+/* Bike marcada indisponível pelo Studio: tracejada, diferente de "ocupada". */
+.bikeOption.bikeUnavailable { border: 2px dashed var(--border); background: transparent; }
+.bikeOption.bikeUnavailable span { text-decoration: line-through; }
+.bikeOption.bikeUnavailable small { text-decoration: none; display: inline-block; }
 
 /* Reservas e Histórico */
 .reservationRow { padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 4px 16px rgba(0,0,0,0.25); margin-bottom: 16px; display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }

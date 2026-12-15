@@ -44,7 +44,7 @@ Handoff de navegador: `/auth/result` responde 303 para `/aluno`, `/redefinir-sen
 |---|---|
 | GET `/sessions` | `from` inclusivo, `to` exclusivo (ISO com offset), `limit`, `offset`; alunos não leem drafts |
 | GET `/sessions/:id` | sessão autenticada; draft para aluno = 404 |
-| GET `/sessions/:id/bikes` | inventário e disponibilidade, sem identidades dos ocupantes |
+| GET `/sessions/:id/bikes` | inventário e disponibilidade (`available`, `unavailable` = bloqueada pelo Studio), ordenado pelo número, sem identidades dos ocupantes |
 | POST `/reservations` | `{sessionId,bikeId?}` + `Idempotency-Key` |
 | POST `/reservations/:id/cancel` | vazio/`{}` + `Idempotency-Key` |
 
@@ -82,7 +82,7 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Alunos | GET/POST `/admin/students`; GET/PATCH/DELETE `/admin/students/:id`; criar `{fullName,contactEmail?,phone?}`, editar allowlist + `restore:true` |
 | Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite |
 | Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel |
-| Bicicletas | CRUD `/admin/bikes[/:id]`; `{label}`, restore opcional |
+| Bicicletas | CRUD `/admin/bikes[/:id]`; `{label}`, restore opcional. PATCH `/admin/bikes/:id` com `{unavailable:boolean}` + `If-Match` marca/libera a bike para reserva (`studio_bike_availability`) |
 | Aulas | CRUD `/admin/sessions[/:id]`; `{title,instructorId,startsAt,endsAt,timezone,capacity,bikeMode,bikeIds,status?}`; PATCH parcial |
 | Séries semanais | POST `/admin/session-series` com `Idempotency-Key`; somente criação materializada, finita e atômica; edição/cancelamento continuam por ocorrência em `/admin/sessions/:id` |
 | Reservas | GET/POST `/admin/reservations`; GET `/admin/reservations/:id`; POST `/admin/reservations/:id/cancel`; criação exige `{studentId,sessionId,bikeId?}` e chave; on-behalf exige política explícita |

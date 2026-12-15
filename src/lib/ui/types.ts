@@ -5,8 +5,9 @@ import type { policies, ReservationDTO, SessionDTO } from '@/contracts';
 export type PageResult<T> = { items: T[]; limit: number; offset: number };
 export type Profile = { id: string; fullName: string; phone: string | null; email: string | null; role: 'student' | 'admin'; studentId: string | null; version: number };
 export type Reservation = ReservationDTO & { session: SessionDTO };
-export type BikeAvailability = { items: { id: string; label: string; available: boolean }[]; asOf: string };
+// unavailable: marked by the admin; shown in the map but never bookable (available is then false).
+export type BikeAvailability = { items: { id: string; label: string; available: boolean; unavailable?: boolean }[]; asOf: string };
 export type Student = { id: string; fullName: string; contactEmail: string | null; phone: string | null; userId: string | null; invited: boolean; archivedAt: string | null; version: number };
 export type Instructor = { id: string; name: string; bio: string | null; archivedAt: string | null; version: number };
-export type Bike = { id: string; label: string; archivedAt: string | null; version: number };
+export type Bike = { id: string; label: string; archivedAt: string | null; unavailable?: boolean; version: number };
 export type Settings = { policies: z.infer<typeof policies>; version: number };

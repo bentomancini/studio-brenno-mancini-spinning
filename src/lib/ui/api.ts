@@ -39,7 +39,7 @@ const messages: Record<string, string> = {
   ALREADY_RESERVED: 'Você já tem uma reserva nesta aula. Confira suas reservas.', BOOKING_WINDOW: 'As reservas para esta aula ainda não abriram ou já fecharam.',
   RESERVATION_LIMIT: 'Você já tem o máximo de reservas ativas. Cancele uma ou aguarde a próxima aula passar.', CANCELLATION_WINDOW: 'Não dá mais para cancelar pelo app: o prazo terminou. Fale com o Studio.',
   BIKE_REQUIRED: 'Escolha uma bike para continuar.', BIKE_TAKEN: 'Esta bike acabou de ser reservada por outra pessoa. Escolha outra.',
-  BIKE_NOT_IN_SESSION: 'Esta bike não faz parte da aula. Escolha outra.', BIKE_NOT_ALLOWED: 'Esta aula não permite escolher bike.',
+  BIKE_NOT_IN_SESSION: 'Esta bike não faz parte da aula. Escolha outra.', BIKE_UNAVAILABLE: 'Esta bike está indisponível. Escolha outra.', BIKE_NOT_ALLOWED: 'Esta aula não permite escolher bike.',
   ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED: 'A operação em nome do aluno não foi autorizada nas políticas do Studio.',
   VERSION_CONFLICT: 'Este registro foi alterado por outra pessoa. Recarregue os dados antes de editar novamente.',
   RESOURCE_IN_USE: 'Este cadastro está em uso em uma aula. Resolva as dependências antes de arquivar.', RESOURCE_CONFLICT: 'Já existe um registro conflitante. Confira a listagem.',
