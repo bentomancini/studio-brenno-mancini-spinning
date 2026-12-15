@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
-import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
+import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { localDate } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useUnsavedChanges } from '@/lib/ui/hooks';
@@ -139,9 +139,34 @@ function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pi
   </section>;
 }
 
+// Boleto ou cartão: opens the Asaas payment page of this order (the student types
+// their own data there). Shown under the Pix panel only when Asaas is configured.
+function AsaasOptions({ payment, config }: { payment: PaymentDTO; config: AsaasConfigDTO }) {
+  const privateApi = usePrivateApi();
+  const [busy, setBusy] = useState<'boleto' | 'card' | null>(null); const [error, setError] = useState<unknown>();
+  async function open(method: 'boleto' | 'card') {
+    if (busy) return; setBusy(method); setError(undefined);
+    try { const { url } = await privateApi.request<AsaasCheckoutDTO>('me/billing/asaas-checkout', { method: 'POST', body: { planId: payment.planId, method } }); window.location.assign(url); }
+    catch (caught) { setError(caught); setBusy(null); }
+  }
+  const installments = config.cardMaxInstallments;
+  return <section className={styles.checkout} aria-labelledby="asaas-title">
+    <div className={styles.checkoutHead}><div><h2 id="asaas-title">Prefere boleto ou cartão?</h2><p>Você paga na página segura do Asaas e o plano é liberado automaticamente.</p></div></div>
+    <div className="actions">
+      <Button className="secondary" busy={busy === 'boleto'} disabled={!!busy} onClick={() => open('boleto')}>Pagar com boleto</Button>
+      <Button className="secondary" busy={busy === 'card'} disabled={!!busy} onClick={() => open('card')}>{installments > 1 ? `Pagar com cartão (até ${installments}x)` : 'Pagar com cartão'}</Button>
+    </div>
+    <p className="hint">Cartão: liberado em instantes. Boleto: liberado quando o banco compensar, em 1 a 3 dias úteis. Seus dados de pagamento ficam só com o Asaas.</p>
+    {error !== undefined && <ErrorState error={error} />}
+  </section>;
+}
+
 export function StudentPlans() {
   const privateApi = usePrivateApi();
   const resource = useResource<StudentBillingDTO>('me/billing');
+  const asaas = useResource<AsaasConfigDTO>('me/billing/asaas');
+  const [returned, setReturned] = useState(false);
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('pagamento') === 'asaas') setReturned(true); }, []);
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>(); const [confirmPlan, setConfirmPlan] = useState<PlanDTO | null>(null);
   const [justCreated, setJustCreated] = useState(false);
   const data = resource.data;
@@ -173,7 +198,7 @@ export function StudentPlans() {
       <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
       {membership.status !== 'active' ? pending ? <>
         <h2 className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</h2>
-        <p>Assim que o Studio conferir o Pix, seu plano fica ativo aqui. Ainda não pagou? Use o código abaixo.</p>
+        <p>{asaas.data?.enabled ? 'Assim que o pagamento for confirmado, seu plano fica ativo aqui. Ainda não pagou? Pague por Pix ou, mais abaixo, por boleto ou cartão.' : 'Assim que o Studio conferir o Pix, seu plano fica ativo aqui. Ainda não pagou? Use o código abaixo.'}</p>
       </> : <>
         <h2>{membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
         <p>{membership.status === 'expired' && membership.lastExpiredAt ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt)}.` : membership.status === 'expired' ? 'Suas aulas do pacote acabaram.' : 'Escolha um dos planos abaixo para começar.'}</p>
@@ -184,7 +209,9 @@ export function StudentPlans() {
       {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</p>}
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
+    {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
     {pending && <PixCheckout payment={pending} pix={pix} busy={busy === pending.id} onCancel={() => cancel(pending)} />}
+    {pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <section style={{ marginTop: 36 }}>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
       {data.plans.length === 0 ? <Empty title="Nenhum plano disponível no momento.">Os planos e valores estão sendo definidos pelo Studio.</Empty> :
@@ -354,12 +381,40 @@ function SettingsPanel() {
       {error instanceof RequestError && error.code === 'VERSION_CONFLICT' && <Button className="secondary" onClick={() => { setValues(null); setError(undefined); resource.reload(); }}>Recarregar configurações</Button>}
       <div className="actions"><Button type="submit" busy={busy} disabled={!dirty}>Salvar configurações</Button></div>
     </form>
+    <CardInstallmentsSettings />
     <section style={{ marginTop: 40 }}>
       <div className={product.sectionHeading}><h2>Planos</h2><Button onClick={() => setEditor('new')}>Adicionar plano</Button></div>
       <div className={product.catalogRows}>{data.plans.map(plan => <article key={plan.id} className={product.catalogRow}><div><h2>{plan.name}</h2><p>{plan.onPromo ? <><s>{formatCents(plan.priceCents)}</s> {formatCents(plan.effectivePriceCents)} (lançamento{plan.promoEndsAt ? ` até ${dateOnly(plan.promoEndsAt)}` : ''})</> : formatCents(plan.priceCents)} · {planSummary(plan)}</p><p><span className={`badge ${plan.active ? 'positive' : ''}`}>{plan.active ? 'Disponível para alunos' : plan.priceCents == null ? 'Rascunho · preço a definir' : 'Oculto'}</span></p>{plan.description && <p>{plan.description}</p>}</div><div className="actions"><Button className="secondary" onClick={() => setEditor(plan)}>Editar</Button></div></article>)}</div>
     </section>
     {editor && <PlanEditor plan={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setSaved('Plano salvo.'); resource.reload(); }} />}
   </>;
+}
+
+// Boleto e cartão (Asaas): maximum card installments. Boleto is always single payment.
+function CardInstallmentsSettings() {
+  const privateApi = usePrivateApi();
+  const asaas = useResource<AsaasConfigDTO>('me/billing/asaas');
+  const [value, setValue] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState('');
+  const current = asaas.data?.cardMaxInstallments; const selected = value ?? current ?? 1;
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return; setBusy(true); setError(undefined); setSaved('');
+    try { await privateApi.request('admin/billing/installments', { method: 'PATCH', body: { cardMaxInstallments: selected } }); setSaved(selected > 1 ? `Cartão em até ${selected}x salvo.` : 'Cartão só à vista salvo.'); setValue(null); asaas.reload(); }
+    catch (caught) { setError(caught); } finally { setBusy(false); }
+  }
+  if (!asaas.data) return asaas.error !== undefined ? <ErrorState error={asaas.error} retry={asaas.reload} /> : null;
+  return <form className={`form-stack ${styles.settingsForm}`} style={{ marginTop: 32 }} onSubmit={save} aria-labelledby="asaas-settings-title">
+    <h2 id="asaas-settings-title">Boleto e cartão (Asaas)</h2>
+    {!asaas.data.enabled && <Notice tone="warning">O Asaas ainda não está conectado neste ambiente. Os alunos só verão boleto e cartão depois que a chave de API for configurada.</Notice>}
+    <div className="field"><label htmlFor="card-installments">Parcelamento máximo no cartão</label>
+      <select id="card-installments" value={selected} onChange={event => { setValue(Number(event.target.value)); setSaved(''); }}>
+        {Array.from({ length: 12 }, (_, index) => index + 1).map(n => <option key={n} value={n}>{n === 1 ? 'Só à vista' : `Até ${n}x`}</option>)}
+      </select>
+      <p className="hint">Vale para os próximos pagamentos. O boleto é sempre à vista. A taxa do Asaas no parcelado é maior que à vista.</p>
+    </div>
+    {saved && <Notice tone="success">{saved}</Notice>}
+    {error !== undefined && <ErrorState error={error} />}
+    <div className="actions"><Button type="submit" busy={busy} disabled={selected === current}>Salvar parcelamento</Button></div>
+  </form>;
 }
 
 export function AdminPayments() {

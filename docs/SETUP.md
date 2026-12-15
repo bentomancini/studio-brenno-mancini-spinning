@@ -139,6 +139,18 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202612110002_waitlist_more_notifications.sql` | Lista de espera e novos avisos. |
 | `202612110003_only_pix_payments.sql` | Só Pix e cortesia em pagamentos novos. |
 | `202612140001_bike_unavailable.sql` | Bike "indisponível" (fica no mapa, não pode ser reservada; admin liga/desliga em Admin → Bicicletas). **Na primeira execução** completa o Studio até 12 bikes no mesmo padrão de nome das atuais, deixa a 12 indisponível, coloca as bikes novas nas aulas futuras e sobe a capacidade delas até o número de bikes disponíveis. Rodar de novo não muda dados. O código novo funciona antes dela (só o botão de indisponível falha), mas aplique antes ou junto do deploy. |
+| `202612150001_asaas_boleto_card.sql` | Boleto e cartão pelo Asaas: links de pagamento por pedido (`asaas_links`), eventos do webhook gravados uma vez (`asaas_events`), formas `boleto`/`card`, parcelamento máximo do cartão (admin, começa à vista) e `boleto` no relatório. RPC `studio_asaas` só para o servidor (service_role). **Aplique antes** de configurar `ASAAS_API_KEY` na Vercel. |
+
+### Boleto e cartão (Asaas)
+
+1. Aplique `202612150001_asaas_boleto_card.sql`.
+2. Teste primeiro no **sandbox** (conta separada em sandbox.asaas.com). Em *Integrações → Chaves de API*, gere a chave (começa com `$aact_hmlg_`).
+3. Gere um token para o webhook: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+4. Na Vercel, em *Environment Variables*: `ASAAS_API_KEY` (a chave **sem o `$` inicial**) e `ASAAS_WEBHOOK_TOKEN` (o token). Faça um redeploy.
+5. No painel do Asaas, em *Integrações → Webhooks*, crie um webhook com URL `https://SEU-DOMINIO/api/webhooks/asaas`, versão da API v3, envio sequencial, o mesmo token em "Token de autenticação" e os eventos de cobrança: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`.
+6. Para ir à produção: repita 2 a 5 na conta real (chave `$aact_prod_`). Uma chave de produção só funciona com `APP_ENV=production`.
+
+O aluno vê "Pagar com boleto" e "Pagar com cartão" abaixo do Pix, paga na página do Asaas (informa os próprios dados lá) e o plano é liberado pelo webhook. Estornos e contestações só ficam registrados (auditoria `payment.asaas.review` e log `ASAAS_EVENT_REVIEW`): desfaça o pagamento no admin, se for o caso.
 
 Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava. As migrations de 2026-12-10 em diante já reatribuem o dono quando `studio_owner` existe; não é preciso rodar `202611300001` de novo depois delas.
 

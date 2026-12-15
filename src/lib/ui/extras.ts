@@ -2,7 +2,7 @@
 import type { PaymentMethod, SessionV2, TermsFields } from './types-v2';
 import { TERMS_VERSION } from './types-v2';
 
-export const methodLabels: Record<PaymentMethod, string> = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão', courtesy: 'Cortesia', other: 'Outro' };
+export const methodLabels: Record<PaymentMethod, string> = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão', boleto: 'Boleto', courtesy: 'Cortesia', other: 'Outro' };
 export function methodLabel(method: string | null | undefined) { return method && method in methodLabels ? methodLabels[method as PaymentMethod] : null; }
 
 // Reais typed by a person ("150", "150,00", "1.234,50", "R$ 99,9") → cents.

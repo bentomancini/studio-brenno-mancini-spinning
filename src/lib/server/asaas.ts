@@ -1,0 +1,129 @@
+import 'server-only';
+// Asaas (boleto e cartão). The student pays on an Asaas payment link and types
+// their own data there: this server never sees a document number or a card.
+// Optional integration: everything returns null/false while unconfigured.
+import { createHash, timingSafeEqual } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { ApiError } from './errors';
+import { rpc } from './rpc';
+import { authAdminClient } from './supabase';
+
+export type AsaasConfig = { apiKey: string; baseUrl: string; sandbox: boolean; webhookToken: string | null };
+
+/**
+ * ASAAS_API_KEY: "$aact_hmlg_..." (sandbox) or "$aact_prod_..." (produção).
+ * The leading "$" may be omitted: .env files expand "$name", so writing the key
+ * without it avoids a silently empty value. A production key is refused outside
+ * APP_ENV=production, so local tests can never charge for real.
+ */
+export function asaasConfig(source: Record<string, string | undefined> = process.env): AsaasConfig | null {
+  const raw = source.ASAAS_API_KEY?.trim();
+  if (!raw) return null;
+  const apiKey = raw.startsWith('aact_') ? `$${raw}` : raw;
+  const sandbox = apiKey.startsWith('$aact_hmlg_');
+  const production = apiKey.startsWith('$aact_prod_');
+  if ((!sandbox && !production) || apiKey.length < 30) return null;
+  if (production && source.APP_ENV !== 'production') return null;
+  const token = source.ASAAS_WEBHOOK_TOKEN?.trim();
+  return { apiKey, sandbox, baseUrl: sandbox ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3', webhookToken: token && token.length >= 32 ? token : null };
+}
+
+type Fetch = typeof fetch;
+async function call<T>(config: AsaasConfig, path: string, init: { method: string; body?: unknown }, fetcher: Fetch = fetch): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetcher(`${config.baseUrl}${path}`, {
+      method: init.method, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { access_token: config.apiKey, 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'studio-spinning-app' },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  } catch {
+    throw new ApiError(502, 'PAYMENT_PROVIDER_UNAVAILABLE');
+  }
+  if (!response.ok) {
+    // Never log the key or the payer: only the status and Asaas' error codes.
+    const detail = await response.json().catch(() => null) as { errors?: { code?: string }[] } | null;
+    console.error(JSON.stringify({ code: 'ASAAS_REQUEST_FAILED', status: response.status, path: path.split('/').slice(0, 2).join('/'), errors: detail?.errors?.map(e => e.code).slice(0, 3) }));
+    throw new ApiError(502, 'PAYMENT_PROVIDER_UNAVAILABLE');
+  }
+  return response.json() as Promise<T>;
+}
+
+export type LinkInput = { method: 'boleto' | 'card'; amountCents: number; planName: string; reference: string; maxInstallments: number; successUrl: string };
+/** Payment link of ONE method: boleto always single payment; card up to maxInstallments. */
+export function paymentLinkBody(input: LinkInput) {
+  const installments = input.method === 'card' ? Math.min(Math.max(Math.trunc(input.maxInstallments), 1), 12) : 1;
+  return {
+    name: `Studio Brenno Mancini · ${input.planName}`.slice(0, 120),
+    description: `Plano ${input.planName} (pedido ${input.reference})`.slice(0, 500),
+    billingType: input.method === 'boleto' ? 'BOLETO' : 'CREDIT_CARD',
+    chargeType: installments > 1 ? 'INSTALLMENT' : 'DETACHED',
+    ...(installments > 1 ? { maxInstallmentCount: installments } : {}),
+    value: Math.round(input.amountCents) / 100,
+    dueDateLimitDays: 3,
+    externalReference: input.reference,
+    notificationEnabled: false,
+    callback: { successUrl: input.successUrl, autoRedirect: true },
+  };
+}
+
+export async function createPaymentLink(config: AsaasConfig, input: LinkInput, fetcher?: Fetch) {
+  const link = await call<{ id?: string; url?: string }>(config, '/paymentLinks', { method: 'POST', body: paymentLinkBody(input) }, fetcher);
+  if (typeof link.id !== 'string' || typeof link.url !== 'string' || !/^https:\/\/\S+$/.test(link.url)) throw new ApiError(502, 'PAYMENT_PROVIDER_UNAVAILABLE');
+  return { id: link.id, url: link.url };
+}
+
+/** Best effort after a payment: nobody can pay the same order twice. Never throws. */
+export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[], fetcher?: Fetch) {
+  await Promise.all(ids.map(id => call(config, `/paymentLinks/${encodeURIComponent(id)}`, { method: 'DELETE' }, fetcher).catch(() => undefined)));
+}
+
+/** Asaas sends the token configured in the webhook as the "asaas-access-token" header. */
+export function webhookAuthorized(request: Request, config: AsaasConfig | null): 'ok' | 'unauthorized' | 'unconfigured' {
+  if (!config?.webhookToken) return 'unconfigured';
+  const given = request.headers.get('asaas-access-token') ?? '';
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return given.length > 0 && timingSafeEqual(digest(given), digest(config.webhookToken)) ? 'ok' : 'unauthorized';
+}
+
+export type AsaasEvent = { id: string; event: string; payment: { id: string | null; paymentLink: string | null; externalReference: string | null; billingType: string | null; installment: string | null } };
+/** Only the fields we use; Asaas adds fields without notice, so unknown ones are ignored. */
+export function parseEvent(value: unknown): AsaasEvent | null {
+  if (!value || typeof value !== 'object') return null;
+  const body = value as Record<string, unknown>; const payment = (body.payment ?? {}) as Record<string, unknown>;
+  const text = (v: unknown, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
+  const id = text(body.id); const event = text(body.event, 80);
+  if (!id || !event) return null;
+  return { id, event, payment: { id: text(payment.id), paymentLink: text(payment.paymentLink), externalReference: text(payment.externalReference), billingType: text(payment.billingType, 30), installment: text(payment.installment) } };
+}
+
+const noStore = { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' };
+type WebhookDeps = { config?: AsaasConfig | null; record?: (event: AsaasEvent) => Promise<AsaasEventResult>; deactivate?: (config: AsaasConfig, ids: string[]) => Promise<void>; afterPaid?: () => Promise<unknown> };
+/**
+ * POST /api/webhooks/asaas. Asaas only counts HTTP 200 as delivered and pauses
+ * the queue after 15 failures in a row, so: 401 only for a wrong token, 200 for
+ * anything we understood or deliberately ignore, 503 only when the database
+ * could not record it (Asaas retries later). Answers well under 10 s.
+ */
+export async function asaasWebhookResponse(request: Request, deps: WebhookDeps = {}): Promise<Response> {
+  const config = deps.config === undefined ? asaasConfig() : deps.config;
+  const auth = webhookAuthorized(request, config);
+  if (auth !== 'ok') return Response.json({ ok: false }, { status: auth === 'unconfigured' ? 503 : 401, headers: noStore });
+  const event = parseEvent(await request.json().catch(() => null));
+  if (!event) return Response.json({ ok: true, ignored: true }, { status: 200, headers: noStore });
+  let result: AsaasEventResult;
+  try { result = await (deps.record ?? serviceAsaas().event)(event); }
+  catch { console.error(JSON.stringify({ code: 'ASAAS_EVENT_NOT_RECORDED' })); return Response.json({ ok: false }, { status: 503, headers: noStore }); }
+  if (result.outcome === 'paid') {
+    // Close every link of the order and send the "pagamento confirmado" notice now (both best effort).
+    await Promise.allSettled([(deps.deactivate ?? deactivatePaymentLinks)(config!, result.linkIds ?? []), deps.afterPaid?.()]);
+  }
+  if (['paid_twice', 'needs_review', 'unknown_payment'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
+  return Response.json({ ok: true }, { status: 200, headers: noStore });
+}
+
+export type AsaasEventResult = { outcome: string; paymentId?: string; linkIds?: string[] };
+export const serviceAsaas = (client: SupabaseClient = authAdminClient()) => ({
+  attach: (body: { paymentId: string; linkId: string; url: string; method: 'boleto' | 'card' }) => rpc(client, 'studio_asaas', { p_action: 'checkout.attach', p_body: body }, true),
+  event: (body: AsaasEvent) => rpc<AsaasEventResult>(client, 'studio_asaas', { p_action: 'event', p_body: body }, true),
+});

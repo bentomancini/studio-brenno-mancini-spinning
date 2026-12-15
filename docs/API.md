@@ -25,6 +25,8 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | GET `/reservations/:id` | somente própria; ID de outro aluno retorna 404 |
 | GET `/me/operations/:key` | somente operações do ator; `not_observed` ou resultado original + recurso atual |
 | GET `/me/notifications` | `NotificationPrefsDTO` `{emailReminders, pushSubscriptions}` |
+| GET `/me/billing/asaas` | `{enabled, cardMaxInstallments}`: boleto/cartão disponível e parcelamento máximo |
+| POST `/me/billing/asaas-checkout` | `{planId, method:'boleto'|'card'}` + `X-Expected-Actor` → `{url}` da página de pagamento do Asaas (reaproveita o link da mesma forma do pedido pendente) |
 | PATCH `/me/notifications` | `{emailReminders:boolean}` + `X-Expected-Actor`; desliga só **lembretes** por e-mail (aviso de aula cancelada sempre vai) |
 | POST `/me/notifications/push` | `PushSubscriptionInput` = `PushSubscription.toJSON()` (`{endpoint, expirationTime?, keys:{p256dh,auth}}`) + `X-Expected-Actor`; só endpoints de serviços push de navegador (FCM, Mozilla, WNS, Apple). Idempotente; máx. 10 por usuário (o mais antigo sai); o endpoint passa a pertencer a quem estiver logado no aparelho. Retorna `NotificationPrefsDTO` |
 | POST `/me/notifications/push/remove` | `{endpoint}` + `X-Expected-Actor`; remove só se for do próprio usuário |
@@ -82,6 +84,8 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Alunos | GET/POST `/admin/students`; GET/PATCH/DELETE `/admin/students/:id`; criar `{fullName,contactEmail?,phone?}`, editar allowlist + `restore:true` |
 | Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite |
 | Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel |
+| Parcelamento | GET/PATCH `/admin/billing/installments` `{cardMaxInstallments: 1..12}` (cartão pelo Asaas) |
+| Webhook Asaas | POST `/api/webhooks/asaas` (fora de `/api/v1`), header `asaas-access-token` = `ASAAS_WEBHOOK_TOKEN`; 200 para todo evento entendido ou ignorado, 401 token errado, 503 se não gravou |
 | Bicicletas | CRUD `/admin/bikes[/:id]`; `{label}`, restore opcional. PATCH `/admin/bikes/:id` com `{unavailable:boolean}` + `If-Match` marca/libera a bike para reserva (`studio_bike_availability`) |
 | Aulas | CRUD `/admin/sessions[/:id]`; `{title,instructorId,startsAt,endsAt,timezone,capacity,bikeMode,bikeIds,status?}`; PATCH parcial |
 | Séries semanais | POST `/admin/session-series` com `Idempotency-Key`; somente criação materializada, finita e atômica; edição/cancelamento continuam por ocorrência em `/admin/sessions/:id` |

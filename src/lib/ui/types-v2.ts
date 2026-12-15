@@ -9,8 +9,8 @@ import type { AdminPaymentDTO, PaymentDTO, PlanKind, SessionDTO } from '@/contra
 // Versão atual das Regras do Studio + Política de Privacidade (A1 exporta TERMS_VERSION).
 export const TERMS_VERSION = '2026-12-11';
 
-export type PaymentMethod = 'pix' | 'cash' | 'card' | 'courtesy' | 'other';
-export const paymentMethods: PaymentMethod[] = ['pix', 'cash', 'card', 'courtesy', 'other'];
+export type PaymentMethod = 'pix' | 'cash' | 'card' | 'boleto' | 'courtesy' | 'other';
+export const paymentMethods: PaymentMethod[] = ['pix', 'cash', 'card', 'boleto', 'courtesy', 'other'];
 /** Formas aceitas ao lançar um pagamento: o Studio aceita somente Pix (cortesia = plano grátis). */
 export const manualPaymentMethods: PaymentMethod[] = ['pix', 'courtesy'];
 export type PaymentStatusV2 = PaymentDTO['status'] | 'voided';

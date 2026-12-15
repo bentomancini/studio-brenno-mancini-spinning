@@ -193,7 +193,7 @@ describe('reports and export', () => {
 
     const report = await reports(admin, 'month', { month: '2026-03' });
     expect(report).toEqual({
-      month: '2026-03', revenueCents: 33000, revenueByMethod: { pix: 33000, cash: 0, card: 0, courtesy: 0, other: 0 },
+      month: '2026-03', revenueCents: 33000, revenueByMethod: { pix: 33000, cash: 0, card: 0, boleto: 0, courtesy: 0, other: 0 },
       paymentsCount: 4, courtesyCount: 1, activeStudents: 2, newStudents: 2, classesHeld: 2, reservationsConfirmed: 3,
       attendancePresent: 2, attendanceAbsent: 1, occupancyPct: 62.5, expiringNext7Days: expect.any(Array),
     });
@@ -273,7 +273,7 @@ describe('migration', () => {
       .toEqual([{ tgname: 'studio_auth_user_created' }, { tgname: 'studio_auth_user_terms' }]);
     const checks = await db.rows<{ conname: string }>("select conname from pg_constraint where conrelid='app_private.plan_payments'::regclass and contype='c' and conname like 'plan_payments\\_%\\_valid' order by conname");
     expect(checks.map(row => row.conname)).toEqual(['plan_payments_amount_valid', 'plan_payments_key_valid', 'plan_payments_list_price_valid', 'plan_payments_method_valid',
-      'plan_payments_note_valid', 'plan_payments_period_valid', 'plan_payments_status_valid', 'plan_payments_void_valid']);
+      'plan_payments_note_valid', 'plan_payments_period_valid', 'plan_payments_provider_payment_valid', 'plan_payments_status_valid', 'plan_payments_void_valid']);
     const studentId = await preRegistered('TEST Depois de reaplicar');
     const monthly = await plan('TEST Reaplicar', 'period', 1000);
     expect(await pay(studentId, monthly, 'courtesy')).toMatchObject({ status: 'paid', amountCents: 0 });

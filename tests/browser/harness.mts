@@ -54,7 +54,9 @@ const provider = createServer(async (request, response) => {
       let result;
       if (functionName === 'studio_auth_bridge') result = await db.bridge(body.p_action, body.p_body);
       else if (functionName === 'studio_public_info') result = (await db.rows<{ result: unknown }>('select public.studio_public_info() result'))[0].result;
-      else if (auth && ['studio_waitlist', 'studio_class_message', 'studio_payments_admin', 'studio_privacy', 'studio_reports', 'studio_bike_availability'].includes(functionName ?? '')) {
+      // Server-only (service_role) RPC of the Asaas integration, as PostgREST would run it.
+      else if (functionName === 'studio_asaas') result = await db.as(null, async c => (await c.query('select public.studio_asaas($1,$2::jsonb) result', [body.p_action, JSON.stringify(body.p_body ?? {})])).rows[0].result, 'service_role');
+      else if (auth && ['studio_waitlist', 'studio_class_message', 'studio_payments_admin', 'studio_privacy', 'studio_reports', 'studio_bike_availability', 'studio_asaas_settings'].includes(functionName ?? '')) {
         // v2 RPCs: forward with named arguments exactly as PostgREST would.
         const keys = Object.keys(body ?? {}).filter(key => /^p_[a-z_]+$/.test(key));
         const values = keys.map(key => body[key] !== null && typeof body[key] === 'object' ? JSON.stringify(body[key]) : body[key] ?? null);

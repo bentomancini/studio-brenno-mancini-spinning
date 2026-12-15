@@ -7,12 +7,12 @@ import type { MembershipDTO, PaymentDTO, PlanKind } from './index';
 // Version of the Studio rules + privacy policy shown at sign-up (/regras, /privacidade).
 export const TERMS_VERSION = '2026-12-11';
 
-export const PAYMENT_METHODS = ['pix', 'cash', 'card', 'courtesy', 'other'] as const;
+export const PAYMENT_METHODS = ['pix', 'cash', 'card', 'boleto', 'courtesy', 'other'] as const;
 export type PaymentMethod = typeof PAYMENT_METHODS[number];
 /** O Studio aceita somente Pix (e cortesia = plano liberado sem cobrança). As demais formas só existem para exibir histórico. */
 export const MANUAL_PAYMENT_METHODS = ['pix', 'courtesy'] as const;
 export type PaymentStatus = 'pending' | 'paid' | 'rejected' | 'cancelled' | 'voided';
-export const paymentMethodLabels: Record<PaymentMethod, string> = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão', courtesy: 'Cortesia', other: 'Outro' };
+export const paymentMethodLabels: Record<PaymentMethod, string> = { pix: 'Pix', cash: 'Dinheiro', card: 'Cartão', boleto: 'Boleto', courtesy: 'Cortesia', other: 'Outro' };
 export const paymentStatusLabels: Record<PaymentStatus, string> = { pending: 'Pendente', paid: 'Pago', rejected: 'Recusado', cancelled: 'Cancelado', voided: 'Desfeito' };
 
 const id = z.uuid();

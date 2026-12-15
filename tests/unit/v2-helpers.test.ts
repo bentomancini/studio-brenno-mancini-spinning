@@ -62,7 +62,7 @@ describe('helpers das telas novas', () => {
     expect(toReais(27990)).toBe('279,90'); expect(toReais(0)).toBe('0,00'); expect(toReais(null)).toBe('');
   });
   test('formas de pagamento', () => {
-    expect(methodLabel('cash')).toBe('Dinheiro'); expect(methodLabel('courtesy')).toBe('Cortesia'); expect(methodLabel(undefined)).toBeNull(); expect(methodLabel('boleto')).toBeNull();
+    expect(methodLabel('cash')).toBe('Dinheiro'); expect(methodLabel('courtesy')).toBe('Cortesia'); expect(methodLabel(undefined)).toBeNull(); expect(methodLabel('boleto')).toBe('Boleto'); expect(methodLabel('cheque')).toBeNull();
   });
   test('meses e exportação', () => {
     expect(shiftMonth('2026-12', 1)).toBe('2027-01'); expect(shiftMonth('2026-01', -1)).toBe('2025-12');
