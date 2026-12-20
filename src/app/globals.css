@@ -43,6 +43,8 @@
 * { box-sizing: border-box; }
 html { scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; background: var(--canvas); }
 body { margin: 0; background: var(--canvas); color: var(--text); font-family: var(--body); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+/* Brilho quente e discreto no topo: dá profundidade ao fundo escuro sem competir com o conteúdo. */
+body { background-image: radial-gradient(130% 520px at 50% -160px, rgba(255, 135, 95, 0.11), rgba(255, 135, 95, 0) 70%); background-repeat: no-repeat; }
 
 button, input, select, textarea { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -91,14 +93,17 @@ small, .hint { font-size: 14px; line-height: 20px; color: var(--secondary); }
   line-height: 24px;
   transition: all var(--fast) var(--ease);
   box-shadow: 0 2px 8px rgba(255, 135, 95, 0.2);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 60%);
 }
+/* Desativado = neutro ("ainda não"), não um laranja apagado. */
+.button:disabled:not(.secondary):not(.quiet):not(.danger) { opacity: 1; box-shadow: none; background: var(--surface-raised); background-image: none; color: var(--secondary); border-color: var(--border); }
 .button:hover:not(:disabled) { color: var(--on-accent); background: var(--accent-hover); box-shadow: 0 4px 16px rgba(255, 135, 95, 0.35); transform: translateY(-1px); }
 .button:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 3px rgba(255, 135, 95, 0.2); }
-.button.secondary { background: var(--surface); color: var(--text); border-color: var(--border); box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+.button.secondary { background: var(--surface); color: var(--text); border-color: var(--border); box-shadow: 0 1px 4px rgba(0,0,0,0.2); background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0)); }
 .button.secondary:hover:not(:disabled) { background: var(--surface-raised); color: #fff; border-color: var(--control); box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
-.button.quiet { color: var(--text); background: transparent; border-color: transparent; box-shadow: none; }
+.button.quiet { color: var(--text); background: transparent; border-color: transparent; box-shadow: none; background-image: none; }
 .button.quiet:hover:not(:disabled) { background: var(--neutral-bg); color: var(--accent); }
-.button.danger { color: var(--danger); background: var(--surface); border-color: var(--danger); box-shadow: none; }
+.button.danger { color: var(--danger); background: var(--surface); border-color: var(--danger); box-shadow: none; background-image: none; }
 .button.danger:hover:not(:disabled) { background: var(--danger-bg); color: #ff8080; }
 .button.full { width: 100%; }
 
@@ -209,7 +214,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
 }
 
-.empty { padding: 56px 20px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--border); text-align: center; }
+.empty { padding: 56px 20px; border-radius: 16px; background: linear-gradient(180deg, var(--surface), rgba(30, 34, 31, 0.55)); border: 1px dashed var(--control); text-align: center; }
 .empty > svg { color: var(--secondary); margin-bottom: 16px; }
 .empty h2 { font-size: 22px; font-weight: 700; }
 .empty p { max-width: 440px; margin-inline: auto; color: var(--secondary); margin-bottom: 20px; }
@@ -220,6 +225,8 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
 .badge.negative { color: var(--danger); background: var(--danger-bg); border-color: rgba(255, 92, 92, 0.3); }
 
 .page-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 32px; }
+/* Títulos das telas com a fonte condensada da marca (a mesma do "Encontre seu ritmo"). */
+.page-heading h1 { font-family: var(--display); font-size: 44px; line-height: 1; letter-spacing: -0.01em; margin-bottom: 10px; }
 .page-heading p { color: var(--secondary); max-width: 640px; margin-bottom: 0; font-size: 16px; }
 a + .page-heading { margin-top: 24px; }
 .check-label + article, .check-label + .empty { margin-top: 16px; }
@@ -278,8 +285,10 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .field .date-input-shell > input[type=date] { -webkit-appearance: none; appearance: none; flex: 1 1 0%; width: 0; min-width: 0; min-inline-size: 0; max-width: 100%; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .date-input-shell input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
   .button { max-width: 100%; white-space: normal; }
-  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; gap: 8px; }
-  .tabs a, .tabs button { min-width: 0; white-space: normal; justify-content: center; text-align: center; padding-inline: 8px; }
+  /* Abas como seletor em cápsula (segmented control). */
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: #181b19; }
+  .tabs a, .tabs button { min-width: 0; white-space: normal; justify-content: center; text-align: center; padding-inline: 8px; min-height: 44px; border-bottom: 0; border-radius: 10px; }
+  .tabs [aria-current=page], .tabs [aria-selected=true] { background: var(--surface-raised); color: var(--accent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 135, 95, 0.35); }
   .table-wrap { overflow: visible; }
   .table-wrap table { table-layout: fixed; }
   .table-wrap th, .table-wrap td { padding: 12px 6px; overflow-wrap: anywhere; }
@@ -324,6 +333,10 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   h1 { font-size: 26px; line-height: 32px; }
   h2 { font-size: 20px; line-height: 26px; }
   .page-heading { flex-direction: column; gap: 14px; margin-bottom: 24px; }
+  .page-heading h1 { font-size: 36px; line-height: 1; margin-bottom: 6px; }
+  .page-heading p { font-size: 15px; }
+  .empty { padding: 36px 18px; }
+  .empty h2 { font-size: 20px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .span { grid-column: auto; }
   .modal { padding: 20px; }

@@ -27,10 +27,11 @@
 .termsCheck[data-invalid=true] { border-color: var(--danger); }
 
 /* Faixa "Atualizamos as regras" */
-.termsStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; margin: 0 0 20px; border: 1px solid rgba(100, 181, 246, 0.25); border-radius: 10px; background: var(--info-bg); color: var(--text); font-size: 15px; }
+/* Uma linha compacta (ícone, texto, ação), para não empurrar o conteúdo da tela. */
+.termsStrip { display: flex; align-items: center; gap: 10px; padding: 4px 6px 4px 14px; margin: 0 0 20px; border: 1px solid rgba(100, 181, 246, 0.22); border-radius: 14px; background: linear-gradient(90deg, rgba(21, 39, 54, 0.95), rgba(21, 39, 54, 0.6)); color: var(--text); font-size: 14px; line-height: 1.35; }
 .termsStrip svg { color: var(--info); flex: none; }
-.termsStrip span { flex: 1 1 200px; }
-.termsStrip button { min-height: 44px; }
+.termsStrip span { flex: 1 1 0; min-width: 0; }
+.termsStrip button { min-height: 44px; flex: none; white-space: nowrap; padding-inline: 10px; }
 
 /* Lista de espera (aluno) */
 .waitlist { display: grid; gap: 12px; padding: 16px; border: 1px solid rgba(245, 166, 35, 0.3); border-radius: 12px; background: var(--warning-bg); margin-bottom: 16px; }
