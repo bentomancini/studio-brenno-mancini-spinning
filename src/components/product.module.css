@@ -205,8 +205,9 @@
   .welcome { padding-bottom: 24px; }
   .dashboardAside { padding: 0; }
   
-  /* A semana inteira numa linha só, como num calendário de app (cabe a 320px). */
-  .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 2px 0 8px; margin-bottom: 16px; gap: 6px; }
+  /* Telas estreitas (até 375px): quatro dias + três, cada dia com 44px ou mais de largura.
+     A partir de 376px a semana inteira cabe numa linha só (ver a regra logo abaixo do bloco). */
+  .week { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 2px 0 8px; margin-bottom: 16px; gap: 6px; }
   .day { min-width: 0; min-height: 62px; padding: 8px 0 12px; border-radius: 14px; gap: 2px; }
   .day span:first-child { font-size: 11px; letter-spacing: 0.02em; }
   .day span:nth-of-type(2) { font-size: 19px; }
@@ -229,15 +230,15 @@
   .scheduleTools > :global(.actions) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .catalogToolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
   .catalogToolbar :global(.field) { min-width: 0; width: 100%; }
-  /* Uma linha: ‹ data › Hoje. O rótulo "Data de referência" continua para leitores de tela. */
-  .dateNavigation { display: grid; width: 100%; min-width: 0; grid-template-columns: 44px minmax(0, 1fr) 44px auto; gap: 6px; align-items: stretch; }
-  .dateNavigation :global(.field) { grid-column: 2; grid-row: 1; width: 100%; min-width: 0; }
+  /* Data em cima; setas e "Hoje" embaixo, bem separados (alvos de toque de 44px, 12px entre eles).
+     O rótulo "Data de referência" fica só para leitores de tela. */
+  .dateNavigation { display: grid; width: 100%; min-width: 0; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 12px; }
+  .dateNavigation :global(.field) { grid-column: 1 / -1; grid-row: 1; width: 100%; min-width: 0; }
   .dateNavigation :global(.field) > label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-  .dateNavigation > :global(.button) { grid-row: 1; min-width: 0; padding-inline: 8px; }
+  .dateNavigation > :global(.button) { grid-row: 2; min-width: 0; padding-inline: 8px; }
   .dateNavigation > :global(.button):first-child { grid-column: 1; }
   .dateNavigation > :global(.button):nth-child(3) { grid-column: 3; }
-  .dateNavigation > :global(.button):last-child { grid-column: 4; padding-inline: 12px; }
-  .dateNavigation > :global(.button):first-child, .dateNavigation > :global(.button):nth-child(3) { padding-inline: 0; }
+  .dateNavigation > :global(.button):last-child { grid-column: 2; justify-self: stretch; padding-inline: 16px; }
   .dateNavigation input[type=date] { display: block; box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; min-inline-size: 0; padding-inline: 12px; }
 
   .details { margin-top: 16px; grid-template-columns: 1fr; }
@@ -280,4 +281,8 @@
   .policyRow, .catalogRow { grid-template-columns: 1fr; gap: 16px; padding: 16px; }
   .catalogRow :global(.actions) { justify-content: stretch; }
   .catalogRow :global(.actions) > :global(.button) { flex: 1 1 120px; }
+}
+/* Semana numa linha só quando cada dia ainda tem 44px: 7 × 44 + 6 × 6 de espaço = 344px de conteúdo. */
+@media (min-width: 376px) and (max-width: 767px), (min-width: 376px) and (max-width: 1023px) and (pointer: coarse) {
+  .week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }

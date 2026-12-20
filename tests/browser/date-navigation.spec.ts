@@ -33,9 +33,16 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
       const boxes = await days.evaluateAll(elements => elements.map(element => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y + window.scrollY, width: r.width, height: r.height }; }));
       const [first, , , fourth, fifth] = boxes; const last = boxes[boxes.length - 1];
       expect(Math.abs(first!.x - b!.x)).toBeLessThan(1);
-      expect(Math.abs(fourth!.x + fourth!.width - b!.x - b!.width)).toBeLessThan(1);
-      expect(Math.abs(first!.y - fourth!.y)).toBeLessThan(3);
-      expect(fifth!.y).toBeGreaterThan(first!.y + first!.height);
+      if (width >= 376) {
+        // The whole week fits in one row, aligned with the date field.
+        expect(Math.abs(first!.y - last!.y)).toBeLessThan(3);
+        expect(Math.abs(last!.x + last!.width - b!.x - b!.width)).toBeLessThan(1);
+      } else {
+        // Narrow phones: four days, then three, so each day keeps a 44px touch target.
+        expect(Math.abs(fourth!.x + fourth!.width - b!.x - b!.width)).toBeLessThan(1);
+        expect(Math.abs(first!.y - fourth!.y)).toBeLessThan(3);
+        expect(fifth!.y).toBeGreaterThan(first!.y + first!.height);
+      }
       expect(last!.x + last!.width).toBeLessThanOrEqual(b!.x + b!.width + 1);
       for (const day of await days.all()) expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(44);
       // Phones open on the next day with a class; "Hoje" always returns to today.
