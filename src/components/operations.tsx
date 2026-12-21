@@ -42,6 +42,9 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   }, []);
   const resolve = useCallback((lease: IntentScope, intent: Intent, result: OperationResult, observation?: OperationObservation) => {
     if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return;
+    // A student's own booking is confirmed by the class panel itself ("Sua reserva está
+    // confirmada."): a second success banner on top only pushes the page down.
+    if (result.outcome !== 'rejected' && intent.action === 'reserve') { setNotice(null); revalidateStudio(); return; }
     setNotice(result.outcome === 'rejected' ? { message: errorMessage(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true, contact: result.error?.code === 'CANCELLATION_WINDOW' } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
     revalidateStudio();
   }, [persist]);

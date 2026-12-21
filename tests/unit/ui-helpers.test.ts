@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { SessionDTO } from '@/contracts';
 import { googleCalendarUrl, icsContent } from '@/lib/ui/calendar';
 import { studioInfo, studioInstagramLink, studioWhatsappLink, whatsappLink } from '@/lib/ui/studio-info';
-import { bikeLabelOf, sessionSummary, shortDateTime, zonedDateTime } from '@/lib/ui/format';
+import { bikeLabelOf, sessionSummary, shortDateTime, spotsLabel, zonedDateTime } from '@/lib/ui/format';
 
 const session = {
   id: '00000000-0000-4000-8000-000000000001', title: 'Spinning, ritmo; forte', instructor: { id: 'i', name: 'Brenno' },
@@ -13,7 +13,9 @@ const session = {
 
 describe('compact date labels in the Studio timezone', () => {
   test('summary line reads like the class card', () => {
-    expect(sessionSummary(session)).toBe('Sáb 12/12 · 18:00–18:45 · Brenno · 3 de 5 vagas');
+    expect(sessionSummary(session)).toBe('Sáb 12/12 · 18:00–18:45 · Brenno · 3 vagas livres');
+    // Never "3 de 5 vagas" (reads like a full class): free spots, the last one, or full.
+    expect(spotsLabel(1)).toBe('1 vaga livre'); expect(spotsLabel(0)).toBe('Lotada');
     expect(shortDateTime(session.startsAt, session.timezone)).toBe('Sáb 12/12, 18:00');
   });
   test('datetime-local value is the wall clock of the class zone, not of the device', () => {

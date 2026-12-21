@@ -240,12 +240,12 @@ test.describe('aluno · Pix e plano', () => {
       await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toHaveCount(0);
       // Generate another, then switch plans through the confirmation dialog.
       await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Mensal ilimitado', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).click();
-      await expect(page.getByRole('heading', { name: /Pagamento em análise — Mensal ilimitado/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Pedido aberto — Mensal ilimitado/ })).toBeVisible();
       await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 5 aulas', exact: true }) }).getByRole('button', { name: 'Trocar para este' }).click();
       const dialog = page.getByRole('dialog', { name: 'Trocar para Pacote 5 aulas?' });
       await expect(dialog).toContainText('Se você já pagou o pedido anterior, não troque');
       await dialog.getByRole('button', { name: 'Trocar de plano' }).click();
-      await expect(page.getByRole('heading', { name: /Pagamento em análise — Pacote 5 aulas/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Pedido aberto — Pacote 5 aulas/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();
       expect(await noHorizontalOverflow(page)).toBe(true);
       // Admin confirms through the API (the admin UI is covered in qa-admin).

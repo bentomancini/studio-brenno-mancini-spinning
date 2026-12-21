@@ -1,4 +1,4 @@
-.welcome { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; padding-bottom: 40px; }
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr); max-width: 760px; gap: 40px; padding-bottom: 32px; }
 .nextReservation { padding: 28px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 30px rgba(0,0,0,0.3); transition: transform 0.2s ease; }
 .nextReservation h2 { font-size: 26px; margin: 16px 0 8px; letter-spacing: -0.015em; }
 .nextReservation p { color: var(--secondary); font-size: 16px; line-height: 1.5; }

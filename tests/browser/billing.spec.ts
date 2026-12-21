@@ -94,9 +94,9 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
     await student.page.reload();
-    await expect(student.page.getByRole('heading', { name: /Pagamento em análise — Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
+    await expect(student.page.getByRole('heading', { name: /Pedido aberto — Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
     await student.page.goto('/aluno');
-    await expect(student.page.getByRole('link', { name: /Seu pagamento está aguardando confirmação/ })).toContainText('Ver pedido');
+    await expect(student.page.getByRole('link', { name: /Seu pedido de plano está aberto/ })).toContainText('Ver pedido');
 
     // The admin home shows the pending Pix first, and the "Mais" tab counts it.
     await admin.page.goto('/admin');
@@ -123,7 +123,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await expect(admin.page.locator('article').filter({ hasText: 'Aluno UI' }).getByText(/5 aulas restantes · até/)).toBeVisible();
     await student.page.goto('/aluno');
     await expect(student.page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(student.page.getByRole('link', { name: /Escolha seu plano|aguardando confirmação/ })).toHaveCount(0);
+    await expect(student.page.getByRole('link', { name: /Escolha seu plano|pedido de plano está aberto/ })).toHaveCount(0);
     await expect(student.page.getByRole('link', { name: /Pacote 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toHaveAttribute('href', '/aluno/planos');
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByText(/aulas restantes no pacote, para usar até/)).toBeVisible();

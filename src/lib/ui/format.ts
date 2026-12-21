@@ -33,9 +33,11 @@ export function weekdayShort(value: string, zone: string) {
 export function dayMonth(value: string, zone: string) { return formatter('pt-BR', { timeZone: zone, day: '2-digit', month: '2-digit' }).format(new Date(value)); }
 export function shortDay(value: string, zone: string) { return `${weekdayShort(value, zone)} ${dayMonth(value, zone)}`; }
 export function shortDateTime(value: string, zone: string) { return `${shortDay(value, zone)}, ${timeLabel(value, zone)}`; }
-// "Sáb 12/12 · 18:00–18:45 · Brenno · 3 de 5 vagas"
+// "Sáb 12/12 · 18:00–18:45 · Brenno · 3 vagas livres" ("1 vaga livre", "Lotada").
+// Never "3 de 5 vagas": read fast, it sounds like a full class.
+export function spotsLabel(available: number) { return available <= 0 ? 'Lotada' : available === 1 ? '1 vaga livre' : `${available} vagas livres`; }
 export function sessionSummary(session: SessionDTO) {
-  const spots = session.sessionStatus === 'published' ? ` · ${session.availability} de ${session.capacity} ${session.capacity === 1 ? 'vaga' : 'vagas'}` : '';
+  const spots = session.sessionStatus === 'published' ? ` · ${spotsLabel(session.availability)}` : '';
   return `${shortDay(session.startsAt, session.timezone)} · ${timeLabel(session.startsAt, session.timezone)}–${timeLabel(session.endsAt, session.timezone)} · ${session.instructor.name}${spots}`;
 }
 // Wall-clock "YYYY-MM-DDTHH:mm" of an instant in a zone, for datetime-local inputs.

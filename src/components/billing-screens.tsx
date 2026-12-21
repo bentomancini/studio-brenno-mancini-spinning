@@ -50,9 +50,9 @@ export function PlanCallout() {
   if (!data || !membership) return null;
   if (membership.status === 'active') return <PlanStatusLine billing={data} />;
   const pending = !!membership.pending; const expired = membership.status === 'expired';
-  const title = pending ? 'Seu pagamento está aguardando confirmação' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
+  const title = pending ? 'Seu pedido de plano está aberto' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
   const text = pending
-    ? `Pedido de ${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). O Studio confere o Pix e libera seu plano.`
+    ? `${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). Ainda não pagou? Toque para ver o Pix. Se já pagou, é só aguardar a confirmação.`
     : `${expired ? 'Renove' : 'Contrate'} um pacote de aulas ou o mensal ilimitado e pague por Pix.${data.requirePlan ? ' Sem um plano ativo, não é possível reservar aulas.' : ''}`;
   return <Link href="/aluno/planos" className={`${styles.planCallout} ${pending ? styles.planCalloutPending : ''}`} prefetch={true}>
     <span className={styles.planCalloutIcon} aria-hidden="true"><Icon name="card" size={26} /></span>
@@ -83,7 +83,7 @@ function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
   const status = planStatus(billing); const pending = billing.membership.pending;
   return <Link href="/aluno/planos" className={`${styles.planLine} ${status.warning ? styles.planLineWarning : ''}`} prefetch={true}>
     <Icon name="card" size={18} />
-    <span>{status.label}{pending ? ' · pagamento em análise' : ''}</span>
+    <span>{status.label}{pending ? ' · pedido aberto' : ''}</span>
     <strong>{status.warning || 'Planos'}<Icon name="chevron-right" size={16} /></strong>
   </Link>;
 }
@@ -197,8 +197,8 @@ export function StudentPlans() {
     <section className={`${styles.current} ${membership.status === 'active' ? styles.currentActive : ''}`} aria-label="Seu plano atual">
       <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
       {membership.status !== 'active' ? pending ? <>
-        <h2 className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</h2>
-        <p>{asaas.data?.enabled ? 'Assim que o pagamento for confirmado, seu plano fica ativo aqui. Ainda não pagou? Pague por Pix ou, mais abaixo, por boleto ou cartão.' : 'Assim que o Studio conferir o Pix, seu plano fica ativo aqui. Ainda não pagou? Use o código abaixo.'}</p>
+        <h2 className={styles.pendingTitle}>Pedido aberto — {pending.planName}, {formatCents(pending.amountCents)}</h2>
+        <p>{asaas.data?.enabled ? 'Falta pagar: use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Falta pagar: use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
       </> : <>
         <h2>{membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
         <p>{membership.status === 'expired' && membership.lastExpiredAt ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt)}.` : membership.status === 'expired' ? 'Suas aulas do pacote acabaram.' : 'Escolha um dos planos abaixo para começar.'}</p>
@@ -206,7 +206,7 @@ export function StudentPlans() {
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até a véspera de cada aula.' : ''} Pagar antes do vencimento soma os dias ao final do plano.</p></>}
         {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : 'aulas restantes'} no pacote{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
       </>}
-      {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Pagamento em análise — {pending.planName}, {formatCents(pending.amountCents)}</p>}
+      {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Pedido aberto — {pending.planName}, {formatCents(pending.amountCents)}</p>}
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
     {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
