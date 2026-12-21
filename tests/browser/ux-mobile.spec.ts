@@ -78,9 +78,9 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     const row = admin.page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' });
     await expect(row).toContainText('Bike TEST-B02');
     await expect(admin.page.getByText(/Versão \d/)).toHaveCount(0);
-    await row.getByRole('button', { name: 'Veio', exact: true }).click();
-    await expect(admin.page.getByRole('status').filter({ hasText: 'Presença registrada: veio' })).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Veio', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // The class is tomorrow: attendance opens at the class start (tests/browser/attendance.spec.ts marks it).
+    await expect(row.getByRole('button', { name: 'Veio', exact: true })).toBeDisabled();
+    await expect(admin.page.getByText(/A presença .* pode ser marcada a partir do início da aula/)).toBeVisible();
     expect(await admin.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     expect(student.errors).toEqual([]); expect(admin.errors).toEqual([]);

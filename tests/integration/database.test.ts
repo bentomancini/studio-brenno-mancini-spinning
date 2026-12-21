@@ -429,8 +429,10 @@ describe('admin business invariants / optimistic concurrency',()=> {
   test('archived-student admin cancellation still enforces RBAC, policy and original rejected intent; the window binds only students',async()=> {
     await configure(testPolicies);
     const actor=await db.actor();const other=await db.actor();
-    const session=await createClass(1,'none','published',undefined,new Date(Date.now()-60000).toISOString());
+    // Booked before the start (a started class is closed to the student), then the class starts.
+    const session=await createClass(1,'none','published',undefined,new Date(Date.now()+3600000).toISOString());
     const created=await reserve(actor,session);const rid=resourceId(created);
+    await db.rows("update app_private.class_sessions set starts_at=now()-interval '1 minute' where id=$1",[session.id]);
     await db.command(admin,'admin.students.archive',{},actor.studentId,null,1);
     await expect(db.command(other,'admin.cancel',{},rid,key())).rejects.toMatchObject({code:'PT403'});
     expect((await db.command(other,'cancel',{},rid,key())).error).toEqual({code:'NOT_FOUND'});
@@ -475,6 +477,9 @@ describe('admin business invariants / optimistic concurrency',()=> {
   test('attendance is unmarked until explicit present/absent; clearing does not invent absence',async()=> {
     const actor=await db.actor(); const session=await createClass(); const created=await reserve(actor,session); const rid=resourceId(created);
     expect((created.resource as Json).attendance).toBe('unmarked');
+    // Attendance only from the class start (202612200001): refused now, accepted once it started.
+    await expect(db.command(admin,'admin.attendance.mark',{status:'present'},rid,null,1)).rejects.toMatchObject({code:'PT409',message:'ATTENDANCE_TOO_EARLY'});
+    await db.rows("update app_private.class_sessions set starts_at=now()-interval '5 minutes',ends_at=now()+interval '40 minutes' where id=$1",[session.id]);
     const present=await db.command(admin,'admin.attendance.mark',{status:'present'},rid,null,1); expect(present.attendance).toBe('present');
     expect((await db.command(admin,'admin.attendance.clear',{},rid,null,2)).attendance).toBe('unmarked');
     await expect(db.command(actor,'admin.attendance.mark',{status:'absent'},rid,null,3)).rejects.toMatchObject({code:'PT403'});
@@ -492,10 +497,11 @@ describe('admin business invariants / optimistic concurrency',()=> {
     expect((await db.command(actor,'cancel',{},resourceId(applied),key())).error).toEqual({code:'CANCELLATION_WINDOW'});
     await configure(testPolicies);
   });
-  test('unrestricted explicitly permits past start; no invented cutoff and archived history is preserved',async()=> {
+  test('unrestricted: a started class is closed to the student (Studio decision, 20/12/2026) but not to the admin; archived history is preserved',async()=> {
     await configure(testPolicies);
     const session=await createClass(1,'none','published',undefined,'2020-01-01T12:00:00Z'); const actor=await db.actor();
-    const created=await reserve(actor,session); expect(created.outcome).toBe('applied');
+    expect((await reserve(actor,session)).error).toEqual({code:'SESSION_STARTED'});
+    const created=await db.command(admin,'admin.reserve',{sessionId:session.id,studentId:actor.studentId},null,key()); expect(created.outcome).toBe('applied');
     await db.command(admin,'admin.students.archive',{},actor.studentId,null,1);
     expect(await confirmed(session.id)).toBe(1); // Archive is NOT a hidden cancellation or hard delete.
     expect((await db.read(admin,'admin.reservations',resourceId(created))).status).toBe('confirmed');

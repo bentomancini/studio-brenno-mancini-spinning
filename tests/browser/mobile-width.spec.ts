@@ -37,12 +37,9 @@ test('mobile screens fit the viewport without horizontal scrolling', async ({ pa
     await page.goto('/admin/presencas');
     await page.getByLabel('Selecione uma aula').selectOption(state.sessionId);
     await expect(page.getByRole('group', { name: /^Presença de / })).toHaveCount(1); await fits(page);
-    // "Veio" toggles: it marks on one pass and clears on the next.
-    const came = page.getByRole('button', { name: 'Veio', exact: true });
-    const wasPressed = await came.getAttribute('aria-pressed') === 'true';
-    await came.click();
-    await expect(page.getByRole('status').filter({ hasText: wasPressed ? 'Marcação removida' : 'Presença registrada' })).toBeVisible();
-    await expect(came).toHaveAttribute('aria-pressed', wasPressed ? 'false' : 'true');
+    // The seeded class is tomorrow: buttons stay disabled until the start (with the hint); the
+    // layout must still fit. Marking itself is covered by attendance.spec.ts on a started class.
+    await expect(page.getByRole('button', { name: 'Veio', exact: true })).toBeDisabled();
     await fits(page);
     await page.screenshot({ path: info.outputPath(`attendance-${width}.png`), fullPage: true });
     await page.goto('/admin/aulas/nova'); await expect(page.getByRole('dialog')).toBeVisible(); await fits(page);

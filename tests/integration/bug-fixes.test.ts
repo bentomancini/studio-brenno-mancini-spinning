@@ -70,6 +70,23 @@ describe('1. unavailable bike never leaves a spot nobody can book', () => {
   });
 });
 
+describe('2/3. a started class cannot be booked or cancelled by the student (Studio decision)', () => {
+  test('even with "Sem restrição": SESSION_STARTED for the student; the admin still can', async () => {
+    const [a, b] = await bikes(2);
+    const s = await session([a.id, b.id] as string[], 2, 2 * day, 'none');
+    const student = await db.actor();
+    const booked = await reserve(student, s);
+    expect(booked.outcome).toBe('applied');
+    await moveToPast(s.id as string);
+    const reservationId = (booked.reference as Json).reservationId as string;
+    expect((await db.command(student, 'cancel', {}, reservationId, key())).error).toEqual({ code: 'SESSION_STARTED' });
+    expect((await reserve(await db.actor(), s)).error).toEqual({ code: 'SESSION_STARTED' });
+    const other = await db.actor();
+    expect((await db.command(admin, 'admin.reserve', { sessionId: s.id, studentId: other.studentId }, null, key())).outcome).toBe('applied');
+    expect((await db.command(admin, 'admin.cancel', {}, reservationId, key())).outcome).toBe('applied');
+  });
+});
+
 describe('4. Asaas edge cases', () => {
   async function pendingWithLink(student: Actor, planName = 'Pacote 5 aulas') {
     const plan = (await plans()).find(p => p.name === planName)!;

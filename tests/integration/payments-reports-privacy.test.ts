@@ -184,11 +184,12 @@ describe('reports and export', () => {
     const c3 = await createClass(6 * day, 2, 'TEST Março cancelada');
     const r1 = await adminReserve(s1, c1); const r2 = await adminReserve(s2, c1); const r3 = await adminReserve(s1, c2);
     await adminReserve(s2, c3);
+    // Attendance only after the class starts (202612200001): move the classes to March first.
+    await moveClass(c1.id as string, '2026-03-14T21:00:00Z'); await moveClass(c2.id as string, '2026-03-21T21:00:00Z');
     for (const [reservation, status] of [[r1, 'present'], [r2, 'absent'], [r3, 'present']] as const) {
       await db.command(admin, 'admin.attendance.mark', { status }, reservation.id as string, null, reservation.version as number);
     }
     await db.command(admin, 'admin.sessions.archive', {}, c3.id as string, null, c3.version as number);
-    await moveClass(c1.id as string, '2026-03-14T21:00:00Z'); await moveClass(c2.id as string, '2026-03-21T21:00:00Z');
     await moveClass(c3.id as string, '2026-03-28T21:00:00Z');
 
     const report = await reports(admin, 'month', { month: '2026-03' });

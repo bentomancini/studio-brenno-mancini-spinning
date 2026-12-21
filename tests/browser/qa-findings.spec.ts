@@ -72,14 +72,14 @@ test('políticas: cada seletor de decisão tem nome acessível distinto', async 
   } finally { await admin.close(); }
 });
 
-// BUG QA-ATT-1 (média — confirmar regra com o Studio): attendance ("Veio" /
+// QA-ATT-1 (corrigido em 20/12/2026, regra confirmada pelo Studio: presença só a partir do início).
+// Was: attendance ("Veio" /
 // "Faltou") can be recorded for a class that has not started yet, through the
 // UI and the API. The student then sees "Presença: Faltou" on a future class.
 // Cause: supabase/migrations/202611290002_timezone_lookup_once.sql:186-197
 // (admin.attendance.mark has no starts_at <= now() check) and
 // src/components/admin-screens.tsx (attendance buttons enabled for future classes).
 test('presença: não deve ser possível marcar presença antes da aula começar', async ({ browser }) => {
-  test.fail(true, 'BUG QA-ATT-1: presença aceita em aula futura');
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', DESKTOP);
   try {
     await admin.page.goto('/admin'); await student.page.goto('/aluno');
@@ -92,7 +92,8 @@ test('presença: não deve ser possível marcar presença antes da aula começar
   } finally { await admin.close(); await student.close(); }
 });
 
-// BUG QA-BOOK-1 (média, latente em produção): with the booking window set to
+// QA-BOOK-1 (corrigido em 20/12/2026, decisão do Studio: aula iniciada fechada para o aluno, SESSION_STARTED).
+// Was: with the booking window set to
 // "Sem restrição", a student can book a class that already STARTED or even
 // already ENDED (consuming a package credit for a past class). Production uses
 // "10 min..7 dias", which masks it, but the admin can pick "Sem restrição" at
@@ -100,7 +101,6 @@ test('presença: não deve ser possível marcar presença antes da aula começar
 // supabase/migrations/202612100001_active_reservations_health_housekeeping.sql:21-44
 // only checks start time inside the "restricted" branch (no starts_at > now()).
 test('reserva em aula que já começou ou terminou é recusada mesmo com janela "Sem restrição"', async ({ browser }) => {
-  test.fail(true, 'BUG QA-BOOK-1: reserva aceita em aula passada com janela sem restrição');
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', DESKTOP);
   try {
     await admin.page.goto('/admin'); await student.page.goto('/aluno');

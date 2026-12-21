@@ -28,6 +28,8 @@ async function createClass(startsInMs: number, bikeMode: 'none' | 'required' = '
   return { ...session, bike } as Json & { bike: Json };
 }
 const reserve = (actor: Actor, session: Json, bikeId?: string) => db.command(actor, 'reserve', { sessionId: session.id, ...(bikeId ? { bikeId } : {}) }, null, key());
+// Past classes are closed to the student (SESSION_STARTED, 202612200001): fixtures of past bookings go through the admin.
+const adminReserve = (actor: Actor, session: Json) => db.command(admin, 'admin.reserve', { sessionId: session.id, studentId: actor.studentId }, null, key());
 
 beforeAll(async () => {
   await db.start(); admin = await db.actor('admin');
@@ -40,7 +42,7 @@ describe('active reservations', () => {
   test('confirmed reservations of ended classes do not count toward the limit', async () => {
     const student = await db.actor();
     // Four past classes, booked while the policy was unrestricted (as happened in production before the limit).
-    for (let i = 0; i < 4; i++) expect((await reserve(student, await createClass(-(i + 2) * day))).outcome).toBe('applied');
+    for (let i = 0; i < 4; i++) expect((await adminReserve(student, await createClass(-(i + 2) * day))).outcome).toBe('applied');
     await configure(production);
     const next = await createClass(2 * day);
     expect((await db.read(student, 'sessions', next.id as string)).allowedActions).toEqual({ reserve: true, reasonCode: null });
@@ -58,7 +60,7 @@ describe('active reservations', () => {
 
   test('history=false lists only classes not ended; history=true includes ended published classes', async () => {
     const student = await db.actor();
-    const past = await reserve(student, await createClass(-day));
+    const past = await adminReserve(student, await createClass(-day));
     const future = await reserve(student, await createClass(day));
     const cancelled = await reserve(student, await createClass(2 * day));
     expect((await db.command(student, 'cancel', {}, resourceId(cancelled), key())).outcome).toBe('applied');

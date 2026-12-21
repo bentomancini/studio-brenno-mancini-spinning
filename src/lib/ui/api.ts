@@ -76,6 +76,8 @@ const messages: Record<string, string> = {
   CANNOT_ANONYMIZE_ADMIN: 'Não é possível apagar os dados de um administrador.',
   INVALID_QUERY: 'Os filtros desta busca não são válidos. Limpe os filtros e tente de novo.',
   BIKE_CAPACITY_CONFLICT: 'A capacidade da aula passa do número de bikes disponíveis para reserva.',
+  SESSION_STARTED: 'Esta aula já começou: não dá mais para reservar ou cancelar pelo app. Fale com o Studio.',
+  ATTENDANCE_TOO_EARLY: 'A presença só pode ser marcada a partir do horário de início da aula.',
   TERMS_VERSION_MISMATCH: 'As regras foram atualizadas de novo. Recarregue a página e aceite a versão atual.',
   IDEMPOTENCY_CONFLICT: 'Já existe um pedido em andamento para esta aula. Toque em “Verificar situação” antes de tentar outro.',
 };

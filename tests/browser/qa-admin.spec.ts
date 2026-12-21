@@ -113,12 +113,9 @@ test.describe('admin · aulas', () => {
       // Attendance from the attendance page.
       await page.goto('/admin/presencas'); await page.getByLabel('Selecione uma aula').selectOption(session.id);
       const row = page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' }).or(page.getByRole('article').filter({ hasText: 'TEST · Aluno UI' })).first();
-      await row.getByRole('button', { name: 'Veio', exact: true }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Presença registrada: veio' })).toBeVisible();
-      await row.getByRole('button', { name: 'Faltou', exact: true }).click();
-      await expect(row.getByRole('button', { name: 'Faltou', exact: true })).toHaveAttribute('aria-pressed', 'true');
-      await row.getByRole('button', { name: 'Faltou', exact: true }).click();
-      await expect(row.getByRole('button', { name: 'Faltou', exact: true })).toHaveAttribute('aria-pressed', 'false');
+      // A class in 2 days: attendance opens at the class start (marking is covered by attendance.spec.ts).
+      await expect(row.getByRole('button', { name: 'Veio', exact: true })).toBeDisabled();
+      await expect(row.getByRole('button', { name: 'Faltou', exact: true })).toBeDisabled();
       // Cancel the class: both reservations go, WhatsApp list shows who has a phone.
       await page.goto(`/admin/aulas/${session.id}`);
       await page.getByRole('button', { name: 'Cancelar aula', exact: true }).click();

@@ -329,13 +329,16 @@ function SessionStudents({ session, bikes: knownBikes, students, manage = true }
   const items = [...(list.data?.items ?? [])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
   const confirmed = items.filter(item => item.status === 'confirmed'); const cancelled = items.filter(item => item.status === 'cancelled');
   const canReserve = manage && session.sessionStatus === 'published';
+  // Attendance only from the class start (the database refuses earlier marks too).
+  const notStarted = Date.parse(session.startsAt) > Date.now();
   return <section className={styles.rosterSection} aria-labelledby={`roster-${session.id}`}>
     <div className={styles.sectionHeading}><h2 id={`roster-${session.id}`}>Alunos {list.data ? `(${confirmed.length})` : ''}</h2>{canReserve && <Button onClick={() => setCreate(true)}>Reservar para aluno</Button>}</div>
     {students.error !== undefined && <ErrorState error={students.error} retry={students.reload} />}
     {attendance.error !== undefined && <><ErrorState error={attendance.error} />{attendance.error instanceof RequestError && attendance.error.ambiguous && <Notice tone="warning">Não sabemos se a presença foi salva. Confira a lista atualizada antes de marcar de novo.</Notice>}</>}
     {attendance.success && <Notice tone="success">{attendance.success}</Notice>}
+    {notStarted && confirmed.length > 0 && <p className="hint">A presença (“Veio” / “Faltou”) pode ser marcada a partir do início da aula, {shortDateTime(session.startsAt, session.timezone)}.</p>}
     {list.loading && !list.data ? <Loading label="Carregando alunos…" /> : list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : !confirmed.length ? <Empty title={canReserve ? 'Nenhum aluno nesta aula ainda.' : 'Nenhum aluno confirmado nesta aula.'}>{canReserve ? 'Use “Reservar para aluno” para marcar alguém.' : undefined}</Empty> :
-      <ul className={styles.roster}>{confirmed.map(item => { const name = nameOf(item); const bike = bikeLabelOf(item, bikes?.items); const locked = !!attendance.busy || list.loading; return <li key={item.id} className={styles.rosterRow}>
+      <ul className={styles.roster}>{confirmed.map(item => { const name = nameOf(item); const bike = bikeLabelOf(item, bikes?.items); const locked = !!attendance.busy || list.loading || notStarted; return <li key={item.id} className={styles.rosterRow}>
         <div className={styles.rosterName}><strong>{name}</strong>{item.bikeId && <span><Icon name="bike" size={16} />{bike ? `Bike ${bike}` : 'Bike…'}</span>}</div>
         <div className={styles.markButtons} role="group" aria-label={`Presença de ${name}`}>
           <Button className={`secondary ${styles.markPresent}`} aria-pressed={item.attendance === 'present'} disabled={locked} onClick={() => attendance.mark(item, item.attendance === 'present' ? 'unmarked' : 'present')}>{item.attendance === 'present' && <Icon name="check" size={16} />}Veio</Button>

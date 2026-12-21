@@ -5,6 +5,8 @@
 --    reserváveis (nunca abaixo das reservas confirmadas). E uma aula futura
 --    publicada não pode ficar com capacidade maior que isso (BIKE_CAPACITY_CONFLICT,
 --    checado no fim da transação, depois de o inventário da aula ser salvo).
+-- 2/3. Mesmo com "Sem restrição", o aluno não reserva nem cancela pelo app uma aula que já
+--    começou (SESSION_STARTED). O admin continua podendo (decisão do Studio, 20/12/2026).
 -- 4. Asaas: pagamento em dobro sinalizado como paid_twice; pagamento de pedido
 --    recusado libera o plano (o dinheiro entrou); de pedido desfeito ou de aluno
 --    anonimizado fica para revisão. Links de pedidos que saíram de "pendente" são
@@ -12,6 +14,7 @@
 -- 5. Desfazer um mensal puxa para trás os mensais pagos encadeados depois dele.
 -- 6. Anonimizar o aluno cancela os pedidos pendentes dele.
 -- 7. Só aula publicada que já começou pode ser marcada como concluída.
+-- 8. Presença ("Veio"/"Faltou") só a partir do início da aula (ATTENDANCE_TOO_EARLY).
 -- Uma transação; seguro rodar de novo.
 begin;
 
@@ -68,6 +71,80 @@ begin
     end if;
   end if;
   return jsonb_build_object('id',b.id,'label',b.label,'archivedAt',b.archived_at,'unavailable',b.unavailable,'version',b.version,'adjustedClasses',adjusted);
+end $$;
+
+-- 2/3. booking_command (202612140001) + SESSION_STARTED para o aluno.
+create or replace function app_private.booking_command(p_action text,p_id uuid,p_body jsonb,p_key text,p_actor uuid) returns jsonb
+language plpgsql set search_path = '' as $$
+declare op app_private.idempotency_operations; req jsonb; st uuid; sid uuid; rid uuid; bid uuid;
+  c app_private.class_sessions; r app_private.reservations; reason text; v_outcome text := 'applied'; res jsonb;
+  behalf boolean := p_action like 'admin.%'; cancel boolean := p_action in ('cancel','admin.cancel');
+begin
+  if p_key is null or length(p_key) not between 8 and 128 or p_key !~ '^[A-Za-z0-9_-]+$' then
+    raise exception using errcode='PT422',message='IDEMPOTENCY_KEY_REQUIRED'; end if;
+  if cancel then perform app_private.keys(p_body,'{}');
+  elsif behalf then perform app_private.keys(p_body,array['sessionId','bikeId','studentId'],array['sessionId','studentId']);
+  else perform app_private.keys(p_body,array['sessionId','bikeId'],array['sessionId']); end if;
+  if behalf and not app_private.is_admin(p_actor) then raise exception using errcode='PT403',message='FORBIDDEN'; end if;
+  req:=jsonb_build_object('action',p_action,'id',p_id,'body',p_body);
+  insert into app_private.idempotency_operations(actor_id,key,request) values(p_actor,p_key,req) on conflict do nothing;
+  select * into op from app_private.idempotency_operations where actor_id=p_actor and key=p_key for update;
+  if op.request<>req then raise exception using errcode='PT409',message='IDEMPOTENCY_CONFLICT'; end if;
+  if op.outcome is not null then
+    return op.result || jsonb_build_object('replayed',true,'currentResource',app_private.reservation_dto(op.resource_id));
+  end if;
+  if cancel then
+    select * into r from app_private.reservations where id=p_id;
+    if not found then reason:='NOT_FOUND';
+    elsif not behalf and not exists(select 1 from app_private.students where id=r.student_id and user_id=p_actor) then reason:='NOT_FOUND';
+    else st:=r.student_id; sid:=r.session_id; rid:=r.id; end if;
+  else
+    sid:=(p_body->>'sessionId')::uuid; bid:=(p_body->>'bikeId')::uuid;
+    if behalf then st:=(p_body->>'studentId')::uuid;
+    else select id into st from app_private.students where user_id=p_actor; end if;
+  end if;
+  if reason is null and behalf and not exists(select 1 from app_private.settings where policies->'adminOnBehalf'->>'mode'='unrestricted') then reason:='ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED'; end if;
+  if reason is null then
+    perform 1 from app_private.students where id=st and (archived_at is null or p_action='admin.cancel') for update;
+    if not found then reason:='STUDENT_INACTIVE'; end if;
+  end if;
+  if reason is null then
+    select * into c from app_private.class_sessions where id=sid for update;
+    if not found then reason:='NOT_FOUND'; end if;
+  end if;
+  -- Decision of the Studio (20/12/2026): even with "Sem restrição", a student never books or cancels
+  -- by app a class that has already started. The admin still can (e.g. a walk-in without booking).
+  if reason is null and not behalf and c.starts_at <= now() and (not cancel or r.status <> 'cancelled') then reason:='SESSION_STARTED'; end if;
+  if reason is null then
+    if cancel then
+      select * into r from app_private.reservations where id=rid for update;
+      if r.status<>'cancelled' then reason:=app_private.booking_reason(sid,st,true); end if;
+    else reason:=app_private.booking_reason(sid,st,false); end if;
+  end if;
+  if reason is null and not cancel then
+    if c.bike_mode='none' and bid is not null then reason:='BIKE_NOT_ALLOWED';
+    elsif c.bike_mode='required' and bid is null then reason:='BIKE_REQUIRED';
+    elsif bid is not null and not exists(select 1 from app_private.session_bikes where session_id=sid and bike_id=bid) then reason:='BIKE_NOT_IN_SESSION';
+    elsif bid is not null and exists(select 1 from app_private.bikes where id=bid and unavailable) then reason:='BIKE_UNAVAILABLE';
+    elsif bid is not null and exists(select 1 from app_private.reservations where session_id=sid and bike_id=bid and status='confirmed') then reason:='BIKE_TAKEN'; end if;
+  end if;
+  if reason is not null then
+    v_outcome:='rejected'; rid:=null;
+    res:=jsonb_build_object('outcome',v_outcome,'error',jsonb_build_object('code',reason),'reference',null);
+  else
+    if cancel then
+      if r.status<>'cancelled' then
+        update app_private.reservations set status='cancelled',cancelled_at=now(),cancelled_by=p_actor,version=version+1 where id=rid;
+        perform app_private.audit(p_actor,'reservation.cancel',rid);
+      end if;
+    else
+      insert into app_private.reservations(session_id,student_id,bike_id,status) values(sid,st,bid,'confirmed') returning id into rid;
+      perform app_private.audit(p_actor,'reservation.create',rid,jsonb_build_object('sessionId',sid,'studentId',st));
+    end if;
+    res:=jsonb_build_object('outcome','applied','reference',jsonb_build_object('reservationId',rid,'sessionId',sid),'resource',app_private.reservation_dto(rid));
+  end if;
+  update app_private.idempotency_operations set outcome=v_outcome,result=res,resource_id=rid where actor_id=p_actor and key=p_key;
+  return res || jsonb_build_object('replayed',false,'currentResource',app_private.reservation_dto(rid));
 end $$;
 
 -- 4. studio_asaas (202612150001) + paid_twice correto, pedido recusado pago libera o plano, links.stale/links.closed.
@@ -207,8 +284,23 @@ drop trigger if exists studio_guard_session_completed on app_private.class_sessi
 create trigger studio_guard_session_completed before update of status on app_private.class_sessions
   for each row execute function app_private.guard_session_completed();
 
+-- 8. Presença ("Veio"/"Faltou") só a partir do início da aula (decisão do Studio, 20/12/2026).
+create or replace function app_private.guard_attendance_started() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if exists (select 1 from app_private.reservations r join app_private.class_sessions c on c.id = r.session_id
+      where r.id = new.reservation_id and c.starts_at > now()) then
+    raise exception using errcode='PT409', message='ATTENDANCE_TOO_EARLY';
+  end if;
+  return new;
+end $$;
+drop trigger if exists studio_guard_attendance_started on app_private.attendance;
+create trigger studio_guard_attendance_started before insert or update on app_private.attendance
+  for each row execute function app_private.guard_attendance_started();
+
+revoke all on function app_private.guard_attendance_started() from public, anon, authenticated, service_role;
 revoke all on function app_private.bookable_bikes(uuid), app_private.check_bookable_capacity(), app_private.rechain_after_void(),
-  app_private.cancel_pending_on_anonymize(), app_private.guard_session_completed()
+  app_private.cancel_pending_on_anonymize(), app_private.guard_session_completed(), app_private.booking_command(text,uuid,jsonb,text,uuid)
   from public, anon, authenticated, service_role;
 revoke all on function public.studio_bike_availability(uuid,boolean,bigint,uuid), public.studio_asaas(text,jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.studio_bike_availability(uuid,boolean,bigint,uuid) to authenticated;
