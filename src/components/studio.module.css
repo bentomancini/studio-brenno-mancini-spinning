@@ -20,6 +20,8 @@
 .footer { max-width: 1264px; margin: auto; padding: 36px 32px; display: flex; gap: 24px; align-items: center; justify-content: space-between; color: var(--secondary); font-size: 14px; border-top: 1px solid var(--border); }
 .footer p { margin: 0; max-width: 430px; }
 .footer a { color: var(--text); min-height: 44px; display: inline-flex; align-items: center; }
+/* The brand is a link too, but a column: keep "SPINNING" aligned under the name, like in the header. */
+.footer a:global(.brand) { align-items: flex-start; justify-content: center; }
 .footerContact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 
 /* Telas de Autenticação */
@@ -33,7 +35,9 @@
 .authForm h1 { margin-bottom: 8px; font-size: 28px; }
 .authForm > p { color: var(--secondary); margin-bottom: 28px; font-size: 15px; }
 .authLinks { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 14px; }
-.authLinks a { min-height: 40px; display: inline-flex; align-items: center; font-weight: 600; }
+.authLinks a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
+/* "Esqueci minha senha": a full touch target, not just the text line. */
+.authForm form > a { min-height: 44px; display: inline-flex; align-items: center; justify-self: start; align-self: start; }
 
 /* Header e Navegação do Aluno (Desktop) */
 .appHeader { background: rgba(20, 23, 21, 0.85); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 15; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
@@ -62,10 +66,13 @@
 .adminBar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 12px 36px; border-bottom: 1px solid var(--border); background: var(--surface); gap: 12px; }
 .adminBar > button { display: none; }
 .adminBar span { font-size: 14px; color: var(--secondary); }
+.adminBar > a { min-height: 44px; display: inline-flex; align-items: center; }
 .adminMain { padding: 36px; max-width: 1400px; margin: auto; }
 .offline { background: var(--warning-bg); color: var(--warning); padding: 12px 24px; text-align: center; border-bottom: 1px solid rgba(245, 166, 35, 0.3); }
 .drawerNav { display: grid; gap: 4px; padding: 16px 0; }
 .drawerNav a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 48px; text-decoration: none; color: var(--text); font-weight: 600; border-radius: 8px; }
+/* "Sair" lines up with the menu items above it. */
+.drawerNav + :global(.button) { width: 100%; justify-content: flex-start; padding: 14px 16px; min-height: 48px; }
 .drawerNav a[aria-current=page] { background: rgba(255, 135, 95, 0.15); color: var(--accent); font-weight: 700; }
 /* Contador de Pix aguardando confirmação */
 .navBadge { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 9999px; background: var(--warning); color: #141715; font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; font-variant-numeric: tabular-nums; }
@@ -233,7 +240,8 @@
   .tabItem { font-size: 12px; letter-spacing: 0; }
   .tabIcon svg { width: 20px; height: 20px; }
   .landing .publicHeader { padding-inline: 12px; }
-  .landing .publicNav :global(.button) { padding-inline: 10px; }
+  .landing .publicNav :global(.button) { padding-inline: 10px; white-space: nowrap; }
+  .landing .publicNav a:not(:global(.button)) { white-space: nowrap; }
 }
 
 @media(max-height: 480px) {

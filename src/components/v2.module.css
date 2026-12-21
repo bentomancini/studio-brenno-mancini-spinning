@@ -3,7 +3,7 @@
 
 /* Links legais (rodapé, perfil, cadastro) */
 .legalLinks { display: inline-flex; flex-wrap: wrap; gap: 4px 20px; }
-.legalLinks a { color: inherit; }
+.legalLinks a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
 
 /* Páginas /regras e /privacidade */
 .legalMain { max-width: 760px; margin: auto; padding: 48px 32px 80px; }
@@ -20,6 +20,8 @@
 .legalSection h2 { font-size: 20px; margin: 0 0 10px; }
 .legalSection p, .legalSection li { line-height: 1.6; }
 .legalSection ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+/* Contact buttons are not a text list: no bullet indent. */
+.legalSection ul:global(.studio-contact) { padding-left: 0; margin-top: 4px; }
 
 /* Cadastro: aceite das regras */
 .termsCheck { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--neutral-bg); cursor: pointer; line-height: 1.45; }
@@ -66,6 +68,10 @@
 
 /* Relatórios */
 .monthPicker { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+/* "Este mês" com cara de botão (como o "Hoje" da agenda), não texto solto. */
+.monthPicker > :global(.button.quiet) { color: var(--accent); background: var(--surface); border-color: var(--control); }
+/* The global ".field label { display:block }" must not flatten the consent row (checkbox + text side by side). */
+:global(.field) > .termsCheck { display: flex; }
 .monthPicker .field { min-width: 180px; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
 .card { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
@@ -101,4 +107,11 @@
   .table thead { display: none; }
   .table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
   .table td { border: 0; padding: 0; }
+  /* Relatórios: ‹ mês › na mesma linha, ocupando a largura; "Este mês" embaixo, inteiro. */
+  .monthPicker { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 12px; align-items: end; }
+  .monthPicker > :global(.field) { grid-column: 2; grid-row: 1; min-width: 0; }
+  .monthPicker > :global(.button):first-child { grid-column: 1; grid-row: 1; padding-inline: 0; }
+  .monthPicker > :global(.button):nth-child(3) { grid-column: 3; grid-row: 1; padding-inline: 0; }
+  .monthPicker > :global(.button):last-child { grid-column: 1 / -1; grid-row: 2; }
+  .exportBox :global(.actions) > :global(.button) { flex: 1 1 100%; }
 }

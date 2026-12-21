@@ -87,6 +87,7 @@ small, .hint { font-size: 14px; line-height: 20px; color: var(--secondary); }
   border: 1px solid transparent;
   background: var(--accent);
   color: var(--on-accent);
+  text-align: center;
   text-decoration: none;
   font-weight: 700;
   font-size: 15px;
@@ -161,7 +162,7 @@ p.hint + .actions {
 .session-repeat { display: grid; gap: 12px; }
 .session-repeat > .hint { margin: 0; }
 fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
-legend { margin-bottom: 12px; font-weight: 600; font-size: 15px; color: var(--text); }
+legend { margin-bottom: 12px; padding: 0; font-weight: 600; font-size: 15px; color: var(--text); }
 .check-label { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; user-select: none; }
 input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; cursor: pointer; }
 
@@ -171,6 +172,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
 .notice p { margin-top: 8px; }
 /* Feedback in normal flow needs separation; grid containers already own their gap. */
 :not(.form-stack):not(.operation-feedback):not(.error-state) > .notice + :not(dialog) { margin-top: 20px; }
+.actions + .notice { margin-top: 16px; }
 .notice.success { background: var(--success-bg); color: var(--success); border-color: rgba(76, 217, 136, 0.25); }
 .notice.warning { background: var(--warning-bg); color: var(--warning); border-color: rgba(245, 166, 35, 0.25); }
 .notice.danger { background: var(--danger-bg); color: var(--danger); border-color: rgba(255, 92, 92, 0.25); }
@@ -301,7 +303,10 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .table-wrap .button { width: 100%; padding-inline: 4px; min-height: 44px; }
   .page-heading { flex-direction: column; align-items: stretch; }
   .page-heading > .button, .page-heading > .actions { width: 100%; }
-  .page-heading > .actions > .button { flex: 1 1 120px; }
+  /* Side by side when both fit; otherwise each goes to its own line (no label broken in two). */
+  .page-heading > .actions > .button { flex: 1 1 auto; white-space: nowrap; }
+  /* Form-level save button of a page (e.g. Políticas): full width like the other actions. */
+  main > form > .actions > .button { flex: 1 1 100%; }
   .modal .actions > .button, .form-stack > .actions > .button { flex: 1 1 120px; }
 }
 
