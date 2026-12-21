@@ -218,6 +218,8 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
 
 .empty { padding: 56px 20px; border-radius: 16px; background: linear-gradient(180deg, var(--surface), rgba(30, 34, 31, 0.55)); border: 1px dashed var(--control); text-align: center; }
 .empty > svg { color: var(--secondary); margin-bottom: 16px; }
+/* Ícone do estado vazio num círculo laranja suave (um ícone por assunto: bike, reserva, plano...). */
+.empty-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-bottom: 14px; border-radius: 50%; color: var(--accent); background: rgba(255, 135, 95, 0.12); box-shadow: inset 0 0 0 1px rgba(255, 135, 95, 0.25); }
 .empty h2 { font-size: 22px; font-weight: 700; }
 .empty p { max-width: 440px; margin-inline: auto; color: var(--secondary); margin-bottom: 20px; }
 

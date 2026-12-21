@@ -215,7 +215,7 @@ export function StudentPlans() {
     {pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <section style={{ marginTop: 36 }}>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
-      {data.plans.length === 0 ? <Empty title="Nenhum plano disponível no momento.">Os planos e valores estão sendo definidos pelo Studio.</Empty> :
+      {data.plans.length === 0 ? <Empty icon="card" title="Nenhum plano disponível no momento.">Os planos e valores estão sendo definidos pelo Studio.</Empty> :
         <div className={styles.planGrid}>{data.plans.map(plan => <article key={plan.id} className={`${styles.plan} ${pending?.planId === plan.id ? styles.planSelected : ''}`}>
           {plan.onPromo && <span className={styles.promoTag}>Lançamento{plan.promoEndsAt ? ` · até ${dateOnly(plan.promoEndsAt)}` : ''}</span>}
           <h3>{plan.name}</h3>
@@ -272,7 +272,7 @@ function MembershipsPanel({ onDecide }: { onDecide: (payment: PaymentDTO, name: 
     <div className={`${product.summaryStrip} ${styles.desktopOnly}`}><div><strong>{counts.active}</strong><span>Alunos em dia</span></div><div><strong>{counts.pending}</strong><span>Aguardando confirmação</span></div><div><strong>{counts.expired + counts.none}</strong><span>Vencidos ou sem plano</span></div></div>
     <div className={styles.filterBar} role="group" aria-label="Filtrar alunos por situação">{filters.map(([key, label]) => <button key={key} type="button" className={styles.chip} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}<span>{counts[key]}</span></button>)}</div>
     <div className={product.catalogToolbar}><Field label="Buscar aluno" type="search" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} /><Button className="secondary" onClick={rows.reload}><Icon name="refresh" />Atualizar</Button></div>
-    {visible.length === 0 ? <Empty title={filter === 'pending' ? 'Nenhum pagamento aguardando confirmação.' : 'Nenhum aluno neste filtro.'}>{term ? 'Experimente outro nome.' : 'Escolha outro filtro para ver mais alunos.'}</Empty> :
+    {visible.length === 0 ? <Empty icon="card" title={filter === 'pending' ? 'Nenhum pagamento aguardando confirmação.' : 'Nenhum aluno neste filtro.'}>{term ? 'Experimente outro nome.' : 'Escolha outro filtro para ver mais alunos.'}</Empty> :
       <div className={product.catalogRows}>{visible.map(row => <article key={row.studentId} className={product.catalogRow}><div><h2>{row.fullName}</h2><p><MembershipBadge membership={row.membership} /></p>{row.membership.pending && <p>Pedido: {row.membership.pending.planName} · {formatCents(row.membership.pending.amountCents)} · <span className="number">{row.membership.pending.reference}</span></p>}</div>{row.membership.pending && <div className="actions"><Button onClick={() => onDecide(row.membership.pending!, row.fullName)}>Conferir pagamento</Button></div>}</article>)}</div>}
   </>;
 }
@@ -283,7 +283,7 @@ function PaymentsPanel({ onDecide, onVoid }: { onDecide: (payment: PaymentDTO, n
   return <>
     <div className={product.catalogToolbar}><div className="field"><label htmlFor="payment-status">Situação</label><select id="payment-status" value={status} onChange={event => { setStatus(event.target.value as typeof status); setOffset(0); }}><option value="">Todas</option>{Object.entries(paymentLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div><Button className="secondary" onClick={list.reload}><Icon name="refresh" />Atualizar</Button></div>
     {list.loading && !list.data && <Loading label="Carregando pagamentos…" />}
-    {list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : list.data && !list.data.items.length ? <Empty title="Nenhum pagamento neste filtro." /> :
+    {list.error !== undefined ? <ErrorState error={list.error} retry={list.reload} /> : list.data && !list.data.items.length ? <Empty icon="card" title="Nenhum pagamento neste filtro." /> :
       <div className={product.catalogRows}>{list.data?.items.map(item => <article key={item.id} className={`${product.catalogRow} ${item.status === 'voided' ? v2.voided : ''}`}><div><PaymentBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.studentName}</h2><p>{item.planName} · {formatCents(item.amountCents)} · {item.method && item.method !== 'pix' ? 'lançado' : 'pedido'} em {dateOnly(item.createdAt)}</p><p><span className="number">{item.reference}</span>{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}</p><PaymentExtraLine payment={item} /></div>{item.status === 'pending' && <div className="actions"><Button onClick={() => onDecide(item as PaymentDTO, item.studentName)}>Conferir pagamento</Button></div>}{item.status === 'paid' && <div className="actions"><Button className="quiet" aria-label={`Desfazer pagamento de ${item.studentName}`} onClick={() => onVoid(item)}>Desfazer</Button></div>}</article>)}</div>}
     {list.data && <Pager offset={offset} count={list.data.items.length} limit={20} onChange={setOffset} />}
   </>;

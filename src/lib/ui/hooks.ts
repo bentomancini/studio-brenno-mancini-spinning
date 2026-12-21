@@ -2,16 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 
-export function revalidateStudio() { window.dispatchEvent(new Event('studio:refresh')); }
+// A refresh after a change must not reuse a request that started before the change.
+export function revalidateStudio() { inflight.clear(); window.dispatchEvent(new Event('studio:refresh')); }
 
 // Memory-only stale-while-revalidate cache: revisiting a screen paints the last
 // known data at once while a fresh request runs. It is scoped to one actor and
 // never persisted, so private data does not survive a reload or a logout.
 const MAX_CACHED = 40;
+const inflight = new Map<string, Promise<unknown>>();
 const resourceCache = new Map<string, unknown>();
 let cacheOwner: string | null = null;
-export function scopeResourceCache(owner: string | null) { if (owner !== cacheOwner) { resourceCache.clear(); cacheOwner = owner; } }
-export function clearResourceCache() { resourceCache.clear(); }
+export function scopeResourceCache(owner: string | null) { if (owner !== cacheOwner) { resourceCache.clear(); inflight.clear(); cacheOwner = owner; } }
+export function clearResourceCache() { resourceCache.clear(); inflight.clear(); }
 function remember(path: string, data: unknown) {
   if (!cacheOwner) return;
   resourceCache.delete(path); resourceCache.set(path, data);
@@ -20,7 +22,17 @@ function remember(path: string, data: unknown) {
 // `focus` and `visibilitychange` fire together when the user returns to the tab
 // or app; events closer than this are one return and trigger one refresh.
 const RETURN_EVENT_GAP = 600;
-const defaultLoader = <T,>(path: string, signal: AbortSignal) => api<T>(path, { signal });
+// Two components asking for the same path at the same time (e.g. "me" by the terms strip
+// and by the page) share one request instead of hitting the server twice. The shared
+// request keeps its own 20 s timeout; a caller that unmounts simply ignores the result.
+const defaultLoader = <T,>(path: string, signal: AbortSignal) => {
+  const pending = inflight.get(path);
+  if (pending) return pending as Promise<T>;
+  const request = api<T>(path, { signal: AbortSignal.timeout(20000) }).finally(() => { if (inflight.get(path) === request) inflight.delete(path); });
+  inflight.set(path, request);
+  void signal;
+  return request;
+};
 
 export function useResource<T>(path: string | null, customLoader?: (path: string, signal: AbortSignal) => Promise<T>) {
   // Custom loaders may return another shape for the same path (e.g. allPages),
