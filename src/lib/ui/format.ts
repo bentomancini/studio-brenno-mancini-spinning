@@ -25,6 +25,24 @@ export function browserRange(day: string, days = 1) { return { from: new Date(`$
 export function browserTimezone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 export function dateInZone(value: string, zone: string) { return formatter('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)); }
 
+// The Studio's calendar: "today", day ranges and grouping follow the Studio's zone,
+// not the device's (a phone in Manaus or abroad still sees Friday's class on Friday).
+export const STUDIO_TIMEZONE = 'America/Sao_Paulo';
+export function studioToday(now: Date = new Date(), zone = STUDIO_TIMEZONE) { return dateInZone(now.toISOString(), zone); }
+/** UTC instant (ms) of 00:00 of `day` (YYYY-MM-DD) in `zone`. */
+export function zoneMidnight(day: string, zone = STUDIO_TIMEZONE) {
+  const guess = Date.parse(`${day}T00:00:00Z`);
+  const wall = Date.parse(`${zonedDateTime(new Date(guess).toISOString(), zone)}:00Z`);
+  return guess - (wall - guess);
+}
+/** ISO instant of 12:00 of `day` in `zone`: labels a calendar day without device-zone drift. */
+export function studioNoon(day: string, zone = STUDIO_TIMEZONE) { return new Date(zoneMidnight(day, zone) + 12 * 3600000).toISOString(); }
+export function studioRange(day: string, days = 1, zone = STUDIO_TIMEZONE) { return { from: new Date(zoneMidnight(day, zone)).toISOString(), to: new Date(zoneMidnight(shiftDate(day, days), zone)).toISOString() }; }
+/** Whole calendar days from today to the day of `value`, both in the Studio's zone (0 = today). */
+export function calendarDaysUntil(value: string, now: Date = new Date(), zone = STUDIO_TIMEZONE) {
+  return Math.round((Date.parse(`${dateInZone(value, zone)}T12:00:00Z`) - Date.parse(`${studioToday(now, zone)}T12:00:00Z`)) / 86400000);
+}
+
 // Compact labels for small screens: "Sáb 12/12", "Sáb 12/12, 18:00".
 export function weekdayShort(value: string, zone: string) {
   const label = formatter('pt-BR', { timeZone: zone, weekday: 'short' }).format(new Date(value)).replace('.', '');

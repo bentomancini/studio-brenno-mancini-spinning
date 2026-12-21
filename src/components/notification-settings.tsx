@@ -16,8 +16,29 @@ function usePushConfig() {
   return { configured, publicKey: vapid.data?.publicKey ?? null, unavailable: vapid.error instanceof RequestError && vapid.error.code !== 'PUSH_UNCONFIGURED' };
 }
 
+// A subscription that exists in this browser is re-sent for the signed-in user once
+// per page load. The server upserts by endpoint (moving it to the current user), so a
+// shared phone stops receiving the previous account's notices, and a subscription
+// whose first POST failed reaches the server. Silent: errors are retried next load.
+let syncedPush: string | null = null;
+function useSyncPushSubscription() {
+  const privateApi = usePrivateApi();
+  useEffect(() => {
+    if (pushState(browserPushEnvironment()) !== 'granted') return;
+    let alive = true;
+    currentPushSubscription().then(subscription => {
+      if (!alive || !subscription) return;
+      const key = `${privateApi.actor}:${subscription.endpoint}`;
+      if (syncedPush === key) return; syncedPush = key;
+      privateApi.request('me/notifications/push', { method: 'POST', body: subscription.toJSON() }).catch(() => { syncedPush = null; });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [privateApi]);
+}
+
 export function NotificationSettings() {
   const privateApi = usePrivateApi();
+  useSyncPushSubscription();
   const prefs = useResource<NotificationPrefsDTO>('me/notifications');
   const push = usePushConfig();
   const [state, setState] = useState<PushState | null>(null);
@@ -103,6 +124,7 @@ const setPushOptOut = (on: boolean) => writeFlag(local, OPTED_OUT, on);
 
 export function PushGate() {
   const privateApi = usePrivateApi(); const push = usePushConfig();
+  useSyncPushSubscription();
   const [state, setState] = useState<PushState | null>(null); const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [note, setNote] = useState('');
   useEffect(() => {

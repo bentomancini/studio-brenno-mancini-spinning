@@ -9,13 +9,10 @@ import { DESKTOP, actorHeaders, evidencePath, createSession, harnessState, json,
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
 
-// BUG QA-TZ-1 (média): with the phone/computer in another time zone, the agenda
-// groups classes by the BROWSER's day but prints the time in the CLASS time
-// zone. A 22:30 (São Paulo) Wednesday class shows "22:30" under THURSDAY for a
-// browser in Lisbon. Cause: src/components/student-screens.tsx:73 (Schedule:
-// groups/heading use browserTimezone(), SessionRow uses session.timezone).
+// QA-TZ-1 (corrigido em 20/12/2026): with the phone/computer in another time zone, the
+// agenda grouped classes by the BROWSER's day but printed the time in the CLASS zone.
+// The agenda now uses the Studio's calendar (STUDIO_TIMEZONE) for today/ranges/groups.
 test('agenda com o aparelho em outro fuso: dia do agrupamento e horário exibido concordam', async ({ browser }, info) => {
-  test.fail(true, 'BUG QA-TZ-1: agrupamento por fuso do navegador x horário no fuso da aula');
   const admin = await signedIn(browser, 'admin', DESKTOP);
   const student = await signedIn(browser, 'student', DESKTOP, { timezoneId: 'Europe/Lisbon' });
   try {
@@ -39,12 +36,12 @@ test('agenda com o aparelho em outro fuso: dia do agrupamento e horário exibido
   } finally { await admin.close(); await student.close(); }
 });
 
-// BUG QA-A11Y-1 (baixa): each day block of the agenda is a region whose
+// QA-A11Y-1 (corrigido em 20/12/2026; regions now read "Sábado, 12 de dezembro de 2026").
+// Was: each day block of the agenda is a region whose
 // accessible name is the raw ISO date ("2026-12-12"), so screen readers announce
 // "2026-12-12 região" instead of "Sábado, 12 de dezembro". Cause:
 // src/components/student-screens.tsx:73 `<section key={date} aria-label={date}>`.
 test('agenda: blocos de dia têm nome acessível legível (não a data ISO)', async ({ browser }) => {
-  test.fail(true, 'BUG QA-A11Y-1: região da agenda nomeada com data ISO');
   const student = await signedIn(browser, 'student', DESKTOP); const page = student.page;
   try {
     await page.goto('/aluno/agenda');
@@ -57,13 +54,13 @@ test('agenda: blocos de dia têm nome acessível legível (não a data ISO)', as
   } finally { await student.close(); }
 });
 
-// BUG QA-A11Y-2 (baixa): the four policy selects on /admin/configuracoes are all
+// QA-A11Y-2 (corrigido em 20/12/2026; label "Decisão" + policy title for screen readers).
+// Was: the four policy selects on /admin/configuracoes are all
 // named just "Decisão" (and both minute fields "Antecedência mínima (minutos)"),
 // so a screen reader user cannot tell which policy each control changes.
 // Cause: src/components/admin-screens.tsx:395 (label "Decisão" without the
 // policy title; no aria-describedby/fieldset legend).
 test('políticas: cada seletor de decisão tem nome acessível distinto', async ({ browser }, info) => {
-  test.fail(true, 'BUG QA-A11Y-2: 4 seletores com o mesmo nome "Decisão"');
   const admin = await signedIn(browser, 'admin', DESKTOP); const page = admin.page;
   try {
     await page.goto('/admin/configuracoes');

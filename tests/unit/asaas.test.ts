@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { asaasConfig, asaasWebhookResponse, createPaymentLink, deactivatePaymentLinks, parseEvent, paymentLinkBody, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
+import { asaasConfig, asaasWebhookResponse, closeStaleLinks, createPaymentLink, deactivatePaymentLinks, parseEvent, paymentLinkBody, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
 
 const SANDBOX = '$aact_hmlg_000000000000000000000000000000';
 const TOKEN = 'webhook-token-for-tests-0123456789abcdef';
@@ -46,8 +46,19 @@ describe('payment link', () => {
   });
   test('deactivating links never throws', async () => {
     const fetcher = vi.fn(async () => { throw new Error('network'); });
-    await expect(deactivatePaymentLinks(config, ['lnk_1', 'lnk_2'], fetcher as unknown as typeof fetch)).resolves.toBeUndefined();
+    await expect(deactivatePaymentLinks(config, ['lnk_1', 'lnk_2'], fetcher as unknown as typeof fetch)).resolves.toEqual([]);
     expect(fetcher).toHaveBeenCalledTimes(2);
+    // Deleted (200) or already gone (404) count as closed; other errors are retried later.
+    const mixed = vi.fn(async (url: string) => new Response(null, { status: url.endsWith('lnk_ok') ? 200 : url.endsWith('lnk_gone') ? 404 : 500 }));
+    expect(await deactivatePaymentLinks(config, ['lnk_ok', 'lnk_gone', 'lnk_err'], mixed as unknown as typeof fetch)).toEqual(['lnk_ok', 'lnk_gone']);
+  });
+  test('closing stale links: lists, deactivates and marks only what was closed; no-op without Asaas', async () => {
+    const service = { stale: vi.fn(async () => ({ linkIds: ['lnk_ok', 'lnk_err'] })), closed: vi.fn(async () => ({ ok: true })), attach: vi.fn(), event: vi.fn() };
+    const fetcher = vi.fn(async (url: string) => new Response(null, { status: url.endsWith('lnk_ok') ? 200 : 500 }));
+    expect(await closeStaleLinks(config, service as never, fetcher as unknown as typeof fetch)).toBe(1);
+    expect(service.closed).toHaveBeenCalledWith(['lnk_ok']);
+    expect(await closeStaleLinks(null, service as never)).toBe(0);
+    expect(service.stale).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -66,11 +77,11 @@ describe('webhook', () => {
   });
   test('paid: records, closes every link of the order, sends the notice, answers 200', async () => {
     const record = vi.fn(async () => ({ outcome: 'paid', paymentId: 'p1', linkIds: ['lnk_1', 'lnk_2'] }));
-    const deactivate = vi.fn(async () => {}); const afterPaid = vi.fn(async () => {});
-    const response = await asaasWebhookResponse(hook(paidEvent), { config, record, deactivate, afterPaid });
+    const closeLinks = vi.fn(async () => 2); const afterPaid = vi.fn(async () => {});
+    const response = await asaasWebhookResponse(hook(paidEvent), { config, record, closeLinks, afterPaid });
     expect(response.status).toBe(200);
     expect(record).toHaveBeenCalledWith(parseEvent(paidEvent));
-    expect(deactivate).toHaveBeenCalledWith(config, ['lnk_1', 'lnk_2']);
+    expect(closeLinks).toHaveBeenCalledWith(config);
     expect(afterPaid).toHaveBeenCalled();
   });
   test('wrong token is 401 and never touches the database; unconfigured is 503', async () => {

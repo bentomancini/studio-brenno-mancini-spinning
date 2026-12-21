@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
-import { localDate } from '@/lib/ui/format';
+import { calendarDaysUntil, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useUnsavedChanges } from '@/lib/ui/hooks';
 import { formatCents, pixPayload } from '@/lib/pix';
@@ -17,7 +17,7 @@ import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, paymentStatu
 import type { AdminPaymentV2, PaymentStatusV2, PaymentV2 } from '@/lib/ui/types-v2';
 
 const paymentLabels = paymentStatusLabels;
-const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { timeZone: STUDIO_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' });
 const durationLabel = (days: number) => days % 30 === 0 ? `${days / 30} ${days === 30 ? 'mês' : 'meses'}` : `${days} ${days === 1 ? 'dia' : 'dias'}`;
 
 const creditsLabel = (credits: number) => `${credits} ${credits === 1 ? 'aula restante' : 'aulas restantes'}`;
@@ -61,21 +61,21 @@ export function PlanCallout() {
   </Link>;
 }
 
-const DAY = 86400000;
-const dayMonthOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+const dayMonthOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { timeZone: STUDIO_TIMEZONE, day: '2-digit', month: '2-digit' });
 // "Pacote 10 aulas · 7 aulas restantes · até 10/03" or "Mensal ilimitado · até 10/03".
 export function planStatus(billing: StudentBillingDTO, now = Date.now()) {
   const { membership } = billing; const parts: string[] = []; let warning = '';
   if (membership.validUntil) {
     parts.push(`${membership.planName ?? 'Plano'} · até ${dayMonthOnly(membership.validUntil)}`);
-    const days = Math.ceil((Date.parse(membership.validUntil) - now) / DAY);
-    if (days <= 5) warning = days <= 1 ? 'Vence amanhã — renovar' : `Vence em ${days} dias — renovar`;
+    // Calendar days in the Studio's zone: a plan ending at 18:00 today is "hoje", not "amanhã".
+    const days = calendarDaysUntil(membership.validUntil, new Date(now));
+    if (days <= 5) warning = days <= 0 ? 'Vence hoje — renovar' : days === 1 ? 'Vence amanhã — renovar' : `Vence em ${days} dias — renovar`;
   }
   if (membership.credits > 0) {
     const pack = billing.payments.find(payment => payment.status === 'paid' && payment.kind === 'credits' && (payment.creditsLeft ?? 0) > 0 && (!payment.expiresAt || Date.parse(payment.expiresAt) > now));
     parts.push(`${pack?.planName ?? 'Pacote'} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
-    const days = membership.creditsExpireAt ? Math.ceil((Date.parse(membership.creditsExpireAt) - now) / DAY) : Infinity;
-    if (!membership.validUntil) warning = membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? `Suas aulas vencem em ${Math.max(days, 1)} ${days <= 1 ? 'dia' : 'dias'} — renovar` : '';
+    const days = membership.creditsExpireAt ? calendarDaysUntil(membership.creditsExpireAt, new Date(now)) : Infinity;
+    if (!membership.validUntil) warning = membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? (days <= 0 ? 'Suas aulas vencem hoje — renovar' : days === 1 ? 'Suas aulas vencem amanhã — renovar' : `Suas aulas vencem em ${days} dias — renovar`) : '';
   }
   return { label: parts.join(' + '), warning };
 }
@@ -134,8 +134,9 @@ function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pi
           </div>
         </div>
       </details>
-      <div className="actions"><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>
     </div>}
+    {/* Outside the Pix block: the order can be cancelled even if Pix is not configured. */}
+    <div className="actions"><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>
   </section>;
 }
 
@@ -355,7 +356,9 @@ function SettingsPanel() {
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(''); const [editor, setEditor] = useState<PlanDTO | 'new' | null>(null);
   const data = resource.data; const dirty = !!values && !!data && (values.pixKey !== (data.billing.pixKey ?? '') || values.pixName !== (data.billing.pixName ?? '') || values.pixCity !== (data.billing.pixCity ?? '') || values.requirePlan !== data.billing.requirePlan);
   useUnsavedChanges(dirty);
-  useEffect(() => { if (data && !values) setValues({ pixKey: data.billing.pixKey ?? '', pixName: data.billing.pixName ?? '', pixCity: data.billing.pixCity ?? '', requirePlan: data.billing.requirePlan }); }, [data, values]);
+  // Refill only from a finished load: while reloading after a save (or "Recarregar"),
+  // `data` is still the old snapshot and would put the old values back in the form.
+  useEffect(() => { if (data && !values && !resource.loading) setValues({ pixKey: data.billing.pixKey ?? '', pixName: data.billing.pixName ?? '', pixCity: data.billing.pixCity ?? '', requirePlan: data.billing.requirePlan }); }, [data, values, resource.loading]);
   if (!data || !values) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading />;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !values || !data) return;

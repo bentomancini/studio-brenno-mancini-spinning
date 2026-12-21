@@ -511,6 +511,8 @@ test('cancelled history RPC filters before pagination and isolates the authentic
   const created=[];
   for(const session of sessions) created.push(resourceId(await reserve(actor,session)));
   for(const index of [0,2,4]) expect((await db.command(actor,'cancel',{},created[index],key())).outcome).toBe('applied');
+  // Only a class that already started can be completed (202612200001): move it to the past first.
+  await db.rows("update app_private.class_sessions set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where id=$1",[sessions[1].id]);
   await db.command(admin,'admin.sessions.update',{status:'completed'},sessions[1].id as string,null,1);
   const otherSession=await createClass();const otherId=resourceId(await reserve(other,otherSession));
   await db.command(other,'cancel',{},otherId,key());

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { authAdminClient } from '../supabase';
+import { closeStaleLinks } from '../asaas';
 import { runDispatch, type DispatchCounts, type DispatchRpc } from './dispatcher';
 
 export { runDispatch } from './dispatcher';
@@ -30,6 +31,8 @@ export async function cronResponse(request: Request, rpc: () => DispatchRpc = se
   if (auth !== 'ok') return Response.json({ ok: false }, { status: auth === 'unconfigured' ? 503 : 401, headers: noStore });
   try {
     const counts = await runDispatch({ rpc: rpc(), budgetMs: 20000, maxItems: 50 });
+    // Same 5-minute tick: close Asaas links of orders that are no longer pending (no-op without Asaas).
+    await closeStaleLinks();
     return Response.json({ ok: true, ...counts }, { status: 200, headers: noStore });
   } catch {
     console.error(JSON.stringify({ code: 'NOTIFICATIONS_DISPATCH_FAILED' }));

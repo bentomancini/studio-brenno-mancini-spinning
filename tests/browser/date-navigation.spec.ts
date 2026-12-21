@@ -44,7 +44,8 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
         expect(fifth!.y).toBeGreaterThan(first!.y + first!.height);
       }
       expect(last!.x + last!.width).toBeLessThanOrEqual(b!.x + b!.width + 1);
-      for (const day of await days.all()) expect((await day.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      // Same single snapshot: measuring button by button races with the agenda's auto-jump re-render.
+      for (const day of boxes) expect(day.width).toBeGreaterThanOrEqual(44);
       // Phones open on the next day with a class; "Hoje" always returns to today.
       await today.click();
       const original = await date.inputValue();

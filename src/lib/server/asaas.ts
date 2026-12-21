@@ -73,9 +73,34 @@ export async function createPaymentLink(config: AsaasConfig, input: LinkInput, f
   return { id: link.id, url: link.url };
 }
 
-/** Best effort after a payment: nobody can pay the same order twice. Never throws. */
-export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[], fetcher?: Fetch) {
-  await Promise.all(ids.map(id => call(config, `/paymentLinks/${encodeURIComponent(id)}`, { method: 'DELETE' }, fetcher).catch(() => undefined)));
+/** Best effort: returns the links that are now inactive (deleted, or already gone: 404). Never throws. */
+export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[], fetcher: Fetch = fetch): Promise<string[]> {
+  const results = await Promise.all(ids.map(async id => {
+    try {
+      const response = await fetcher(`${config.baseUrl}/paymentLinks/${encodeURIComponent(id)}`, { method: 'DELETE', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
+        headers: { access_token: config.apiKey, Accept: 'application/json', 'User-Agent': 'studio-spinning-app' } });
+      return response.ok || response.status === 404 ? id : null;
+    } catch { return null; }
+  }));
+  return results.filter((id): id is string => id !== null);
+}
+
+/**
+ * Closes the Asaas links of orders that left "pending" by any path (paid, confirmed
+ * by the admin, rejected, replaced, cancelled, anonymized), so nobody pays an order
+ * twice. Runs after each paid webhook and every 5 minutes with the notifications job.
+ * Never throws; links that failed stay listed and are retried next time.
+ */
+export async function closeStaleLinks(config: AsaasConfig | null = asaasConfig(), service?: ReturnType<typeof serviceAsaas>, fetcher?: Fetch) {
+  if (!config) return 0; // Without Asaas: no database client, nothing to do.
+  try {
+    service ??= serviceAsaas();
+    const { linkIds } = await service.stale();
+    if (!linkIds.length) return 0;
+    const closed = await deactivatePaymentLinks(config, linkIds, fetcher);
+    if (closed.length) await service.closed(closed);
+    return closed.length;
+  } catch { return 0; }
 }
 
 /** Asaas sends the token configured in the webhook as the "asaas-access-token" header. */
@@ -98,7 +123,7 @@ export function parseEvent(value: unknown): AsaasEvent | null {
 }
 
 const noStore = { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' };
-type WebhookDeps = { config?: AsaasConfig | null; record?: (event: AsaasEvent) => Promise<AsaasEventResult>; deactivate?: (config: AsaasConfig, ids: string[]) => Promise<void>; afterPaid?: () => Promise<unknown> };
+type WebhookDeps = { config?: AsaasConfig | null; record?: (event: AsaasEvent) => Promise<AsaasEventResult>; closeLinks?: (config: AsaasConfig) => Promise<unknown>; afterPaid?: () => Promise<unknown> };
 /**
  * POST /api/webhooks/asaas. Asaas only counts HTTP 200 as delivered and pauses
  * the queue after 15 failures in a row, so: 401 only for a wrong token, 200 for
@@ -116,9 +141,9 @@ export async function asaasWebhookResponse(request: Request, deps: WebhookDeps =
   catch { console.error(JSON.stringify({ code: 'ASAAS_EVENT_NOT_RECORDED' })); return Response.json({ ok: false }, { status: 503, headers: noStore }); }
   if (result.outcome === 'paid') {
     // Close every link of the order and send the "pagamento confirmado" notice now (both best effort).
-    await Promise.allSettled([(deps.deactivate ?? deactivatePaymentLinks)(config!, result.linkIds ?? []), deps.afterPaid?.()]);
+    await Promise.allSettled([(deps.closeLinks ?? (c => closeStaleLinks(c)))(config!), deps.afterPaid?.()]);
   }
-  if (['paid_twice', 'needs_review', 'unknown_payment'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
+  if (['paid_twice', 'needs_review', 'unknown_payment', 'not_pending'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
   return Response.json({ ok: true }, { status: 200, headers: noStore });
 }
 
@@ -126,4 +151,6 @@ export type AsaasEventResult = { outcome: string; paymentId?: string; linkIds?: 
 export const serviceAsaas = (client: SupabaseClient = authAdminClient()) => ({
   attach: (body: { paymentId: string; linkId: string; url: string; method: 'boleto' | 'card' }) => rpc(client, 'studio_asaas', { p_action: 'checkout.attach', p_body: body }, true),
   event: (body: AsaasEvent) => rpc<AsaasEventResult>(client, 'studio_asaas', { p_action: 'event', p_body: body }, true),
+  stale: () => rpc<{ linkIds: string[] }>(client, 'studio_asaas', { p_action: 'links.stale', p_body: {} }, true),
+  closed: (linkIds: string[]) => rpc(client, 'studio_asaas', { p_action: 'links.closed', p_body: { linkIds } }, true),
 });
