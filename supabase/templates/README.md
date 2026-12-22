@@ -16,5 +16,8 @@ o conteúdo do arquivo inteiro no corpo (aba *Source*), depois **Save**.
 | Magic link | `magic_link.html` | Seu link de acesso · Studio Brenno Mancini |
 | Change email address | `email_change.html` | Confirme o novo e-mail · Studio Brenno Mancini |
 
-Os links usam `{{ .ConfirmationURL }}` (o mesmo do modelo padrão), então o fluxo de
-confirmação do app não muda.
+Cadastro, senha e convite usam `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=...`,
+a rota do app que confirma o link (ver `docs/SETUP.md`). Não troque por `{{ .ConfirmationURL }}`:
+o convite deixa de funcionar. O **Site URL** do Supabase precisa ser o endereço do app, sem `/` no fim.
+
+`magic_link.html` e `email_change.html` são opcionais: o app não usa esses dois fluxos hoje.

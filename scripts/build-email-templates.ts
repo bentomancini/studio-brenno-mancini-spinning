@@ -2,12 +2,16 @@
 //   npx tsx scripts/build-email-templates.ts
 // Saída em supabase/templates/*.html. Cole cada um em Supabase → Authentication →
 // Emails → Templates (assunto sugerido em supabase/templates/README.md).
-// {{ .ConfirmationURL }} etc. são variáveis do Supabase: ficam como estão.
+// {{ .SiteURL }}, {{ .TokenHash }} etc. são variáveis do Supabase: ficam como estão.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { EMAIL_STUDIO, emailHtml } from '../src/lib/email/layout';
 
 const origin = EMAIL_STUDIO.site;
+// Cadastro, senha e convite abrem /auth/confirm (docs/SETUP.md). O convite não funciona com
+// ConfirmationURL: não há PKCE de navegador e a rota exige token_hash + type.
+const confirmUrl = (type: 'signup' | 'recovery' | 'invite') => `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=${type}`;
+// Link mágico e troca de e-mail não são usados pelo app: ficam com o link padrão.
 const url = '{{ .ConfirmationURL }}';
 
 const templates: Record<string, Parameters<typeof emailHtml>[0]> = {
@@ -15,21 +19,21 @@ const templates: Record<string, Parameters<typeof emailHtml>[0]> = {
     origin, raw: true, eyebrow: 'Sua conta', title: 'Confirme seu e-mail', preheader: 'Falta só um passo para reservar suas aulas no Studio.',
     greeting: 'Que bom ter você no Studio!',
     paragraphs: ['Falta só um passo: confirme seu e-mail para entrar no app, escolher sua bike e reservar suas aulas.'],
-    button: { label: 'Confirmar meu e-mail', url }, showLink: true,
+    button: { label: 'Confirmar meu e-mail', url: confirmUrl('signup') }, showLink: true,
     note: 'Se você não criou uma conta no Studio Brenno Mancini, é só ignorar este e-mail.',
   },
   recovery: {
     origin, raw: true, eyebrow: 'Sua conta', title: 'Crie uma nova senha', preheader: 'Use o botão para criar uma nova senha no app do Studio.',
     greeting: 'Olá!',
     paragraphs: ['Recebemos um pedido para redefinir a senha da sua conta no Studio. Toque no botão abaixo para criar uma nova.'],
-    button: { label: 'Criar nova senha', url }, showLink: true,
+    button: { label: 'Criar nova senha', url: confirmUrl('recovery') }, showLink: true,
     note: 'O link vale por pouco tempo e funciona uma vez só. Se você não pediu, ignore este e-mail: sua senha continua a mesma.',
   },
   invite: {
     origin, raw: true, eyebrow: 'Convite', title: 'Seu acesso chegou', preheader: 'O Studio criou seu acesso ao app de reservas.',
     greeting: 'Olá!',
     paragraphs: ['O Studio Brenno Mancini criou seu acesso ao app. Por ele você reserva aulas, escolhe sua bike e acompanha seu plano.', 'Toque no botão para ativar sua conta e criar sua senha.'],
-    button: { label: 'Ativar minha conta', url }, showLink: true,
+    button: { label: 'Ativar minha conta', url: confirmUrl('invite') }, showLink: true,
     note: 'Se você não esperava este convite, é só ignorar este e-mail.',
   },
   magic_link: {
