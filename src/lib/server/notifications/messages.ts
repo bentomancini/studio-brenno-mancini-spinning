@@ -1,5 +1,5 @@
 import 'server-only';
-import { emailHtml, escapeHtml } from '@/lib/email/layout';
+import { emailHtml, escapeHtml, type EmailTone } from '@/lib/email/layout';
 
 /** Kinds buildMessage can write; sent to claim so the database hands out nothing else. */
 export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message'] as const;
@@ -50,13 +50,13 @@ export function relativeLabel(iso: string, zone: string, now: Date) {
 
 function firstName(name: string) { return name.trim().split(/\s+/)[0] || 'aluno'; }
 
-type Look = { title: string; eyebrow: string; facts?: [string, string][] };
+type Look = { title: string; eyebrow: string; tone?: EmailTone; facts?: [string, string][] };
 function html(origin: string, greeting: string, paragraphs: string[], button: { label: string; url: string }, footerNote: string | undefined, look: Look) {
-  return emailHtml({ origin, preheader: clip(paragraphs.join(' '), 140), title: look.title, eyebrow: look.eyebrow, greeting, paragraphs, facts: look.facts, button, note: footerNote });
+  return emailHtml({ origin, preheader: clip(paragraphs.join(' '), 140), title: look.title, eyebrow: look.eyebrow, tone: look.tone, greeting, paragraphs, facts: look.facts, button, note: footerNote });
 }
-/** Caixa de destaque dos avisos de aula: aula, quando e bike. */
+/** Caixa de destaque dos avisos de aula: quando (em destaque), aula e bike. */
 function classFacts(s: ClaimedSession, when: string, bike?: string | null): [string, string][] {
-  return [['Aula', s.title], ['Quando', when], ...(bike ? [['Bike', bike] as [string, string]] : [])];
+  return [['Quando', when.replace(/^./, c => c.toUpperCase())], ['Aula', s.title], ...(bike ? [['Bike', bike] as [string, string]] : [])];
 }
 function text(origin: string, greeting: string, paragraphs: string[], button: { label: string; url: string }, footerNote?: string) {
   return [greeting, '', ...paragraphs.flatMap(p => [p, '']), `${button.label}: ${button.url}`, '', '—', STUDIO.name,
@@ -86,13 +86,13 @@ function paymentMessage(item: ClaimedItem, origin: string, greeting: string): Me
     const body = sentences.join(' '); const title = courtesy ? 'Plano liberado' : 'Pagamento confirmado';
     return build(origin, greeting, [body, 'Já pode reservar suas aulas pela agenda do app.'], { label: 'Ver meu plano', url: `${origin}${url}` },
       `${title}: ${pay.planName}`, { title, body, url }, undefined,
-      { title, eyebrow: 'Seu plano', facts: [['Plano', pay.planName], ...(until ? [['Ativo até', until] as [string, string]] : []), ...(credits !== null ? [['Saldo', classes(credits)] as [string, string]] : [])] });
+      { title, eyebrow: 'Seu plano', tone: 'success', facts: [['Plano', pay.planName], ...(until ? [['Ativo até', until] as [string, string]] : []), ...(credits !== null ? [['Saldo', classes(credits)] as [string, string]] : [])] });
   }
   const left = pay.kind === 'credits' && pay.creditsLeft !== null ? ` (${classes(pay.creditsLeft, ' restante')})` : '';
   const body = `Seu plano ${pay.planName} vence em ${until ?? 'breve'}${left}. Renove pelo app para não ficar sem aulas.`;
   return build(origin, greeting, [body], { label: 'Renovar plano', url: `${origin}${url}` },
     `Seu plano ${pay.planName} vence em ${until ?? 'breve'}`, { title: 'Plano vencendo', body, url }, REMINDER_NOTE,
-    { title: 'Seu plano está vencendo', eyebrow: 'Seu plano', facts: [['Plano', pay.planName], ['Vence em', until ?? 'breve'], ...(left ? [['Saldo', classes(pay.creditsLeft!, ' restante')] as [string, string]] : [])] });
+    { title: 'Seu plano está vencendo', eyebrow: 'Seu plano', tone: 'warning', facts: [['Plano', pay.planName], ['Vence em', until ?? 'breve'], ...(left ? [['Saldo', classes(pay.creditsLeft!, ' restante')] as [string, string]] : [])] });
 }
 
 export function buildMessage(item: ClaimedItem, origin: string, now = new Date()): Message {
@@ -106,7 +106,7 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
     const url = `/aluno/aulas/${s.id}`;
     return build(origin, greeting, [body], { label: 'Reservar agora', url: `${origin}${url}` }, `Abriu vaga: ${s.title} (${when})`,
       { title: 'Abriu vaga!', body, url }, 'Você recebeu este aviso porque entrou na lista de espera desta aula.',
-      { title: 'Abriu vaga!', eyebrow: 'Lista de espera', facts: classFacts(s, when) });
+      { title: 'Abriu vaga!', eyebrow: 'Lista de espera', tone: 'success', facts: classFacts(s, when) });
   }
   if (item.kind === 'class_message') {
     const when = dateTimeLabel(s.startsAt, s.timezone);
@@ -127,7 +127,7 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
     const url = '/aluno/reservas'; const button = { label: 'Ver minhas reservas', url: `${origin}${url}` };
     const paragraphs = [body, 'Se quiser, escolha outro horário na agenda.'];
     return build(origin, greeting, paragraphs, button, `Aula cancelada: ${s.title} (${when})`, { title: 'Aula cancelada', body, url }, undefined,
-      { title: 'Aula cancelada', eyebrow: 'Sua aula', facts: classFacts(s, when, item.bikeLabel) });
+      { title: 'Aula cancelada', eyebrow: 'Sua aula', tone: 'danger', facts: classFacts(s, when, item.bikeLabel) });
   }
   if (item.kind !== 'class_reminder') throw new Error('unknown notice kind');
   const when = relativeLabel(s.startsAt, s.timezone, now);
@@ -140,5 +140,5 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
   const body = sentences.join(' ');
   const url = `/aluno/aulas/${s.id}`; const button = { label: 'Ver aula', url: `${origin}${url}` };
   return build(origin, greeting, [body], button, `Lembrete: ${s.title} ${when}`, { title: 'Lembrete de aula', body, url }, REMINDER_NOTE,
-    { title: 'Bora pedalar!', eyebrow: 'Lembrete de aula', facts: classFacts(s, when.replace(/^./, c => c.toUpperCase()), item.bikeLabel) });
+    { title: 'Bora pedalar!', eyebrow: 'Lembrete de aula', facts: classFacts(s, when, item.bikeLabel) });
 }
