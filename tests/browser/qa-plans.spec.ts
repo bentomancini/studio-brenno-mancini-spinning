@@ -19,7 +19,7 @@ test('pacote de 5 aulas: créditos acabam, aula fora da validade é recusada, ca
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE);
   try {
     await admin.page.goto('/admin'); await student.page.goto('/aluno');
-    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna', requirePlan: true });
+    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra', requirePlan: true });
     await buyAndConfirm(student.page, admin.page, 'Pacote 5 aulas');
     const sessions = [];
     for (let day = 1; day <= 6; day++) sessions.push(await createSession(admin.page, state, { title: `TEST · QA crédito ${day}`, startsAt: daysFromNow(day, 6), bikeIds: [state.bikeIds[2]] }));
@@ -49,7 +49,7 @@ test('mensal ilimitado: reserva só até a véspera da aula (PLAN_PREVIOUS_DAY)'
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE);
   try {
     await admin.page.goto('/admin'); await student.page.goto('/aluno');
-    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna', requirePlan: true });
+    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra', requirePlan: true });
     await buyAndConfirm(student.page, admin.page, 'Mensal ilimitado');
     const today = new Date(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now)}T23:30:00-03:00`);
     const sameDay = await createSession(admin.page, state, { title: 'TEST · QA hoje à noite', startsAt: today, minutes: 25, bikeIds: [state.bikeIds[2]] });

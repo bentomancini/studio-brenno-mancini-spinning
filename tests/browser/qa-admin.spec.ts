@@ -18,7 +18,7 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
       const admin = await signedIn(browser, 'admin', viewport); const student = await signedIn(browser, 'student', MOBILE);
       try {
         const page = admin.page; await page.goto('/admin');
-        await setBilling(page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna' });
+        await setBilling(page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
         await student.page.goto('/aluno/planos');
         const plans = (await json(await student.page.request.get('/api/v1/me/billing'))).data;
         if (!plans.membership.pending) await json(await student.page.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(student.page), data: { planId: plans.plans[1].id } }));
@@ -199,7 +199,7 @@ test.describe('admin · pagamentos e políticas', () => {
     const admin = await signedIn(browser, 'admin', MOBILE); const student = await signedIn(browser, 'student', MOBILE);
     try {
       const page = admin.page; await page.goto('/admin');
-      await setBilling(page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna' });
+      await setBilling(page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
       await student.page.goto('/aluno/planos');
       const billing = (await json(await student.page.request.get('/api/v1/me/billing'))).data;
       const pending = billing.membership.pending ?? (await json(await student.page.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(student.page), data: { planId: billing.plans[1].id } }))).data;

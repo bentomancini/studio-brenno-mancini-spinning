@@ -62,7 +62,7 @@ test('sessão expirada no meio do uso leva a /entrar?returnTo da página atual',
 test('duplo clique em "Escolher plano" gera um único pedido Pix', async ({ browser }) => {
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE);
   try {
-    await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna' });
+    await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
     const page = student.page; await page.goto('/aluno/planos');
     const posts: string[] = []; page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/me/billing/checkout')) posts.push(request.url()); });
     await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 10 aulas', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).dblclick();

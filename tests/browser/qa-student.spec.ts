@@ -225,7 +225,7 @@ test.describe('aluno · Pix e plano', () => {
     const student = await signedIn(browser, 'student', MOBILE, { permissions: ['clipboard-read', 'clipboard-write'] });
     try {
       await admin.page.goto('/admin');
-      await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna', requirePlan: false });
+      await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra', requirePlan: false });
       const page = student.page; await page.goto('/aluno/planos');
       const pack10 = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 10 aulas', exact: true }) });
       await pack10.getByRole('button', { name: 'Escolher plano' }).click();
@@ -274,7 +274,7 @@ test.describe('aluno · Pix e plano', () => {
   test('Pix: cancelar pedido pede confirmação antes (pode já ter pago)', async ({ browser }, info) => {
     test.fail(true, 'BUG QA-PIX-1: cancelar pedido Pix não pede confirmação');
     const admin = await signedIn(browser, 'admin'); await admin.page.goto('/admin');
-    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Jaguariuna' }); await admin.close();
+    await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' }); await admin.close();
     const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
     try {
       await page.goto('/aluno/planos');

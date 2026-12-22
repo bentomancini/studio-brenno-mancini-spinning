@@ -38,7 +38,7 @@ test('regras usam os números de public/info e caem para os valores de produçã
     await expect(page).toHaveURL(/\/privacidade$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Política de Privacidade' })).toBeVisible();
     await expect(page.getByText('Versão de 11/12/2026')).toBeVisible();
-    await expect(page.getByText(/O controlador dos dados é Brenno Mancini — Studio Brenno Mancini, Jaguariúna-SP\./)).toBeVisible();
+    await expect(page.getByText(/O controlador dos dados é Brenno Mancini — Studio Brenno Mancini, Holambra-SP\./)).toBeVisible();
     for (const text of ['Supabase — banco de dados e login.', 'Vercel — hospedagem do site e do app.', 'Brevo — envio de e-mails.']) await expect(page.getByText(text)).toBeVisible();
     await expect(page.getByText(/podem armazenar dados fora do Brasil/)).toBeVisible();
     await expect(page.getByText(/por até 5 anos/)).toBeVisible();

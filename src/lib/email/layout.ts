@@ -5,7 +5,7 @@
 
 export const EMAIL_STUDIO = {
   name: 'Studio Brenno Mancini',
-  city: 'Jaguariúna-SP',
+  city: 'Holambra-SP',
   site: 'https://studio-brenno-mancini-spinning.vercel.app',
   whatsappLabel: '(19) 99838-1528', whatsappUrl: 'https://wa.me/5519998381528',
   instagramLabel: '@brennomancini', instagramUrl: 'https://www.instagram.com/brennomancini',

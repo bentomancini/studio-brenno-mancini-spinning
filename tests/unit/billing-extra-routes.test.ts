@@ -142,7 +142,7 @@ describe('public info', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('public, max-age=60');
     const json = await response.json();
-    expect(json.data).toEqual({ studio: { name: 'Studio Brenno Mancini', city: 'Jaguariúna-SP', whatsapp: '5519998381528', instagram: 'brennomancini' },
+    expect(json.data).toEqual({ studio: { name: 'Studio Brenno Mancini', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini' },
       policies: { requirePlan: true }, plans: [{ id: 'p' }], nextClasses: [] });
     expect(json.requestId).toEqual(expect.any(String));
     expect(rpc).toHaveBeenCalledWith('studio_public_info');
