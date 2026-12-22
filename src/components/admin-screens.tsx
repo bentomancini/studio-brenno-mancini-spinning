@@ -196,6 +196,17 @@ function CreateSessionEditor({ onClose, onSaved }: Pick<SessionEditorProps, 'onC
   const [values, setValues] = useState({ title: '', instructorId: '', startDate: '', startTime: '', endTime: '', untilDate: '', capacity: '', bikeMode: '', status: 'draft' });
   const [repeat, setRepeat] = useState(false);
   const [bikeIds, setBikeIds] = useState<string[]>([]);
+  // Aula nova já vem com a sala inteira (todas as bikes ativas, inclusive a quebrada,
+  // que aparece riscada para o aluno) e vagas = bikes reserváveis. Uma vez só.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (prefilled.current || !bikes.data) return;
+    prefilled.current = true;
+    const active = bikes.data.filter(item => !item.archivedAt);
+    setBikeIds(active.map(item => item.id));
+    const bookable = active.filter(item => !item.unavailable).length;
+    if (bookable) setValues(previous => previous.capacity ? previous : { ...previous, capacity: String(bookable) });
+  }, [bikes.data]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
