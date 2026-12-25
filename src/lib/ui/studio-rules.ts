@@ -42,8 +42,8 @@ export function studioRules(policies: PublicPolicies = PRODUCTION_POLICIES): Rul
   ];
   if (limit != null) rules.push({ id: 'limite', title: 'Reservas ao mesmo tempo', text: `Você pode ter até ${limit} ${limit === 1 ? 'reserva ativa' : 'reservas ativas'} ao mesmo tempo. Depois que uma aula passa, você pode reservar outra.` });
   rules.push({ id: 'plano', title: 'Plano', text: policies.requirePlan
-    ? 'Para reservar, você precisa de um plano ativo: um pacote de aulas ou o mensal. O plano é liberado depois que o Studio confirma o pagamento.'
-    : 'Você escolhe um pacote de aulas ou o mensal na aba Planos. O plano é liberado depois que o Studio confirma o pagamento.' });
+    ? 'Para reservar, você precisa de um plano ativo: um pacote de aulas ou o mensal. O plano é liberado depois que o pagamento é confirmado.'
+    : 'Você escolhe um pacote de aulas ou o mensal na aba Planos. O plano é liberado depois que o pagamento é confirmado.' });
   rules.push(
     { id: 'falta', title: 'Falta sem cancelar', text: 'Se você reservou e não veio sem cancelar no prazo, a aula é descontada do seu pacote.' },
     { id: 'studio-cancelou', title: 'Aula cancelada pelo Studio', text: 'Se o Studio cancelar uma aula, avisamos você e a aula volta para o seu pacote.' },

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState, type FormEvent } from 'react';
-import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { calendarDaysUntil, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useUnsavedChanges } from '@/lib/ui/hooks';
@@ -9,7 +9,7 @@ import { formatCents, pixPayload } from '@/lib/pix';
 import { studioWhatsappLink } from '@/lib/ui/studio-info';
 import type { PageResult } from '@/lib/ui/types';
 import { Button, Empty, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice, PageHeading, Pager } from './ui';
-import { usePrivateApi } from './private-actor';
+import { useActorStatus, usePrivateApi } from './private-actor';
 import product from './product.module.css';
 import v2 from './v2.module.css';
 import styles from './billing.module.css';
@@ -88,8 +88,28 @@ function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
   </Link>;
 }
 
-function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; onCancel: () => void; busy: boolean }) {
-  const payload = pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
+// Automatic Pix (Asaas): one code per order; the webhook frees the plan. 'loading' until we
+// know which code to show (never swap a code the student may have copied); null = manual Pix.
+function useAutoPix(pending: PaymentDTO | null | undefined, config: { data?: AsaasConfigDTO; error?: unknown }): string | 'loading' | null {
+  const privateApi = usePrivateApi(); const verified = useActorStatus() === 'verified';
+  const [result, setResult] = useState<{ id: string; payload: string | null } | null>(null); const asked = useRef<string | null>(null);
+  const enabled = config.data?.pixAuto ?? false; const id = pending?.id; const known = pending?.checkoutLinks?.pix;
+  useEffect(() => {
+    if (!enabled || !verified || !id || known || asked.current === id) return;
+    asked.current = id;
+    // If Asaas is unavailable the student can still pay: the manual Pix takes over for this visit.
+    privateApi.request<AsaasPixDTO>('me/billing/asaas-pix', { method: 'POST', body: {} }).then(({ payload }) => setResult({ id, payload }), () => setResult({ id, payload: null }));
+  }, [enabled, verified, id, known, privateApi]);
+  if (!id) return null;
+  if (!config.data) return config.error === undefined ? 'loading' : null;
+  if (!enabled) return null;
+  // The answer of this visit wins, so a code on the screen never changes under the student.
+  return result?.id === id ? result.payload : known ?? 'loading';
+}
+
+function PixCheckout({ payment, pix, auto, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; auto: string | 'loading' | null; onCancel: () => void; busy: boolean }) {
+  const automatic = !!auto && auto !== 'loading';
+  const payload = automatic ? auto : pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
   const [qr, setQr] = useState<string>(); const [copied, setCopied] = useState(false); const [copyFailed, setCopyFailed] = useState(false);
   const receipt = studioWhatsappLink(`Olá! Paguei o Pix ${payment.reference} do plano ${payment.planName}.`);
   // The QR is for paying from another device: open on computers, folded on phones.
@@ -108,24 +128,25 @@ function PixCheckout({ payment, pix, onCancel, busy }: { payment: PaymentDTO; pi
   }
   return <section className={styles.checkout} aria-labelledby="pix-title">
     <div className={styles.checkoutHead}><div><h2 id="pix-title">Pague com Pix</h2><p>{payment.planName} · {planSummary(payment)}</p></div><div className={styles.amountBox}>{payment.listPriceCents > payment.amountCents && <s className={styles.listPrice}>{formatCents(payment.listPriceCents)}</s>}<strong className={styles.amount}>{formatCents(payment.amountCents)}</strong></div></div>
-    {!payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
+    {auto === 'loading' ? <Loading label="Gerando seu código Pix…" /> : !payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
       <Button actorExempt className={`full ${styles.copyButton}`} onClick={copy}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Código copiado' : 'Copiar código Pix'}</Button>
       <p className={`hint ${styles.copyStatus}`} role="status">{copied ? 'Pronto! Agora cole o código no app do seu banco.' : copyFailed ? 'Não foi possível copiar. Toque no código abaixo, selecione tudo e copie.' : ''}</p>
       <ol>
         <li>Toque em <strong>Copiar código Pix</strong>.</li>
         <li>No app do seu banco, escolha <strong>Pix → Pix Copia e Cola</strong> e cole o código.</li>
-        <li>Confira o recebedor, <strong>{pix.name}</strong>, e o valor de <strong>{formatCents(payment.amountCents)}</strong>, e confirme.</li>
-        <li>O Studio confere o Pix e libera seu plano. Você verá <strong>“Plano ativo”</strong> nesta tela.</li>
+        <li>{automatic ? <>Confira o valor de <strong>{formatCents(payment.amountCents)}</strong></> : <>Confira o recebedor, <strong>{pix.name}</strong>, e o valor de <strong>{formatCents(payment.amountCents)}</strong></>}, e confirme.</li>
+        <li>{automatic ? <>Pronto! Seu plano é <strong>liberado sozinho</strong> em instantes, sem enviar comprovante.</> : <>O Studio confere o Pix e libera seu plano. Você verá <strong>“Plano ativo”</strong> nesta tela.</>}</li>
       </ol>
-      {receipt && <a className={`button secondary full ${styles.receiptButton}`} href={receipt} target="_blank" rel="noopener noreferrer"><Icon name="message" />Enviar comprovante pelo WhatsApp</a>}
-      <p className="hint">O código <span className="number">{payment.reference}</span> aparece na descrição do Pix e ajuda o Studio a achar seu pagamento.</p>
+      {automatic && <p className={`hint ${styles.waiting}`} role="status">Aguardando o pagamento. Esta tela se atualiza sozinha.</p>}
+      {!automatic && receipt && <a className={`button secondary full ${styles.receiptButton}`} href={receipt} target="_blank" rel="noopener noreferrer"><Icon name="message" />Enviar comprovante pelo WhatsApp</a>}
+      {!automatic && <p className="hint">O código <span className="number">{payment.reference}</span> aparece na descrição do Pix e ajuda o Studio a achar seu pagamento.</p>}
       <details className={styles.qrDetails} open={showQr} onToggle={event => setShowQr(event.currentTarget.open)}>
         <summary>{showQr ? 'Esconder QR Code' : 'Mostrar QR Code (para pagar por outro aparelho)'}</summary>
         <div className={styles.checkoutBody}>
           <div className={styles.qr}>{qr ? (
             // A locally generated data: URL; next/image cannot optimize it.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={qr} alt={`QR Code Pix de ${formatCents(payment.amountCents)} para ${pix.name}`} width={240} height={240} />
+            <img src={qr} alt={`QR Code Pix de ${formatCents(payment.amountCents)}${automatic ? '' : ` para ${pix.name}`}`} width={240} height={240} />
           ) : <Loading label="Gerando QR Code…" />}</div>
           <div className={styles.codeBox}>
             <p className="hint">No outro aparelho, abra o app do banco e escolha <strong>Pix → Ler QR Code</strong>.</p>
@@ -170,7 +191,22 @@ export function StudentPlans() {
   useEffect(() => { if (new URLSearchParams(window.location.search).get('pagamento') === 'asaas') setReturned(true); }, []);
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>(); const [confirmPlan, setConfirmPlan] = useState<PlanDTO | null>(null);
   const [justCreated, setJustCreated] = useState(false);
-  const data = resource.data;
+  const data = resource.data; const { reload } = resource;
+  const auto = useAutoPix(data?.membership.pending, asaas); const waiting = !!auto && auto !== 'loading';
+  // The webhook frees the plan: look for it while the order is open and the screen is visible.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, reload]);
+  // The order this visit was waiting for has just been paid: say so at the top.
+  const awaited = useRef<string | null>(null); const [paidPlan, setPaidPlan] = useState<string | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const open = data.membership.pending?.id ?? null; const paid = awaited.current && awaited.current !== open ? data.payments.find(payment => payment.id === awaited.current && payment.status === 'paid') : undefined;
+    if (paid) { setPaidPlan(paid.planName); window.scrollTo({ top: 0 }); } else if (open) setPaidPlan(null);
+    awaited.current = open;
+  }, [data]);
   // The plan buttons sit below the Pix panel: bring the new order into view.
   const pendingId = data?.membership.pending?.id;
   useEffect(() => {
@@ -195,11 +231,12 @@ export function StudentPlans() {
     <PageHeading title="Planos" description="Escolha seu plano e pague por Pix, direto para o Studio." />
     {resource.error !== undefined && <ErrorState error={resource.error} retry={resource.reload} />}
     {error !== undefined && <ErrorState error={error} />}
+    {paidPlan && <Notice tone="success"><strong>Pagamento confirmado!</strong> Seu plano {paidPlan} já está ativo. <Link href="/aluno/agenda">Reservar uma aula</Link></Notice>}
     <section className={`${styles.current} ${membership.status === 'active' ? styles.currentActive : ''}`} aria-label="Seu plano atual">
       <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
       {membership.status !== 'active' ? pending ? <>
         <h2 className={styles.pendingTitle}>Pedido aberto — {pending.planName}, {formatCents(pending.amountCents)}</h2>
-        <p>{asaas.data?.enabled ? 'Falta pagar: use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Falta pagar: use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
+        <p>{waiting ? 'Falta pagar: use o Pix abaixo. Assim que o pagamento cair, seu plano é liberado sozinho.' : asaas.data?.enabled ? 'Falta pagar: use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Falta pagar: use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
       </> : <>
         <h2>{membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
         <p>{membership.status === 'expired' && membership.lastExpiredAt ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt)}.` : membership.status === 'expired' ? 'Suas aulas do pacote acabaram.' : 'Escolha um dos planos abaixo para começar.'}</p>
@@ -211,7 +248,7 @@ export function StudentPlans() {
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
     {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
-    {pending && <PixCheckout payment={pending} pix={pix} busy={busy === pending.id} onCancel={() => cancel(pending)} />}
+    {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} busy={busy === pending.id} onCancel={() => cancel(pending)} />}
     {pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <section style={{ marginTop: 36 }}>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
@@ -232,7 +269,7 @@ export function StudentPlans() {
       <div className={product.sectionHeading}><h2>Histórico de pagamentos</h2></div>
       <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} aulas restantes{Date.parse(payment.expiresAt!) <= Date.now() ? ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
     </section>}
-    {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => setConfirmPlan(null)} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação do Studio.</p><div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmPlan(null)}>Manter pedido atual</Button></div></Modal>}
+    {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => setConfirmPlan(null)} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação.</p><div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmPlan(null)}>Manter pedido atual</Button></div></Modal>}
   </>;
 }
 
@@ -371,9 +408,10 @@ function SettingsPanel() {
   const turningOn = values.requirePlan && !data.billing.requirePlan;
   return <>
     {saved && <Notice tone="success">{saved}</Notice>}
+    <AutoPixStatus />
     <form className={`form-stack ${styles.settingsForm}`} onSubmit={save} noValidate>
-      <h2>Recebedor do Pix</h2>
-      <p className="muted">Os alunos pagam direto para esta chave. O nome e a cidade aparecem no app do banco de quem paga.</p>
+      <h2>Recebedor do Pix manual</h2>
+      <p className="muted">Usado quando o Pix automático está desligado ou fora do ar. Os alunos pagam direto para esta chave. O nome e a cidade aparecem no app do banco de quem paga.</p>
       <Field label="Chave Pix" maxLength={77} value={values.pixKey} onChange={event => setValues({ ...values, pixKey: event.target.value })} error={errors.pixKey} hint="E-mail, CPF/CNPJ só com números, telefone +55DDDNÚMERO ou chave aleatória." />
       <div className="form-grid"><Field label="Nome do recebedor" maxLength={25} value={values.pixName} onChange={event => setValues({ ...values, pixName: event.target.value })} error={errors.pixName} hint="Até 25 caracteres." /><Field label="Cidade" maxLength={15} value={values.pixCity} onChange={event => setValues({ ...values, pixCity: event.target.value })} error={errors.pixCity} hint="Até 15 caracteres." /></div>
       <h2 style={{ marginTop: 16 }}>Bloqueio de reservas</h2>
@@ -391,6 +429,22 @@ function SettingsPanel() {
     </section>
     {editor && <PlanEditor plan={editor} onClose={() => setEditor(null)} onSaved={() => { setEditor(null); setSaved('Plano salvo.'); resource.reload(); }} />}
   </>;
+}
+
+// Automatic Pix: on or off, and what is missing, in plain words.
+const autoPixText: Record<Exclude<AsaasPixStatusDTO['status'], 'ready'>, string> = {
+  off: 'O Asaas ainda não está conectado ao site.',
+  no_webhook: 'Falta configurar o aviso de pagamento (webhook) do Asaas no site.',
+  sandbox: 'O site está usando a chave de teste do Asaas. Troque pela chave da conta real.',
+  no_key: 'A conta do Asaas ainda não tem uma chave Pix ativa. Crie uma chave aleatória no Asaas, em Pix → Minhas chaves.',
+  unavailable: 'O Asaas não respondeu ou recusou a chave de acesso. Tente de novo em instantes; se continuar, confira a chave e as permissões de Pix.',
+  no_database: 'Falta aplicar a atualização do Pix automático no banco de dados.',
+};
+function AutoPixStatus() {
+  const { data, error, reload } = useResource<AsaasPixStatusDTO>('admin/billing/asaas-pix');
+  if (!data) return error !== undefined ? <ErrorState error={error} retry={reload} /> : null;
+  return data.status === 'ready' ? <Notice tone="success"><strong>Pix automático ligado.</strong> O plano é liberado sozinho quando o Pix cai no Asaas.</Notice>
+    : <Notice tone="warning"><strong>Pix automático desligado.</strong> {autoPixText[data.status]} Enquanto isso, você confirma cada Pix.</Notice>;
 }
 
 // Boleto e cartão (Asaas): maximum card installments. Boleto is always single payment.

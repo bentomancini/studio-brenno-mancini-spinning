@@ -25,7 +25,8 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | GET `/reservations/:id` | somente própria; ID de outro aluno retorna 404 |
 | GET `/me/operations/:key` | somente operações do ator; `not_observed` ou resultado original + recurso atual |
 | GET `/me/notifications` | `NotificationPrefsDTO` `{emailReminders, pushSubscriptions}` |
-| GET `/me/billing/asaas` | `{enabled, cardMaxInstallments}`: boleto/cartão disponível e parcelamento máximo |
+| GET `/me/billing/asaas` | `{enabled, pixAuto, cardMaxInstallments}`: boleto/cartão disponível, Pix automático e parcelamento máximo |
+| POST `/me/billing/asaas-pix` | corpo vazio + `X-Expected-Actor` → `{payload}`: código Pix do Asaas para o pedido pendente do próprio aluno (reaproveita o que já existe; não cria nem troca pedido). 409 sem pedido, 503 desligado, 502 Asaas fora: a tela usa o Pix manual |
 | POST `/me/billing/asaas-checkout` | `{planId, method:'boleto'|'card'}` + `X-Expected-Actor` → `{url}` da página de pagamento do Asaas (reaproveita o link da mesma forma do pedido pendente) |
 | PATCH `/me/notifications` | `{emailReminders:boolean}` + `X-Expected-Actor`; desliga só **lembretes** por e-mail (aviso de aula cancelada sempre vai) |
 | POST `/me/notifications/push` | `PushSubscriptionInput` = `PushSubscription.toJSON()` (`{endpoint, expirationTime?, keys:{p256dh,auth}}`) + `X-Expected-Actor`; só endpoints de serviços push de navegador (FCM, Mozilla, WNS, Apple). Idempotente; máx. 10 por usuário (o mais antigo sai); o endpoint passa a pertencer a quem estiver logado no aparelho. Retorna `NotificationPrefsDTO` |
@@ -85,6 +86,7 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite |
 | Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel |
 | Parcelamento | GET/PATCH `/admin/billing/installments` `{cardMaxInstallments: 1..12}` (cartão pelo Asaas) |
+| Pix automático | GET `/admin/billing/asaas-pix` `{status}`: `ready` ou o que falta (`off`, `no_webhook`, `sandbox`, `no_key`, `unavailable`, `no_database`) |
 | Webhook Asaas | POST `/api/webhooks/asaas` (fora de `/api/v1`), header `asaas-access-token` = `ASAAS_WEBHOOK_TOKEN`; 200 para todo evento entendido ou ignorado, 401 token errado, 503 se não gravou |
 | Bicicletas | CRUD `/admin/bikes[/:id]`; `{label}`, restore opcional. PATCH `/admin/bikes/:id` com `{unavailable:boolean}` + `If-Match` marca/libera a bike para reserva (`studio_bike_availability`) |
 | Aulas | CRUD `/admin/sessions[/:id]`; `{title,instructorId,startsAt,endsAt,timezone,capacity,bikeMode,bikeIds,status?}`; PATCH parcial |

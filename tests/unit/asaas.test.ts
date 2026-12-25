@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { asaasConfig, asaasWebhookResponse, closeStaleLinks, createPaymentLink, deactivatePaymentLinks, parseEvent, paymentLinkBody, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
+import { asaasConfig, asaasWebhookResponse, closeStaleLinks, createPaymentLink, createPixCode, deactivatePaymentLinks, parseEvent, paymentLinkBody, pixAutoEnabled, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
 
 const SANDBOX = '$aact_hmlg_000000000000000000000000000000';
 const TOKEN = 'webhook-token-for-tests-0123456789abcdef';
@@ -62,6 +62,38 @@ describe('payment link', () => {
   });
 });
 
+describe('automatic Pix', () => {
+  const payload = '00020126580014br.gov.bcb.pix0136a9fe43bc-164d-44d1-91c2-2f9b4d6956e95204000053039865406279.905802BR6304E62B';
+  const provider = (keys: unknown[], code: unknown = { id: 'STUDIO001ASA', payload }) => vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async url => Response.json(url.includes('/pix/addressKeys') ? { data: keys } : code));
+  test('needs the webhook; a sandbox key never shows a Pix code in production', () => {
+    expect(pixAutoEnabled(config, 'test')).toBe(true);
+    expect(pixAutoEnabled(config, 'production')).toBe(false);
+    expect(pixAutoEnabled({ ...config, sandbox: false }, 'production')).toBe(true);
+    expect(pixAutoEnabled({ ...config, webhookToken: null }, 'test')).toBe(false);
+    expect(pixAutoEnabled(null, 'test')).toBe(false);
+  });
+  test('creates a single-use code with the order value, on the random key', async () => {
+    const fetcher = provider([{ key: '12345678901', type: 'CPF', status: 'ACTIVE' }, { key: 'old', type: 'EVP', status: 'DELETED' }, { key: 'evp-key', type: 'EVP', status: 'ACTIVE' }]);
+    expect(await createPixCode(config, { amountCents: 27990, reference: 'SBMABC123456DEF' }, fetcher as unknown as typeof fetch)).toEqual({ id: 'STUDIO001ASA', payload });
+    const [url, init] = fetcher.mock.calls[1];
+    expect(url).toBe('https://api-sandbox.asaas.com/v3/pix/qrCodes/static');
+    expect(JSON.parse(String(init?.body))).toEqual({ addressKey: 'evp-key', description: 'SBMABC123456DEF', value: 279.9, format: 'PAYLOAD', allowsMultiplePayments: false, externalReference: 'SBMABC123456DEF' });
+  });
+  test('no Pix key in the account or a strange answer: an error, never a broken code', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const input = { amountCents: 27990, reference: 'SBMABC123456DEF' };
+    await expect(createPixCode(config, input, provider([]) as unknown as typeof fetch)).rejects.toMatchObject({ status: 503, code: 'PAYMENT_PROVIDER_UNCONFIGURED' });
+    await expect(createPixCode(config, input, provider([{ key: 'k', type: 'EVP' }], { id: 'x', payload: 'nope' }) as unknown as typeof fetch)).rejects.toMatchObject({ status: 502 });
+  });
+  test('closing: Pix codes are deleted at their own address; an already used one (400) counts as closed', async () => {
+    const service = { stale: vi.fn(async () => ({ linkIds: ['lnk_ok'], pixIds: ['qr_ok', 'qr_used', 'qr_down'] })), closed: vi.fn(async () => ({ ok: true })) };
+    const fetcher = vi.fn(async (url: string) => new Response(null, { status: url.endsWith('qr_used') ? 400 : url.endsWith('qr_down') ? 500 : 200 }));
+    expect(await closeStaleLinks(config, service as never, fetcher as unknown as typeof fetch)).toBe(3);
+    expect(service.closed).toHaveBeenCalledWith(['lnk_ok', 'qr_ok', 'qr_used']);
+    expect(fetcher.mock.calls.map(call => call[0])).toContain('https://api-sandbox.asaas.com/v3/pix/qrCodes/static/qr_ok');
+  });
+});
+
 describe('webhook', () => {
   test('token check: missing/wrong → unauthorized; no token configured → unconfigured', () => {
     expect(webhookAuthorized(hook({}), config)).toBe('ok');
@@ -71,7 +103,8 @@ describe('webhook', () => {
     expect(webhookAuthorized(hook({}), null)).toBe('unconfigured');
   });
   test('parser keeps only known fields and tolerates new ones', () => {
-    expect(parseEvent(paidEvent)).toEqual({ id: 'evt_1', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_1', paymentLink: 'lnk_1', externalReference: 'SBMABC123456DEF', billingType: 'CREDIT_CARD', installment: null } });
+    expect(parseEvent(paidEvent)).toEqual({ id: 'evt_1', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_1', paymentLink: 'lnk_1', pixQrCodeId: null, externalReference: 'SBMABC123456DEF', billingType: 'CREDIT_CARD', installment: null, value: 279.9 } });
+    expect(parseEvent({ id: 'evt_2', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_2', pixQrCodeId: 'STUDIO001ASA', billingType: 'PIX', value: '279.9' } })?.payment).toMatchObject({ paymentLink: null, pixQrCodeId: 'STUDIO001ASA', value: null });
     expect(parseEvent({ event: 'PAYMENT_CONFIRMED' })).toBeNull();
     expect(parseEvent('x')).toBeNull();
   });

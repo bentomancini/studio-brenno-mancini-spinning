@@ -14,7 +14,7 @@ import { CancelDialog, InstructorSpot, ReservationRow, Schedule } from './studen
 import { useOperations } from './operations';
 import { usePrivateApi } from './private-actor';
 import { MembershipBadge } from './billing-screens';
-import type { AdminPaymentDTO, StudentMembershipDTO } from '@/contracts';
+import type { AdminPaymentDTO, AsaasConfigDTO, StudentMembershipDTO } from '@/contracts';
 import styles from './product.module.css';
 import { ClassTools } from './class-tools';
 
@@ -24,6 +24,7 @@ export function AdminHome() {
   useEffect(() => { const now = Date.now(); setRange({ from: new Date(now - 2 * 3600000).toISOString(), to: new Date(now + 30 * 86400000).toISOString() }); }, []);
   const upcoming = useResource<PageResult<SessionDTO>>(range ? `admin/sessions?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : null);
   const pending = useResource<PageResult<AdminPaymentDTO>>('admin/payments?status=pending&limit=100');
+  const autoPix = useResource<AsaasConfigDTO>('me/billing/asaas').data?.pixAuto ?? false;
   const settings = useResource<Settings>('admin/settings');
   const [reserve, setReserve] = useState(false);
   const students = useResource<Student[]>(reserve ? 'admin/students' : null, allPages);
@@ -33,7 +34,7 @@ export function AdminHome() {
   const later = classes.filter(session => session !== next).slice(0, 5);
   const pendingCount = pending.data?.items.length ?? 0;
   return <><PageHeading title="Visão geral" description="O que precisa da sua atenção."><Link href="/admin/aulas/nova" className="button">Criar aula</Link></PageHeading>
-    {pendingCount > 0 && <Link href="/admin/pagamentos" className={styles.attentionCard}><span className={styles.attentionIcon} aria-hidden="true"><Icon name="card" size={24} /></span><span><strong>{pendingCount} Pix aguardando confirmação</strong><span>Confira no extrato e libere o plano dos alunos.</span></span><span className={styles.attentionCta}>Conferir<Icon name="arrow" /></span></Link>}
+    {pendingCount > 0 && <Link href="/admin/pagamentos" className={styles.attentionCard}><span className={styles.attentionIcon} aria-hidden="true"><Icon name="card" size={24} /></span><span>{autoPix ? <><strong>{pendingCount} {pendingCount === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento</strong><span>O plano é liberado sozinho quando o aluno paga.</span></> : <><strong>{pendingCount} Pix aguardando confirmação</strong><span>Confira no extrato e libere o plano dos alunos.</span></>}</span><span className={styles.attentionCta}>Conferir<Icon name="arrow" /></span></Link>}
     {pending.error !== undefined && <ErrorState error={pending.error} retry={pending.reload} />}
     {settings.error !== undefined ? <ErrorState error={settings.error} retry={settings.reload} /> : unconfigured !== null && unconfigured > 0 && <Notice tone="warning"><strong>{unconfigured} {unconfigured === 1 ? 'regra precisa' : 'regras precisam'} ser definidas.</strong><p>Sem elas, os alunos podem não conseguir reservar ou cancelar. <Link href="/admin/configuracoes">Definir regras</Link></p></Notice>}
     <section className={styles.nextClass} aria-labelledby="next-class-title">

@@ -1,5 +1,6 @@
 import 'server-only';
-// Asaas (boleto e cartão). The student pays on an Asaas payment link and types
+// Asaas (Pix automático, boleto e cartão). Pix: one static code per order, paid
+// inside the app. Boleto/card: the student pays on an Asaas payment link and types
 // their own data there: this server never sees a document number or a card.
 // Optional integration: everything returns null/false while unconfigured.
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -73,13 +74,40 @@ export async function createPaymentLink(config: AsaasConfig, input: LinkInput, f
   return { id: link.id, url: link.url };
 }
 
+/**
+ * Automatic Pix needs the webhook (it frees the plan). In production a sandbox key
+ * would show the student a code no real bank can pay, so there it stays off.
+ */
+export function pixAutoEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig {
+  return !!config?.webhookToken && !(config.sandbox && appEnv === 'production');
+}
+
+type PixAddressKey = { key?: string; type?: string; status?: string };
+/** The account's Pix key that receives the payments; a random key (EVP) first, since the payer can see it. */
+export async function pixAddressKey(config: AsaasConfig, fetcher?: Fetch): Promise<string | null> {
+  const { data } = await call<{ data?: PixAddressKey[] }>(config, '/pix/addressKeys?status=ACTIVE&limit=100', { method: 'GET' }, fetcher);
+  const keys = (data ?? []).filter(item => typeof item.key === 'string' && item.key && (item.status ?? 'ACTIVE') === 'ACTIVE');
+  return (keys.find(item => item.type === 'EVP') ?? keys[0])?.key ?? null;
+}
+
+/** One Pix code for ONE order: fixed value, single payment, no payer data needed. */
+export async function createPixCode(config: AsaasConfig, input: { amountCents: number; reference: string }, fetcher?: Fetch) {
+  const addressKey = await pixAddressKey(config, fetcher);
+  if (!addressKey) { console.error(JSON.stringify({ code: 'ASAAS_PIX_KEY_MISSING' })); throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED'); }
+  const code = await call<{ id?: string; payload?: string }>(config, '/pix/qrCodes/static', { method: 'POST', body: {
+    addressKey, description: input.reference, value: Math.round(input.amountCents) / 100, format: 'PAYLOAD', allowsMultiplePayments: false, externalReference: input.reference } }, fetcher);
+  if (typeof code.id !== 'string' || !code.id || typeof code.payload !== 'string' || !/^000201/.test(code.payload) || code.payload.length > 1000) throw new ApiError(502, 'PAYMENT_PROVIDER_UNAVAILABLE');
+  return { id: code.id, payload: code.payload };
+}
+
 /** Best effort: returns the links that are now inactive (deleted, or already gone: 404). Never throws. */
-export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[], fetcher: Fetch = fetch): Promise<string[]> {
+export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[], fetcher: Fetch = fetch, kind: 'link' | 'pix' = 'link'): Promise<string[]> {
   const results = await Promise.all(ids.map(async id => {
     try {
-      const response = await fetcher(`${config.baseUrl}/paymentLinks/${encodeURIComponent(id)}`, { method: 'DELETE', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
+      const response = await fetcher(`${config.baseUrl}/${kind === 'pix' ? 'pix/qrCodes/static' : 'paymentLinks'}/${encodeURIComponent(id)}`, { method: 'DELETE', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000),
         headers: { access_token: config.apiKey, Accept: 'application/json', 'User-Agent': 'studio-spinning-app' } });
-      return response.ok || response.status === 404 ? id : null;
+      // A Pix code already used may refuse the deletion (400): it is single-use, so it is closed anyway.
+      return response.ok || response.status === 404 || (kind === 'pix' && response.status === 400) ? id : null;
     } catch { return null; }
   }));
   return results.filter((id): id is string => id !== null);
@@ -95,9 +123,9 @@ export async function closeStaleLinks(config: AsaasConfig | null = asaasConfig()
   if (!config) return 0; // Without Asaas: no database client, nothing to do.
   try {
     service ??= serviceAsaas();
-    const { linkIds } = await service.stale();
-    if (!linkIds.length) return 0;
-    const closed = await deactivatePaymentLinks(config, linkIds, fetcher);
+    const { linkIds, pixIds = [] } = await service.stale();
+    if (!linkIds.length && !pixIds.length) return 0;
+    const closed = (await Promise.all([deactivatePaymentLinks(config, linkIds, fetcher), deactivatePaymentLinks(config, pixIds, fetcher, 'pix')])).flat();
     if (closed.length) await service.closed(closed);
     return closed.length;
   } catch { return 0; }
@@ -111,7 +139,7 @@ export function webhookAuthorized(request: Request, config: AsaasConfig | null):
   return given.length > 0 && timingSafeEqual(digest(given), digest(config.webhookToken)) ? 'ok' : 'unauthorized';
 }
 
-export type AsaasEvent = { id: string; event: string; payment: { id: string | null; paymentLink: string | null; externalReference: string | null; billingType: string | null; installment: string | null } };
+export type AsaasEvent = { id: string; event: string; payment: { id: string | null; paymentLink: string | null; pixQrCodeId: string | null; externalReference: string | null; billingType: string | null; installment: string | null; value: number | null } };
 /** Only the fields we use; Asaas adds fields without notice, so unknown ones are ignored. */
 export function parseEvent(value: unknown): AsaasEvent | null {
   if (!value || typeof value !== 'object') return null;
@@ -119,7 +147,7 @@ export function parseEvent(value: unknown): AsaasEvent | null {
   const text = (v: unknown, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
   const id = text(body.id); const event = text(body.event, 80);
   if (!id || !event) return null;
-  return { id, event, payment: { id: text(payment.id), paymentLink: text(payment.paymentLink), externalReference: text(payment.externalReference), billingType: text(payment.billingType, 30), installment: text(payment.installment) } };
+  return { id, event, payment: { id: text(payment.id), paymentLink: text(payment.paymentLink), pixQrCodeId: text(payment.pixQrCodeId), externalReference: text(payment.externalReference), billingType: text(payment.billingType, 30), installment: text(payment.installment), value: typeof payment.value === 'number' && Number.isFinite(payment.value) ? payment.value : null } };
 }
 
 const noStore = { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' };
@@ -143,14 +171,15 @@ export async function asaasWebhookResponse(request: Request, deps: WebhookDeps =
     // Close every link of the order and send the "pagamento confirmado" notice now (both best effort).
     await Promise.allSettled([(deps.closeLinks ?? (c => closeStaleLinks(c)))(config!), deps.afterPaid?.()]);
   }
-  if (['paid_twice', 'needs_review', 'unknown_payment', 'not_pending'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
+  if (['paid_twice', 'needs_review', 'unknown_payment', 'not_pending', 'amount_mismatch'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
   return Response.json({ ok: true }, { status: 200, headers: noStore });
 }
 
 export type AsaasEventResult = { outcome: string; paymentId?: string; linkIds?: string[] };
 export const serviceAsaas = (client: SupabaseClient = authAdminClient()) => ({
   attach: (body: { paymentId: string; linkId: string; url: string; method: 'boleto' | 'card' }) => rpc(client, 'studio_asaas', { p_action: 'checkout.attach', p_body: body }, true),
+  attachPix: (body: { paymentId: string; linkId: string; payload: string }) => rpc(client, 'studio_asaas', { p_action: 'checkout.attach', p_body: { ...body, method: 'pix' } }, true),
   event: (body: AsaasEvent) => rpc<AsaasEventResult>(client, 'studio_asaas', { p_action: 'event', p_body: body }, true),
-  stale: () => rpc<{ linkIds: string[] }>(client, 'studio_asaas', { p_action: 'links.stale', p_body: {} }, true),
+  stale: () => rpc<{ linkIds: string[]; pixIds?: string[] }>(client, 'studio_asaas', { p_action: 'links.stale', p_body: {} }, true),
   closed: (linkIds: string[]) => rpc(client, 'studio_asaas', { p_action: 'links.closed', p_body: { linkIds } }, true),
 });

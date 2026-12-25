@@ -11,6 +11,9 @@
 .current p { margin: 0; color: var(--secondary); }
 .current :global(.notice) { margin-top: 12px; }
 
+.waiting { display: flex; align-items: center; gap: 8px; }
+.waiting::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--warning); }
+
 /* Grade de planos */
 .planGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
 .plan { display: flex; flex-direction: column; gap: 6px; padding: 24px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 4px 20px rgba(0,0,0,0.25); transition: border-color .18s ease, transform .18s ease; }

@@ -22,6 +22,14 @@ async function checkoutWithLink(student: Actor, planName: string, method: 'bolet
   return { ...attached, linkId } as Json;
 }
 
+async function checkoutWithPix(student: Actor, planName: string) {
+  const plan = (await plans()).find(p => p.name === planName)!; const pending = await billing(student, 'me.checkout', null, { planId: plan.id });
+  const linkId = `qr_${randomUUID().slice(0, 12)}`; const payload = `000201${randomUUID()}6304ABCD`;
+  return { ...await asaas('checkout.attach', { paymentId: pending.id, linkId, payload, method: 'pix' }), linkId, payload } as Json;
+}
+const pixEvent = (pix: Json, value: number | null, extra: Json = {}) => ({ id: `evt_${randomUUID()}`, event: 'PAYMENT_RECEIVED',
+  payment: { id: `pay_${randomUUID().slice(0, 12)}`, paymentLink: null, pixQrCodeId: pix.linkId, externalReference: null, billingType: 'PIX', installment: null, value, ...extra } });
+
 beforeAll(async () => {
   await db.start(); admin = await db.actor('admin');
   const current = (await billing(admin, 'admin.read')).billing as Json;
@@ -72,6 +80,38 @@ describe('Asaas checkout and webhook', () => {
     expect((await asaas('event', event(old, 'PAYMENT_RECEIVED', { billingType: 'PIX' }))).outcome).toBe('paid');
     const rows = await db.rows<{ plan_name: string; status: string; method: string }>('select plan_name, status, method from app_private.plan_payments where student_id=$1 order by plan_name', [student.studentId]);
     expect(rows).toEqual([{ plan_name: 'Pacote 10 aulas', status: 'pending', method: 'pix' }, { plan_name: 'Pacote 5 aulas', status: 'paid', method: 'pix' }]);
+  });
+
+  test('automatic Pix: the code stays with the order, the payment frees the plan alone, and the code is closed after', async () => {
+    const student = await db.actor(); const pix = await checkoutWithPix(student, 'Pacote 5 aulas');
+    expect(pix.checkoutLinks).toEqual({ pix: pix.payload });
+    const paid = await asaas('event', pixEvent(pix, Number(pix.amountCents) / 100));
+    expect(paid).toMatchObject({ outcome: 'paid', paymentId: pix.id });
+    const state = await billing(student, 'me.read');
+    expect((state.membership as Json).status).toBe('active');
+    expect((state.payments as Json[]).find(p => p.id === pix.id)).toMatchObject({ status: 'paid', method: 'pix', checkoutLinks: null });
+    expect((await asaas('links.stale', {})).pixIds).toContain(pix.linkId);
+    expect((await asaas('links.stale', {})).linkIds).not.toContain(pix.linkId);
+    await asaas('links.closed', { linkIds: [pix.linkId] });
+    expect((await asaas('links.stale', {})).pixIds).not.toContain(pix.linkId);
+  });
+
+  test('automatic Pix with a smaller or missing value never frees the plan; the right value later does', async () => {
+    const student = await db.actor(); const pix = await checkoutWithPix(student, 'Pacote 5 aulas');
+    expect((await asaas('event', pixEvent(pix, 0.01))).outcome).toBe('amount_mismatch');
+    expect((await asaas('event', pixEvent(pix, null))).outcome).toBe('amount_mismatch');
+    // Same rule when the order is found only by its reference.
+    expect((await asaas('event', pixEvent(pix, Number(pix.amountCents) / 100 - 0.01, { pixQrCodeId: null, externalReference: pix.reference }))).outcome).toBe('amount_mismatch');
+    expect(((await billing(student, 'me.read')).membership as Json).status).toBe('none');
+    expect((await db.rows<{ n: string }>("select count(*) n from app_private.audit_events where action='payment.asaas.review' and resource_id=$1", [pix.id]))[0].n).toBe('3');
+    expect((await asaas('event', pixEvent(pix, Number(pix.amountCents) / 100))).outcome).toBe('paid');
+  });
+
+  test('a Pix link needs a Pix payload, and boleto/card still need a page address', async () => {
+    const student = await db.actor(); const pix = await checkoutWithPix(student, 'Pacote 5 aulas');
+    await expect(asaas('checkout.attach', { paymentId: pix.id, linkId: 'qr_bad', payload: 'https://evil.example', method: 'pix' })).rejects.toBeTruthy();
+    await expect(asaas('checkout.attach', { paymentId: pix.id, linkId: 'qr_bad', url: 'https://evil.example', method: 'pix' })).rejects.toBeTruthy();
+    await expect(asaas('checkout.attach', { paymentId: pix.id, linkId: 'lnk_bad', payload: pix.payload, method: 'card' })).rejects.toBeTruthy();
   });
 
   test('refunds and chargebacks are only flagged; unknown links and other events are ignored', async () => {
