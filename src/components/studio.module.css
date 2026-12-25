@@ -235,6 +235,23 @@
   }
 }
 
+/* iPad em pé: conteúdo na largura toda, barra de baixo um pouco maior. */
+@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+  .studentMain, .adminMain { max-width: 960px; padding: 24px 28px calc(116px + env(safe-area-inset-bottom, 0px)); }
+  .appHeaderInner { padding-inline: 28px; }
+  .adminBar { padding-inline: 28px; }
+  .mobileBottomNav { max-width: 640px; }
+  .tabItem { font-size: 13px; min-height: 56px; }
+  .publicHeader { padding-inline: 32px; }
+  .hero { padding: 88px 32px 64px; }
+  .hero h1 { font-size: 64px; line-height: 1; }
+  .hero > p { max-width: 440px; font-size: 19px; line-height: 28px; }
+  .landingInfo { padding: 64px 32px; }
+  .landingInfoInner { grid-template-columns: 1fr 1fr; gap: 48px; }
+  .authMain { padding-top: 64px; }
+  .authForm { padding: 36px; }
+}
+
 @media(max-width: 380px) {
   .publicHeader :global(.brand) { font-size: 14px; }
   .tabItem { font-size: 12px; letter-spacing: 0; }

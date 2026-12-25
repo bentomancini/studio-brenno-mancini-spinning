@@ -128,6 +128,17 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
   .qrDetails > .checkoutBody { padding: 12px; }
   .chip { justify-content: space-between; }
 }
+/* iPad em pé */
+@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+  .planGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .checkout { padding: 24px; }
+  .checkoutHead { flex-direction: row; }
+  .amountBox { justify-items: end; }
+  .checkoutBody { grid-template-columns: 264px minmax(0, 1fr); gap: 28px; justify-items: stretch; }
+  .planCallout { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .planCalloutCta { grid-column: auto; }
+  .filterBar { display: flex; }
+}
 @media(max-width: 340px) {
   .qr { width: 232px; height: 232px; padding: 8px; }
   .qr img { width: 216px; height: 216px; }

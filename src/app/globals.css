@@ -312,6 +312,15 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .modal .actions > .button, .form-stack > .actions > .button { flex: 1 1 120px; }
 }
 
+/* iPad em pé: título à esquerda e ações à direita, como no computador. */
+@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+  .page-heading { flex-direction: row; align-items: flex-start; }
+  .page-heading > .button { width: auto; }
+  .page-heading > .actions { width: auto; max-width: 62%; justify-content: flex-end; }
+  .page-heading > .actions > .button { flex: 0 1 auto; }
+}
+@media (min-width: 700px) { .page-heading > .button { flex: none; white-space: nowrap; } }
+
 /* Contato oficial do Studio (WhatsApp/Instagram) */
 .studio-contact { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .studio-contact a { min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }

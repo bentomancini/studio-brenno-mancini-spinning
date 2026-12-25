@@ -138,7 +138,8 @@
 .catalogRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: 20px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
 .catalogRow h2 { font-size: 20px; margin-bottom: 4px; font-weight: 700; }
 .catalogRow p { color: var(--secondary); margin-bottom: 4px; overflow-wrap: anywhere; }
-.catalogRow :global(.actions) { justify-content: flex-end; }
+.catalogRow { align-items: center; }
+.catalogRow :global(.actions) { justify-content: flex-end; margin-top: 0; }
 
 .inventory { max-height: 280px; overflow-y: auto; border: 1px solid var(--border); padding: 14px; border-radius: 8px; background: #161917; }
 .inventory label { padding-block: 6px; }
@@ -188,6 +189,19 @@
 .affected h2 { font-size: 20px; margin-bottom: 12px; }
 .affected .rosterRow { grid-template-columns: minmax(0, 1fr) auto; }
 .detailsWide { grid-column: 1 / -1; }
+/* Página da aula no admin: o mesmo mapa do aluno, com o nome de quem está em cada bike (só leitura). */
+.classBikes { margin-top: 32px; }
+.classBikes h2 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
+.classBikes ul { list-style: none; padding: 0; }
+.classBikes ul.bikeRow { margin: 0; }
+.seat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 68px; padding: 8px 4px; border: 2px solid var(--border); border-radius: 12px; text-align: center; }
+.bikeRow > .seat { flex: 0 0 calc((100% - 36px) / 4); max-width: 170px; }
+.seat strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.seat small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--secondary); }
+.seatTaken { border-color: var(--accent); background: rgba(255, 135, 95, 0.12); }
+.seatTaken small { color: var(--text, #fff); font-weight: 600; }
+.seatUnavailable { border-style: dashed; }
+.seatUnavailable strong { text-decoration: line-through; }
 .attendancePicker { max-width: 420px; margin-bottom: 24px; }
 
 /* Cartões: cantos mais suaves e um leve brilho no topo, iguais em todo o app. */
@@ -200,7 +214,7 @@
 @media(max-width: 1023px) {
   .detailGrid { grid-template-columns: minmax(0, 1fr) 320px; gap: 32px; }
   .sessionRow { grid-template-columns: 100px minmax(0, 1fr) 120px; gap: 16px; padding: 18px 20px; }
-  .sessionRow > :global(.button) { grid-column: 3; }
+  .sessionRow > :global(.button) { grid-column: 3; padding-inline: 10px; white-space: nowrap; }
   .sessionRow > div:nth-child(3) { grid-column: 3; grid-row: 1; }
   .welcome { gap: 32px; }
 }
@@ -264,6 +278,10 @@
   .bikeMap { gap: 8px; margin-block: 12px; }
   .bikeRow { gap: 8px; }
   .bikeRow > .bikeOption { flex-basis: calc((100% - 24px) / 4); }
+  .bikeRow > .seat { flex-basis: calc((100% - 24px) / 4); }
+  .classBikes h2 { font-size: 20px; }
+  .seat { min-height: 60px; padding: 8px 2px; }
+  .seat small { font-size: 12px; }
   .bikeOption { min-height: 64px; padding: 10px 2px; gap: 4px; border-radius: 14px; }
   .bikeOption > span { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .bikeOption > span small { font-weight: 500; }
@@ -302,4 +320,103 @@
 /* Celulares estreitos: "Indisponível" cabe numa linha dentro da bike. */
 @media (max-width: 380px) {
   .bikeRow > .bikeOption.bikeUnavailable small { font-size: 10px; letter-spacing: -.03em; white-space: nowrap; }
+}
+
+/* Só celular (até 699px): listas compactas, para caber mais na tela. */
+@media (max-width: 699px) {
+  /* Aula da agenda em uma linha: horário | aula, professor e vagas | seta. O cartão inteiro abre a aula. */
+  .sessionRow { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 44px; gap: 4px 12px; align-items: center; padding: 14px; margin-bottom: 10px; }
+  .sessionRow > div:first-child { display: block; grid-column: 1; grid-row: 1 / span 2; align-self: start; border-bottom: 0; padding-bottom: 0; }
+  .sessionRow > div:first-child p { font-size: 14px; }
+  .sessionRow > div:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .sessionRow > div:nth-child(3) { display: block; grid-column: 2; grid-row: 2; padding: 0; border-radius: 0; background: none; font-size: 15px; }
+  .sessionRow > div:nth-child(3) p { display: inline; margin-left: 4px; }
+  .sessionRow > div:nth-child(3) > small { display: block; }
+  .sessionRow h3 { margin-bottom: 0; }
+  .sessionRow .rowMeta { margin-top: 4px; }
+  .sessionRow .rowMeta:empty { display: none; }
+  .sessionRow > :global(.button) { grid-column: 3; grid-row: 1 / span 2; width: 44px; min-height: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+  .sessionRow > :global(.button)::after { content: ''; position: absolute; inset: 0; border-radius: 18px; }
+  .sessionRow > :global(.button) svg { margin: 0; }
+
+  /* Título da seção e link ("Ver histórico") na mesma linha. */
+  .sectionHeading:has(> a:not(:global(.button))) { flex-direction: row; align-items: center; }
+
+  /* Próximas aulas (início do admin): botão ao lado do texto. Nos cadastros: botões numa linha, quando cabem. */
+  .catalogRow { gap: 12px; padding: 14px 16px; }
+  .catalogRow.catalogRowInline { grid-template-columns: minmax(0, 1fr) auto; }
+  .catalogRow h2 { font-size: 18px; }
+  .catalogRow :global(.actions) { gap: 8px; }
+  .catalogRow :global(.actions) > :global(.button) { flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; }
+  .reservationRow > :global(.actions) { gap: 8px; }
+  .reservationRow > :global(.actions) > :global(.button) { flex: 1 1 auto; padding-inline: 12px; white-space: nowrap; }
+  .calendarLinks :global(.button) { flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; }
+
+  /* Tela Presenças: nome e botões na mesma linha (a turma inteira aparece com pouca rolagem). */
+  .rosterRow:not(:has(.rosterCancel)) > .markButtons { grid-column: 2; grid-row: 1; gap: 6px; }
+  .rosterRow:not(:has(.rosterCancel)) > .markButtons :global(.button) { flex: none; min-width: 64px; padding-inline: 8px; }
+  .instructorSpot svg { width: auto; height: 50px; }
+}
+
+/* iPad em pé (e tablets): usa a largura toda, com listas em linha e botões grandes para o toque.
+   A navegação continua na barra de baixo. Deitado (1024px ou mais), vale o layout com menu lateral. */
+@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+  .welcome { max-width: none; }
+  .detailGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 28px; margin-top: 8px; }
+  .detailGrid > .bookingPanel { order: 0; padding: 24px; }
+  .sessionFacts .details { display: grid; margin-top: 0; }
+  .bikeOption { min-height: 76px; }
+  .classBikes h2 { font-size: 24px; }
+  .calendarLinks :global(.button) { flex: 1 1 auto; padding-inline: 10px; white-space: nowrap; }
+  .attendancePicker { max-width: none; }
+
+  .scheduleTools { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+  .scheduleTools > .dateNavigation { flex: 1 1 400px; width: auto; }
+  .scheduleTools > :global(.field) { flex: 1 1 200px; width: auto; }
+  .scheduleTools > :global(.actions) { flex: 0 0 232px; }
+  .dateNavigation { grid-template-columns: 48px minmax(0, 1fr) 48px auto; }
+  .dateNavigation :global(.field) { grid-column: 2; grid-row: 1; }
+  .dateNavigation > :global(.button) { grid-row: 1; }
+  .dateNavigation > :global(.button):last-child { grid-column: 4; }
+  .week { gap: 10px; margin-bottom: 20px; }
+  .day { min-height: 74px; }
+
+  .sessionRow { display: grid; grid-template-columns: 84px minmax(0, 1fr) 130px auto; align-items: center; gap: 18px; padding: 18px 20px; }
+  .sessionRow > div:first-child { display: block; border-bottom: 0; padding-bottom: 0; }
+  .sessionRow > div:nth-child(3) { display: block; grid-column: 3; padding: 0; background: none; }
+  .sessionRow > :global(.button) { grid-column: 4; width: auto; white-space: nowrap; }
+
+  .sectionHeading { flex-direction: row; align-items: center; }
+  .summaryStrip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attentionCard { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .attentionCta { grid-column: auto; }
+  .nextClass { padding: 24px; }
+  .nextClass :global(.actions) > * { flex: 0 1 auto; }
+
+  .catalogToolbar { display: flex; align-items: end; }
+  .catalogToolbar :global(.field) { flex: 1; }
+  .catalogRow, .reservationRow { grid-template-columns: minmax(0, 1fr) auto; padding: 18px 20px; }
+  .catalogRow :global(.actions), .reservationRow > :global(.actions) { flex-wrap: nowrap; justify-content: flex-end; }
+  .catalogRow :global(.actions) > :global(.button), .reservationRow > :global(.actions) > :global(.button) { flex: none; padding-inline: 16px; white-space: nowrap; }
+
+  .rosterRow { grid-template-columns: minmax(0, 1fr) auto auto; padding: 10px 16px; }
+  .markButtons { grid-column: auto; grid-row: auto; }
+  .markButtons :global(.button) { flex: none; }
+  .rosterCancel { grid-column: auto; grid-row: auto; padding-inline: 12px; }
+
+  .details { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .sessionFacts .details { grid-template-columns: minmax(0, 1fr); }
+  .policyRow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; padding: 24px 0; }
+  .profile { max-width: none; }
+  .profile :global(.actions) > :global(.button), .profileFoot :global(.actions) > :global(.button) { flex: 0 1 auto; }
+}
+
+/* iPad em pé e deitado: "Veio"/"Faltou" grandes, para marcar presença de pé, com o iPad na mão. */
+@media (min-width: 700px) and (pointer: coarse) {
+  .rosterRow { min-height: 74px; }
+  .seat { min-height: 76px; }
+  .seat strong { font-size: 20px; }
+  .seat small { font-size: 16px; }
+  .markButtons { gap: 10px; }
+  .markButtons :global(.button) { min-width: 104px; min-height: 52px; font-size: 17px; }
 }
