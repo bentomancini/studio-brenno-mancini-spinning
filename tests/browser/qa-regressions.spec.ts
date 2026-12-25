@@ -23,7 +23,7 @@ test('QA1: late A response after SPA navigation cannot erase uncertain B; reload
     expect(response.status()).toBe(200); return (await response.json()).data;
   };
   const a = await makeSession('late A', 4, state.bikeIds[0]); const b = await makeSession('uncertain B', 5, state.bikeIds[1]); await admin.close();
-  await login(page, 'student'); await page.goto(`/aluno/aulas/${a.id}`); await page.getByLabel('TEST-B01Disponível').check();
+  await login(page, 'student'); await page.goto(`/aluno/aulas/${a.id}`); await page.getByLabel('TEST-B01Livre').check();
   let releaseA!: () => void; const delayedA = new Promise<void>(resolve => { releaseA = resolve; });
   let aCommitted!: () => void; const committedA = new Promise<void>(resolve => { aCommitted = resolve; });
   let aKey = ''; const bRequests: { key: string; body: unknown }[] = [];
@@ -42,7 +42,7 @@ test('QA1: late A response after SPA navigation cannot erase uncertain B; reload
     // JavaScript promise and would not exercise the retired-provider callback.
     await page.getByRole('navigation', { name: 'Área do aluno' }).getByRole('link', { name: 'Agenda', exact: true }).click();
     await page.getByLabel('Data de referência').fill(b.startsAt.slice(0, 10)); await page.getByRole('button', { name: 'Dia', exact: true }).click();
-    await page.getByRole('article').filter({ hasText: b.title }).getByRole('link', { name: 'Ver aula', exact: true }).click(); await page.getByLabel('TEST-B02Disponível').check();
+    await page.getByRole('article').filter({ hasText: b.title }).getByRole('link', { name: 'Ver aula', exact: true }).click(); await page.getByLabel('TEST-B02Livre').check();
     await page.getByRole('button', { name: 'Confirmar reserva', exact: true }).click(); await expect(page.locator(`.unresolved[data-session-id="${b.id}"]`)).toBeVisible();
     expect(bRequests).toHaveLength(1); expect((await storageIntents(page)).map(item => item.key)).toEqual([aKey, bRequests[0].key]);
     const lateResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.request().headers()['idempotency-key'] === aKey);

@@ -83,6 +83,9 @@
 /* Sala do Studio em fileiras (4-3-4); a do meio fica centralizada, como na sala. */
 .bikeMap { display: flex; flex-direction: column; gap: 12px; margin-block: 20px; }
 .bikeRow { display: flex; justify-content: center; gap: 12px; }
+/* Professor na frente da sala. Sem caixa nem borda, para não parecer uma bike que dá para escolher. */
+.instructorSpot { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 8px; color: var(--accent); font-size: 14px; line-height: 20px; font-weight: 700; }
+.instructorBike { stroke: var(--secondary); }
 .bikeRow > .bikeOption { flex: 0 0 calc((100% - 36px) / 4); min-width: 0; max-width: 130px; }
 .bikeOption { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px 12px; border: 2px solid var(--border); border-radius: 12px; min-height: 84px; background: var(--surface); text-align: center; cursor: pointer; transition: all 0.18s ease; overflow-wrap: anywhere; user-select: none; }
 .bikeOption:hover:not(:has(input:disabled)) { border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
@@ -261,7 +264,7 @@
   .bikeMap { gap: 8px; margin-block: 12px; }
   .bikeRow { gap: 8px; }
   .bikeRow > .bikeOption { flex-basis: calc((100% - 24px) / 4); }
-  .bikeOption { min-height: 64px; padding: 10px 6px; gap: 4px; border-radius: 14px; }
+  .bikeOption { min-height: 64px; padding: 10px 2px; gap: 4px; border-radius: 14px; }
   .bikeOption > span { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .bikeOption > span small { font-weight: 500; }
 
@@ -294,4 +297,9 @@
 /* Semana numa linha só quando cada dia ainda tem 44px: 7 × 44 + 6 × 6 de espaço = 344px de conteúdo. */
 @media (min-width: 376px) and (max-width: 767px), (min-width: 376px) and (max-width: 1023px) and (pointer: coarse) {
   .week { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
+/* Celulares estreitos: "Indisponível" cabe numa linha dentro da bike. */
+@media (max-width: 380px) {
+  .bikeRow > .bikeOption.bikeUnavailable small { font-size: 10px; letter-spacing: -.03em; white-space: nowrap; }
 }

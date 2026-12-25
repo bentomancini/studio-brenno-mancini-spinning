@@ -46,7 +46,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     await expect(student.page.locator('.page-heading p')).toHaveText(/^\S+ \d{2}\/\d{2} · \d{2}:\d{2}–\d{2}:\d{2} · TEST · Instrutor de contrato · (\d vagas livres|1 vaga livre|Lotada)$/);
     const confirm = student.page.getByRole('button', { name: 'Confirmar reserva', exact: true });
     const nav = await student.page.getByRole('navigation', { name: 'Navegação rápida do aluno' }).boundingBox();
-    const bike = student.page.getByLabel('TEST-B02Disponível');
+    const bike = student.page.getByLabel('TEST-B02Livre');
     expect((await bike.boundingBox())!.y).toBeLessThan(nav!.y);
     await bike.check();
     const box = await confirm.boundingBox();

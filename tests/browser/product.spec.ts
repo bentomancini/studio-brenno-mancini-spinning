@@ -15,7 +15,7 @@ test('student: durable unknown intention, identical retry, real SQL reserve/canc
   const state: TestState = await (await request.get('http://127.0.0.1:3211/__test/state')).json();
   await page.goto('/aluno/agenda'); await expect(page).toHaveURL(/\/entrar\?returnTo=/);
   await login(page); await page.goto(`/aluno/aulas/${state.sessionId}`); await expect(page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
-  await page.getByLabel('TEST-B01Disponível').check();
+  await page.getByLabel('TEST-B01Livre').check();
   await page.context().setOffline(true); await expect(page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toBeDisabled(); await expect(page.getByRole('status').filter({ hasText: 'Você está sem conexão' })).toBeVisible(); expect(await page.evaluate(() => sessionStorage.getItem('studio:intents:v1'))).toBeNull(); await page.context().setOffline(false); await expect(page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toBeEnabled();
   const sent: { key: string; body: string }[] = []; let disconnect = true;
   await page.route('**/api/v1/reservations', async route => { if (route.request().method() !== 'POST') return route.continue(); sent.push({ key: route.request().headers()['idempotency-key'], body: route.request().postData()! }); if (disconnect) { disconnect = false; return route.abort('failed'); } return route.continue(); });
@@ -40,7 +40,7 @@ test('student: durable unknown intention, identical retry, real SQL reserve/canc
   expect(errors).toEqual([]);
 });
 test('old create replay after a committed cancellation displays the current cancelled state, never a false confirmation', async ({ page, request }) => {
-  const state: TestState = await (await request.get('http://127.0.0.1:3211/__test/state')).json(); await login(page); await page.goto(`/aluno/aulas/${state.sessionId}`); await page.getByLabel('TEST-B01Disponível').check();
+  const state: TestState = await (await request.get('http://127.0.0.1:3211/__test/state')).json(); await login(page); await page.goto(`/aluno/aulas/${state.sessionId}`); await page.getByLabel('TEST-B01Livre').check();
   const originalActor = (await (await page.request.get('/api/v1/session')).json()).data.userId;
   await page.route('**/api/v1/reservations', async route => {
     if (route.request().method() !== 'POST') return route.continue();
