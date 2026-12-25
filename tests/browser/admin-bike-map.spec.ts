@@ -30,7 +30,7 @@ test('mapa das bikes na aula do admin: nome em cada bike, livre, indisponível e
 
     // Cancelling the reservation frees the bike in the map without reloading the page.
     await page.getByRole('button', { name: 'Cancelar reserva de Carlos Eduardo Pereira da Silva' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sim, cancelar reserva' }).click();
     const empty = page.getByRole('region', { name: 'Bikes (0 de 11 ocupadas)' });
     await expect(empty.getByRole('listitem').filter({ hasText: 'Livre' })).toHaveCount(11);
 

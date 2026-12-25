@@ -14,12 +14,12 @@ for (const { name, viewport } of VIEWPORTS) {
     test('home pública: título, chamadas, contato e sem rolagem lateral', async ({ page }) => {
       await page.goto('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('Encontre seu ritmo.');
-      await expect(page.getByRole('main').getByRole('link', { name: 'Ver agenda' })).toHaveAttribute('href', '/entrar?returnTo=%2Faluno%2Fagenda');
+      await expect(page.getByRole('main').getByRole('link', { name: 'Reservar uma aula' })).toHaveAttribute('href', '/entrar?returnTo=%2Faluno%2Fagenda');
       await expect(page.getByRole('main').getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/cadastro');
       await expect(page.getByRole('contentinfo').getByRole('list', { name: 'Contato do Studio' })).toHaveCount(0);
       await expect(page.getByRole('contentinfo')).not.toContainText(/WhatsApp|Instagram|99838-1528/);
       expect(await noHorizontalOverflow(page)).toBe(true);
-      await page.getByRole('main').getByRole('link', { name: 'Ver agenda' }).click();
+      await page.getByRole('main').getByRole('link', { name: 'Reservar uma aula' }).click();
       await expect(page).toHaveURL(/\/entrar\?returnTo=%2Faluno%2Fagenda$/);
     });
 
@@ -38,7 +38,7 @@ for (const { name, viewport } of VIEWPORTS) {
       await page.getByLabel('E-mail', { exact: true }).fill(`ninguem-${name}@example.invalid`);
       await page.getByLabel('Senha', { exact: true }).fill('senha-errada-123');
       await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-      await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível entrar. Confira seu e-mail e sua senha.' })).toBeVisible();
+      await expect(page.getByRole('alert').filter({ hasText: 'E-mail ou senha errados.' })).toBeVisible();
       await expect(page).toHaveURL(/\/entrar$/);
       // Show/hide password keeps the value and toggles the type.
       await page.getByRole('button', { name: 'Mostrar senha' }).click();
@@ -82,11 +82,11 @@ for (const { name, viewport } of VIEWPORTS) {
 
     test('recuperar senha: valida e-mail e confirma sem revelar se a conta existe', async ({ page }) => {
       await page.goto('/recuperar-senha');
-      await page.getByRole('button', { name: 'Solicitar recuperação' }).click();
+      await page.getByRole('button', { name: 'Enviar link por e-mail' }).click();
       await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
       expect(await page.getByLabel('E-mail', { exact: true }).evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
       await page.getByLabel('E-mail', { exact: true }).fill(`nao-existe-${name}@example.invalid`);
-      await page.getByRole('button', { name: 'Solicitar recuperação' }).click();
+      await page.getByRole('button', { name: 'Enviar link por e-mail' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Se existir uma conta com este e-mail' })).toBeVisible();
       await page.getByRole('button', { name: 'Voltar ao formulário' }).click();
       await expect(page.getByLabel('E-mail', { exact: true })).toBeVisible();
@@ -100,8 +100,8 @@ for (const { name, viewport } of VIEWPORTS) {
       await expect(page.getByText('As senhas precisam ser iguais.')).toBeVisible();
       await page.getByRole('textbox', { name: 'Confirme a nova senha' }).fill('nova-senha-123');
       await page.getByRole('button', { name: 'Salvar nova senha' }).click();
-      await expect(page.getByRole('alert').filter({ hasText: 'O link de recuperação não é válido ou expirou.' })).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Solicitar um novo link' })).toHaveAttribute('href', '/recuperar-senha');
+      await expect(page.getByRole('alert').filter({ hasText: 'O link não vale mais.' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Pedir um link novo' })).toHaveAttribute('href', '/recuperar-senha');
     });
 
     test('páginas privadas sem login levam a /entrar?returnTo e voltam ao destino após entrar', async ({ page }) => {

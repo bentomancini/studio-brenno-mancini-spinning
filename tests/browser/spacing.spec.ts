@@ -10,8 +10,8 @@ test('spacing: notices, reservation labels and detail headings on mobile and des
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto(`/admin/aulas/${state.sessionId}`);
   await page.getByRole('button', { name: 'Reservar para aluno' }).click();
-  await page.getByLabel('Aluno ativo', { exact: true }).selectOption(state.studentId);
-  await page.getByLabel('Bicicleta disponível', { exact: true }).selectOption({ label: 'TEST-B01' });
+  await page.getByLabel('Qual aluno?', { exact: true }).selectOption(state.studentId);
+  await page.getByLabel('Qual bike?', { exact: true }).selectOption({ label: 'TEST-B01' });
   await page.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Reserva confirmada' })).toBeVisible();
 
@@ -34,6 +34,8 @@ test('spacing: notices, reservation labels and detail headings on mobile and des
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: info.outputPath(`detail-${width}.png`), fullPage: true });
     await page.goto('/admin/configuracoes');
+    // The warning shows only while a rule is unanswered.
+    await page.locator('#policy-adminOnBehalf').selectOption('unconfigured');
     const notice = page.locator('main > .notice.warning');
     await expect(notice).toBeVisible();
     const noticeBox = await notice.boundingBox(); const formBox = await page.locator('main > form').boundingBox();

@@ -15,6 +15,8 @@
 .sectionHeading a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; }
 
 .time { font-size: 22px; line-height: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Celular: primeiro os dias da semana; data exata e "Dia/Semana" ficam guardados num botão. */
+.weekNav, .toolsToggle:global(.button) { display: none; }
 .scheduleTools { display: flex; align-items: end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; min-width: 0; max-width: 100%; }
 .dateNavigation { display: flex; gap: 12px; align-items: end; }
 .dateNavigation :global(.field) { width: 216px; min-width: 0; }
@@ -230,7 +232,7 @@
      A partir de 376px a semana inteira cabe numa linha só (ver a regra logo abaixo do bloco). */
   .week { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 2px 0 8px; margin-bottom: 16px; gap: 6px; }
   .day { min-width: 0; min-height: 62px; padding: 8px 0 12px; border-radius: 14px; gap: 2px; }
-  .day span:first-child { font-size: 11px; letter-spacing: 0.02em; }
+  .day span:first-child { font-size: 12px; letter-spacing: 0.02em; }
   .day span:nth-of-type(2) { font-size: 19px; }
   .day[aria-pressed=true] { transform: none; }
   .dayDot { width: 5px; height: 5px; margin-left: -2.5px; bottom: 6px; }
@@ -324,8 +326,8 @@
 
 /* Só celular (até 699px): listas compactas, para caber mais na tela. */
 @media (max-width: 699px) {
-  /* Aula da agenda em uma linha: horário | aula, professor e vagas | seta. O cartão inteiro abre a aula. */
-  .sessionRow { position: relative; display: grid; grid-template-columns: 62px minmax(0, 1fr) 44px; gap: 4px 12px; align-items: center; padding: 14px; margin-bottom: 10px; }
+  /* Aula da agenda em uma linha: horário | aula, professor e vagas | botão. O cartão inteiro abre a aula. */
+  .sessionRow { position: relative; display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 14px; margin-bottom: 10px; }
   .sessionRow > div:first-child { display: block; grid-column: 1; grid-row: 1 / span 2; align-self: start; border-bottom: 0; padding-bottom: 0; }
   .sessionRow > div:first-child p { font-size: 14px; }
   .sessionRow > div:nth-child(2) { grid-column: 2; grid-row: 1; }
@@ -335,11 +337,21 @@
   .sessionRow h3 { margin-bottom: 0; }
   .sessionRow .rowMeta { margin-top: 4px; }
   .sessionRow .rowMeta:empty { display: none; }
-  .sessionRow > :global(.button) { grid-column: 3; grid-row: 1 / span 2; width: 44px; min-height: 44px; padding: 0; gap: 0; font-size: 0; border-radius: 50%; }
+  .sessionRow > :global(.button) { grid-column: 3; grid-row: 1 / span 2; width: auto; min-height: 48px; padding: 8px 14px; font-size: 15px; white-space: nowrap; }
   .sessionRow > :global(.button)::after { content: ''; position: absolute; inset: 0; border-radius: 18px; }
-  .sessionRow > :global(.button) svg { margin: 0; }
+  .sessionRow > :global(.button) svg { display: none; }
 
-  /* Título da seção e link ("Ver histórico") na mesma linha. */
+  .dateArea { display: flex; flex-direction: column; margin-bottom: 20px; }
+  .weekNav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 12px; margin-bottom: 12px; text-align: center; font-size: 18px; }
+  .weekNav :global(.button) { padding: 0; }
+  .weekNav[data-hidden] { display: none; }
+  .dateArea .week { order: 1; margin-bottom: 4px; }
+  .toolsToggle:global(.button) { display: inline-flex; order: 2; align-self: center; color: var(--accent); }
+  .dateArea .scheduleTools { order: 3; margin: 8px 0 0; }
+  .dateArea .scheduleTools:not([data-open]) { display: none; }
+  .dayHeading { margin-top: 0; }
+
+  /* Título da seção e link ("Ver todas") na mesma linha. */
   .sectionHeading:has(> a:not(:global(.button))) { flex-direction: row; align-items: center; }
 
   /* Próximas aulas (início do admin): botão ao lado do texto. Nos cadastros: botões numa linha, quando cabem. */
@@ -420,3 +432,18 @@
   .markButtons { gap: 10px; }
   .markButtons :global(.button) { min-width: 104px; min-height: 52px; font-size: 17px; }
 }
+
+/* Início do aluno: o botão principal, sempre à vista. */
+.bookAnother:global(.button) { width: 100%; min-height: 56px; margin-top: 16px; font-size: 17px; }
+.pickedBike { margin: 12px 0 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #161917; }
+.pickedBike strong { color: var(--accent); }
+
+/* Início do professor: atalhos grandes. */
+.quickActions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.quickActions a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 96px; padding: 12px 8px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); font-size: 16px; font-weight: 700; text-align: center; text-decoration: none; }
+.quickActions a:hover { border-color: var(--accent); color: var(--text); }
+.quickActions svg { color: var(--accent); }
+@media (max-width: 699px) { .quickActions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.bikesFold > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-weight: 600; cursor: pointer; }
+.bikesFold[open] > summary { margin-bottom: 14px; }

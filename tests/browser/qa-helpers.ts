@@ -105,6 +105,12 @@ export function daysFromNow(days: number, hourLocal = 9, minute = 0) {
 export function minutesFromNow(minutes: number) { const date = new Date(Date.now() + minutes * 60000); date.setUTCSeconds(0, 0); return date; }
 export function localISODate(date: Date) { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date); }
 
+// Phones keep the exact date and "Dia/Semana" behind a button; wider screens show them.
+export async function openDateTools(page: Page) {
+  await expect(page.getByLabel('Escolha a data')).not.toHaveValue('');
+  const toggle = page.getByRole('button', { name: 'Escolher outra data', exact: true });
+  if (await toggle.isVisible()) await toggle.click();
+}
 export async function noHorizontalOverflow(page: Page) {
   return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 }

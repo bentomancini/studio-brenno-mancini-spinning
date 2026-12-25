@@ -36,7 +36,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Mensal ilimitado' })).toBeVisible();
-    await expect(student.page.getByText('Aulas ilimitadas por 1 mês · reservas até a véspera')).toBeVisible();
+    await expect(student.page.getByText('Aulas ilimitadas por 1 mês · reserve até o dia anterior')).toBeVisible();
     await expect(student.page.getByText('20 aulas · validade de 60 dias')).toBeVisible();
     await expect(student.page.getByRole('article').filter({ hasText: 'Pacote 10 aulas' }).getByText(money('44,99') )).toBeVisible();
     await expect(student.page.getByRole('button', { name: 'Escolher plano' }).first()).toBeDisabled();
@@ -94,9 +94,9 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
     await student.page.reload();
-    await expect(student.page.getByRole('heading', { name: /Pedido aberto — Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
+    await expect(student.page.getByRole('heading', { name: /Falta pagar: Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
     await student.page.goto('/aluno');
-    await expect(student.page.getByRole('link', { name: /Seu pedido de plano está aberto/ })).toContainText('Ver pedido');
+    await expect(student.page.getByRole('link', { name: /Falta pagar o seu plano/ })).toContainText('Pagar com Pix');
 
     // The admin home shows the pending Pix first, and the "Mais" tab counts it.
     await admin.page.goto('/admin');

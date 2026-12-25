@@ -13,7 +13,7 @@ test('presença: aula que já começou marca e limpa; aula futura fica bloqueada
     // Started 5 minutes ago; booked by the admin (a started class is closed to the student).
     const started = await createSession(page, state, { title: 'TEST · Presença agora', startsAt: new Date(Date.now() - 5 * 60000), minutes: 45, bikeMode: 'none', capacity: 1, bikeIds: [state.bikeIds[2]] });
     await json(await page.request.post('/api/v1/admin/reservations', { headers: await actorHeaders(page, { 'Idempotency-Key': crypto.randomUUID() }), data: { sessionId: started.id, studentId: state.studentId } }));
-    await page.goto('/admin/presencas'); await page.getByLabel('Selecione uma aula').selectOption(started.id);
+    await page.goto('/admin/presencas'); await page.getByLabel('Qual aula?').selectOption(started.id);
     const came = page.getByRole('button', { name: 'Veio', exact: true }); const missed = page.getByRole('button', { name: 'Faltou', exact: true });
     await came.click();
     await expect(page.getByRole('status').filter({ hasText: 'Presença registrada: veio' })).toBeVisible();

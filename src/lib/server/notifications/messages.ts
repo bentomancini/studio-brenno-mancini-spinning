@@ -124,7 +124,7 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
       : item.charge === 'period' ? 'Sua reserva foi cancelada; nada foi descontado do seu plano.'
       : 'Sua reserva foi cancelada.';
     const body = `Sua aula ${s.title} de ${when} foi cancelada pelo Studio. ${outcome}`;
-    const url = '/aluno/reservas'; const button = { label: 'Ver minhas reservas', url: `${origin}${url}` };
+    const url = '/aluno/reservas'; const button = { label: 'Ver minhas aulas', url: `${origin}${url}` };
     const paragraphs = [body, 'Se quiser, escolha outro horário na agenda.'];
     return build(origin, greeting, paragraphs, button, `Aula cancelada: ${s.title} (${when})`, { title: 'Aula cancelada', body, url }, undefined,
       { title: 'Aula cancelada', eyebrow: 'Sua aula', tone: 'danger', facts: classFacts(s, when, item.bikeLabel) });

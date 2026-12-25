@@ -32,7 +32,7 @@ test('aula lotada: entrar e sair da lista de espera, com selo na agenda', async 
     await snap(page, '05-agenda-selo-lista-espera');
 
     // Tela da aula: entrar na lista.
-    await card.getByRole('link', { name: 'Ver aula' }).click();
+    await card.getByRole('link', { name: /^(Reservar|Ver aula)$/ }).click();
     await expect(page).toHaveURL(new RegExp(`/aluno/aulas/${state.sessionId}$`));
     const panel = page.getByRole('region', { name: 'Sua reserva' });
     await expect(panel.getByRole('heading', { name: 'Aula lotada' })).toBeVisible();

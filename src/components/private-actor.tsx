@@ -28,9 +28,9 @@ export function PrivateActorProvider({ identity, children }: { identity: Session
   return <Context.Provider value={actor}>
     {status !== 'verified' && status !== 'checking' && <section aria-label="Verificação da conta" style={{ padding: '12px 16px' }}>
       <Notice tone={status === 'changed' ? 'warning' : 'danger'}>
-        {status === 'changed' ? 'A conta mudou em outra aba. As ações deste contexto foram interrompidas; nenhuma intenção será repetida automaticamente.' : 'Não foi possível verificar a conta desta página. Consulte os dados, mas verifique a conta antes de enviar ações.'}
-        {status === 'unverified' && <Button actorExempt className="secondary" onClick={() => void actor.verify()}>Verificar conta novamente</Button>}
-        {status === 'changed' && <div className="actions"><a className="button secondary" href={loginHref(path)}>Entrar novamente</a><a className="button secondary" href={path}>Atualizar contexto</a></div>}
+        {status === 'changed' ? 'A conta mudou em outra aba. Por segurança, nada foi feito aqui. Entre de novo para continuar.' : 'Não conseguimos confirmar sua conta agora. Toque no botão para tentar de novo.'}
+        {status === 'unverified' && <Button actorExempt className="secondary" onClick={() => void actor.verify()}>Tentar de novo</Button>}
+        {status === 'changed' && <div className="actions"><a className="button secondary" href={loginHref(path)}>Entrar novamente</a><a className="button secondary" href={path}>Atualizar a página</a></div>}
       </Notice>
     </section>}
     {/* Buttons inherit the gate, including native-dialog submit actions. Draft

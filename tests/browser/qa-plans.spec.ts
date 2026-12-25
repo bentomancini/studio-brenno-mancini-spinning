@@ -56,10 +56,10 @@ test('mensal ilimitado: reserva só até a véspera da aula (PLAN_PREVIOUS_DAY)'
     const nextDay = await createSession(admin.page, state, { title: 'TEST · QA amanhã cedo', startsAt: new Date(today.getTime() + 8 * 3600000), bikeIds: [state.bikeIds[2]] });
     expect((await json(await reserveApi(student.page, sameDay.id), 409)).error.code).toBe('PLAN_PREVIOUS_DAY');
     await student.page.goto(`/aluno/aulas/${sameDay.id}`);
-    await expect(student.page.getByText('No plano mensal, as reservas vão até a véspera da aula.')).toBeVisible();
+    await expect(student.page.getByText('No plano mensal, você reserva até o dia anterior da aula.')).toBeVisible();
     await expect(student.page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toBeDisabled();
     await json(await reserveApi(student.page, nextDay.id));
     await student.page.goto('/aluno/planos');
-    await expect(student.page.getByText(/Aulas ilimitadas até \d{2}\/\d{2}\/\d{4}\. Reserve até a véspera de cada aula\./)).toBeVisible();
+    await expect(student.page.getByText(/Aulas ilimitadas até \d{2}\/\d{2}\/\d{4}\. Reserve até o dia anterior de cada aula\./)).toBeVisible();
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });

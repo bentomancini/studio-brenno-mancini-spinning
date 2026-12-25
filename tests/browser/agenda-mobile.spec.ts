@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openDateTools } from './qa-helpers';
 
 async function login(page: Page, role: string) {
   // Authenticate through the real BFF; this test targets layout, not login hydration.
@@ -36,18 +37,18 @@ test('populated agenda: day/week, long content and no sideways movement', async 
     for (const width of [320, 375, 390, 430, 767, 844]) {
       await page.setViewportSize({ width, height: width === 844 ? 390 : 850 });
       await page.goto(`/${role === 'admin' ? 'admin' : 'aluno'}/agenda`);
-      await expect(page.getByLabel('Data de referência')).not.toHaveValue('');
+      await openDateTools(page);
       await expect(page.getByRole('button', { name: 'Dia', exact: true })).toBeEnabled();
       await expect(page.locator('.loading, .skeleton-screen')).toHaveCount(0);
-      await page.getByLabel('Data de referência').fill(startsAt.toISOString().slice(0, 10));
+      await page.getByLabel('Escolha a data').fill(startsAt.toISOString().slice(0, 10));
       for (const mode of ['Dia', 'Semana']) {
         await page.getByRole('button', { name: mode, exact: true }).click();
         await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
         await expect(page.locator('.loading, .skeleton-screen')).toHaveCount(0);
         if (width < 768) {
           const dateBorder = await page.locator('.date-input-shell').boundingBox();
-          const dateInput = await page.getByLabel('Data de referência').boundingBox();
-          await expect(page.getByLabel('Instrutor nesta semana')).toHaveCount(0);
+          const dateInput = await page.getByLabel('Escolha a data').boundingBox();
+          await expect(page.getByLabel('Professor nesta semana')).toHaveCount(0);
           const toggle = await page.getByRole('group', { name: 'Visualização da agenda' }).boundingBox();
           expect(Math.abs(dateBorder!.x - toggle!.x)).toBeLessThan(1);
           expect(Math.abs(dateBorder!.width - toggle!.width)).toBeLessThan(1);

@@ -147,8 +147,9 @@
   }
   
   .tabItem {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
+    white-space: nowrap;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -255,6 +256,7 @@
 @media(max-width: 380px) {
   .publicHeader :global(.brand) { font-size: 14px; }
   .tabItem { font-size: 12px; letter-spacing: 0; }
+  .tabIcon { width: 44px; }
   .tabIcon svg { width: 20px; height: 20px; }
   .landing .publicHeader { padding-inline: 12px; }
   .landing .publicNav :global(.button) { padding-inline: 10px; white-space: nowrap; }

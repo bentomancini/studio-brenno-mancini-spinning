@@ -27,7 +27,7 @@ for (const [index, { name, ...viewport }] of SIZES.entries()) {
         expect(await screen.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), screen.path).toBe(true);
         if (viewport.width < 1024) expect((await screen.page.locator('main').boundingBox())!.width, screen.path).toBeGreaterThan(viewport.width * .95);
       }
-      await page.goto('/admin/presencas'); await page.getByLabel('Selecione uma aula').selectOption(started.id);
+      await page.goto('/admin/presencas'); await page.getByLabel('Qual aula?').selectOption(started.id);
       const came = page.getByRole('button', { name: 'Veio', exact: true });
       const box = (await came.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(52); expect(box.width).toBeGreaterThanOrEqual(100);

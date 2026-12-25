@@ -2,7 +2,7 @@
 // expired session, double clicks, class form validation, admin reservations
 // list and on-behalf cancellation. Isolated harness (NOT GoTrue/SMTP).
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, OPEN_POLICIES, actorHeaders, createSession, daysFromNow, harnessState, json, localISODate, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
+import { DESKTOP, MOBILE, OPEN_POLICIES, actorHeaders, createSession, daysFromNow, harnessState, json, localISODate, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -34,11 +34,11 @@ test('aula lotada: card e detalhe explicam e o botão fica desativado', async ({
     await json(await admin.page.request.post('/api/v1/admin/reservations', { headers: await actorHeaders(admin.page, { 'Idempotency-Key': crypto.randomUUID() }), data: { sessionId: session.id, studentId: await adminStudentId(admin.page) } }));
     const page = student.page; await page.goto('/aluno/agenda');
     await expect(page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
-    await page.getByLabel('Data de referência').fill(localISODate(new Date(session.startsAt)));
+    await openDateTools(page); await page.getByLabel('Escolha a data').fill(localISODate(new Date(session.startsAt)));
     await page.getByRole('button', { name: 'Dia', exact: true }).click();
     const card = page.getByRole('article').filter({ hasText: session.title });
     await expect(card).toContainText('0'); await expect(card).toContainText(/lotada/i); //á lotada.');
-    await card.getByRole('link', { name: 'Ver aula' }).click();
+    await card.getByRole('link', { name: /^(Reservar|Ver aula)$/ }).click();
     await expect(page.getByRole('button', { name: /Entrar na lista de espera/ })).toBeVisible(); // v2: aula lotada oferece lista de espera
     await expect(page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toHaveCount(0);
     expect((await json(await reserveApi(page, session.id), 409)).error.code).toBe('SESSION_FULL');
@@ -49,7 +49,7 @@ test('sessão expirada no meio do uso leva a /entrar?returnTo da página atual',
   const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
   try {
     await page.goto('/aluno/reservas');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Minhas reservas');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Minhas aulas');
     await student.context.clearCookies();
     // O app pode detectar a sessão expirada e ir ao login antes do clique: ambos são corretos.
     // No celular o menu do topo fica escondido: usa a barra inferior.
@@ -70,7 +70,7 @@ test('duplo clique em "Escolher plano" gera um único pedido Pix', async ({ brow
     const pending = (await json(await admin.page.request.get('/api/v1/admin/payments?status=pending'))).data;
     expect(posts.length).toBe(1);
     expect((pending.items ?? pending).length).toBe(1);
-    await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+    await page.getByRole('button', { name: 'Cancelar pedido' }).click(); await page.getByRole('button', { name: 'Sim, cancelar pedido' }).click();
     await expect(page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
@@ -80,22 +80,22 @@ test('criar aula: validações (fim antes do início, inventário insuficiente, 
   try {
     await page.goto('/admin/aulas/nova'); const dialog = page.getByRole('dialog', { name: 'Criar aula' });
     const date = localISODate(new Date(state.startsAt));
-    await dialog.getByLabel('Título', { exact: true }).fill('TEST · QA validação');
-    await dialog.getByLabel('Instrutor', { exact: true }).selectOption(state.instructorId);
+    await dialog.getByLabel('Nome da aula', { exact: true }).fill('TEST · QA validação');
+    await dialog.getByLabel('Professor', { exact: true }).selectOption(state.instructorId);
     await dialog.getByLabel('Data da aula').fill(date);
     await dialog.getByLabel('Horário de início').fill('15:00'); await dialog.getByLabel('Horário de fim').fill('14:00');
-    await dialog.getByLabel('Capacidade', { exact: true }).fill('3');
-    await dialog.getByLabel('Escolha de bicicleta', { exact: true }).selectOption('required');
-    await dialog.getByRole('checkbox', { name: 'TEST-B01' }).check();
-    await dialog.getByLabel('Estado da aula').selectOption('published');
+    await dialog.getByLabel('Quantas vagas?', { exact: true }).fill('3');
+    await dialog.getByLabel('O aluno escolhe a bike?', { exact: true }).selectOption('required');
+    await dialog.getByText(/^Bikes desta aula: \d+/).click(); await dialog.getByRole('checkbox', { name: 'TEST-B01' }).check();
+    await dialog.getByLabel('Os alunos já podem ver e reservar?').selectOption('published');
     await dialog.getByRole('button', { name: 'Salvar aula', exact: true }).click();
-    await expect(dialog.getByText('O fim precisa ser posterior ao início.')).toBeVisible();
+    await expect(dialog.getByText('A aula precisa terminar depois de começar.')).toBeVisible();
     await dialog.getByLabel('Horário de fim').fill('15:45');
     await dialog.getByRole('button', { name: 'Salvar aula', exact: true }).click();
-    await expect(dialog.getByRole('alert')).toContainText(/Selecione bicicletas ativas suficientes|Há bicicletas em uso em outra aula/);
-    await dialog.getByLabel('Capacidade', { exact: true }).fill('1');
+    await expect(dialog.getByRole('alert')).toContainText(/Faltam bikes|Estas bikes já estão em outra aula/);
+    await dialog.getByLabel('Quantas vagas?', { exact: true }).fill('1');
     await dialog.getByRole('button', { name: 'Salvar aula', exact: true }).click();
-    await expect(dialog.getByRole('alert')).toContainText('Há bicicletas em uso em outra aula nesse horário.');
+    await expect(dialog.getByRole('alert')).toContainText('Estas bikes já estão em outra aula nesse horário.');
     await expect(page).toHaveURL(/\/admin\/aulas\/nova$/);
   } finally { expect(admin.issues).toEqual([]); await admin.close(); }
 });
@@ -116,16 +116,16 @@ test('admin: lista de reservas com filtros, cancelar em nome do aluno e polític
     await expect(row).toHaveCount(1);
     await row.getByRole('button', { name: 'Cancelar reserva' }).click();
     await expect(page.getByRole('dialog')).toContainText('TEST · Aluno UI');
-    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
     // Deny on-behalf actions → reserving for a student explains why.
     await setPolicies(page, { adminOnBehalf: { mode: 'restricted', allowed: false } });
     await page.goto(`/admin/aulas/${session.id}`);
     await page.getByRole('region', { name: /Alunos/ }).getByRole('button', { name: 'Reservar para aluno' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Aluno ativo', { exact: true }).selectOption(state.studentId);
+    await dialog.getByLabel('Qual aluno?', { exact: true }).selectOption(state.studentId);
     await dialog.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
-    await expect(page.getByText('A operação em nome do aluno não foi autorizada nas políticas do Studio.').first()).toBeVisible();
+    await expect(page.getByText('As regras do Studio não deixam reservar ou cancelar pelo aluno.').first()).toBeVisible();
   } finally { await setPolicies(admin.page, OPEN_POLICIES).catch(() => {}); expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
 

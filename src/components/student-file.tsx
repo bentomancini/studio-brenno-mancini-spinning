@@ -41,9 +41,9 @@ export function StudentFile({ id }: { id: string }) {
   const done = (message: string) => { setDialog(null); setVoiding(null); setSuccess(message); revalidateStudio(); };
   return <>
     <Link className="back-link" href="/admin/alunos">← Alunos</Link>
-    <PageHeading title={student.fullName} description={student.archivedAt ? 'Cadastro arquivado.' : student.userId ? 'Aluno com conta no app.' : student.invited ? 'Convite pendente.' : 'Pré-cadastro sem login.'}>
+    <PageHeading title={student.fullName} description={student.archivedAt ? 'Cadastro arquivado.' : student.userId ? 'Este aluno já usa o app.' : student.invited ? 'Convite enviado, falta o aluno confirmar.' : 'Este aluno ainda não usa o app.'}>
       <div className="actions">
-        {!student.archivedAt && <Button onClick={() => { setSuccess(''); setDialog('payment'); }}><Icon name="card" />Lançar pagamento</Button>}
+        {!student.archivedAt && <Button onClick={() => { setSuccess(''); setDialog('payment'); }}><Icon name="card" />Registrar pagamento</Button>}
         {!student.archivedAt && <Button className="secondary" onClick={() => { setSuccess(''); setDialog('reserve'); }}><Icon name="ticket" />Reservar para aluno</Button>}
         {whatsapp && <a className="button secondary" href={whatsapp} target="_blank" rel="noopener noreferrer"><Icon name="message" />WhatsApp</a>}
       </div>
@@ -54,7 +54,7 @@ export function StudentFile({ id }: { id: string }) {
       <section className={styles.fileSection} aria-labelledby="file-contact"><h2 id="file-contact">Dados</h2>
         <dl className={product.details}><div><dt>E-mail</dt><dd>{student.contactEmail ?? 'Não informado'}</dd></div><div><dt>Telefone</dt><dd>{student.phone ?? 'Não informado'}</dd></div><div><dt>Situação</dt><dd>{student.archivedAt ? `Arquivado em ${dateOnly(student.archivedAt)}` : 'Ativo'}</dd></div></dl>
       </section>
-      <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e créditos</h2>
+      <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e aulas restantes</h2>
         {membership ? <p><MembershipBadge membership={membership} /></p> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
       </section>
     </div>
@@ -66,10 +66,10 @@ export function StudentFile({ id }: { id: string }) {
       {reservations.loading && !reservations.data ? <Loading label="Carregando reservas…" /> : reservations.error !== undefined ? <ErrorState error={reservations.error} retry={reservations.reload} /> : !reservations.data?.items.length ? <Empty icon="ticket" title="Nenhuma reserva ainda." /> :
         <ul className={product.roster}>{reservations.data.items.map(item => <li key={item.id} className={product.rosterRow}><div className={product.rosterName}><Link href={`/admin/aulas/${item.sessionId}`}><strong>{item.session.title}</strong></Link><span>{sessionDate(item.session)} · {timeLabel(item.session.startsAt, item.session.timezone)}{item.bikeLabel ? ` · Bike ${item.bikeLabel}` : ''}</span></div><div className="actions" style={{ marginTop: 0 }}><Badge status={item.status} />{item.attendance !== 'unmarked' && <Badge status={item.attendance} />}</div></li>)}</ul>}
     </section>
-    {!student.archivedAt || student.fullName !== 'Aluno removido' ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Anonimizar (LGPD)</h2><p>Para quem pediu a exclusão da conta. O nome vira “Aluno removido”, e-mail e telefone são apagados e o acesso é bloqueado. Pagamentos e reservas ficam guardados sem o nome, por obrigação fiscal. Não dá para desfazer.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Anonimizar (LGPD)</Button></section> : null}
+    {!student.archivedAt || student.fullName !== 'Aluno removido' ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Apagar os dados do aluno</h2><p>Use só se o aluno pediu para apagar a conta. O nome vira “Aluno removido”, e-mail e telefone são apagados e o acesso é bloqueado. Pagamentos e reservas ficam guardados sem o nome, por obrigação fiscal. Não dá para desfazer.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Apagar os dados</Button></section> : null}
     {dialog === 'payment' && <ManualPaymentDialog initialStudent={{ id: student.id, fullName: student.fullName }} onClose={() => setDialog(null)} onDone={done} />}
     {dialog === 'reserve' && <AdminReserveDialog sessions={upcoming.data?.items ?? []} students={[student]} initialSession="" initialStudent={student.id} loading={!upcoming.data && upcoming.error === undefined} error={upcoming.error} onClose={() => { setDialog(null); reservations.reload(); }} />}
-    {dialog === 'anonymize' && <AnonymizeDialog student={student} onClose={() => setDialog(null)} onDone={() => { done('Dados do aluno anonimizados. O acesso foi bloqueado.'); resource.reload(); }} />}
+    {dialog === 'anonymize' && <AnonymizeDialog student={student} onClose={() => setDialog(null)} onDone={() => { done('Dados do aluno apagados. Ele não consegue mais entrar no app.'); resource.reload(); }} />}
     {voiding && <VoidPaymentDialog payment={voiding} onClose={() => setVoiding(null)} onDone={done} />}
   </>;
 }
@@ -77,17 +77,17 @@ export function StudentFile({ id }: { id: string }) {
 function AnonymizeDialog({ student, onClose, onDone }: { student: Student; onClose: () => void; onDone: () => void }) {
   const privateApi = usePrivateApi();
   const [typed, setTyped] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>();
-  const ready = typed.trim() === ANONYMIZE_CONFIRMATION;
+  const ready = typed.trim().toUpperCase() === 'APAGAR';
   async function submit() {
     if (!ready || busy) return; setBusy(true); setError(undefined);
     try { await privateApi.request<{ anonymized: true }>(`admin/students/${student.id}/anonymize`, { method: 'POST', body: { confirm: ANONYMIZE_CONFIRMATION }, version: student.version }); onDone(); }
     catch (caught) { setError(caught); } finally { setBusy(false); }
   }
-  return <Modal title={`Anonimizar ${student.fullName}?`} onClose={onClose} busy={busy}>
+  return <Modal title={`Apagar os dados de ${student.fullName}?`} onClose={onClose} busy={busy}>
     <Notice tone="danger">Isto apaga nome, e-mail e telefone de {student.fullName} e bloqueia o acesso ao app. Não dá para desfazer.</Notice>
     <p>Pagamentos e reservas continuam guardados, sem o nome, por obrigação fiscal.</p>
-    <Field label={`Digite ${ANONYMIZE_CONFIRMATION} para confirmar`} autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} onChange={event => setTyped(event.target.value)} />
-    {error !== undefined && (unavailable(error) ? <Notice tone="warning">A anonimização ainda não está disponível.</Notice> : <ErrorState error={error} />)}
-    <div className="actions"><Button className="danger" busy={busy} disabled={!ready} onClick={submit}>Anonimizar dados</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
+    <Field label="Digite APAGAR para confirmar" autoComplete="off" autoCapitalize="characters" spellCheck={false} value={typed} onChange={event => setTyped(event.target.value)} />
+    {error !== undefined && (unavailable(error) ? <Notice tone="warning">Ainda não dá para apagar os dados por aqui.</Notice> : <ErrorState error={error} />)}
+    <div className="actions"><Button className="danger" busy={busy} disabled={!ready} onClick={submit}>Sim, apagar os dados</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
   </Modal>;
 }

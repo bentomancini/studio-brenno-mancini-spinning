@@ -48,13 +48,13 @@ test('IDs inválidos ou de outra pessoa: 404/422 na API e mensagem amigável na 
     expect((await student.page.request.get('/api/v1/sessions/not-a-uuid')).status()).toBe(422);
     const page = student.page;
     await page.goto(`/aluno/aulas/${crypto.randomUUID()}`);
-    await expect(page.getByRole('alert').filter({ hasText: 'Este registro não foi encontrado' })).toBeVisible();
-    await expect(page.getByRole('link', { name: '← Voltar à agenda' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Não encontramos isto' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '← Voltar aos horários' })).toBeVisible();
     await page.goto('/aluno/aulas/nao-e-um-id');
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('alert')).not.toContainText(/undefined|INVALID|Error/);
     await admin.page.goto(`/admin/aulas/${crypto.randomUUID()}`);
-    await expect(admin.page.getByRole('alert').filter({ hasText: 'Este registro não foi encontrado' })).toBeVisible();
+    await expect(admin.page.getByRole('alert').filter({ hasText: 'Não encontramos isto' })).toBeVisible();
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
 
@@ -109,13 +109,13 @@ test('recarregar no meio da reserva e voltar/avançar no navegador mantêm um ú
     await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible();
     const mine = (await json(await page.request.get(`/api/v1/me/reservations?sessionId=${session.id}`))).data.items;
     expect(mine.filter((item: { status: string }) => item.status === 'confirmed')).toHaveLength(1);
-    await page.getByRole('link', { name: '← Voltar à agenda' }).click(); await expect(page).toHaveURL(/\/aluno\/agenda$/);
+    await page.getByRole('link', { name: '← Voltar aos horários' }).click(); await expect(page).toHaveURL(/\/aluno\/agenda$/);
     await page.goBack(); await expect(page).toHaveURL(new RegExp(`/aluno/aulas/${session.id}$`));
     await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible();
-    await page.goForward(); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Encontre sua próxima aula');
+    await page.goForward(); await expect(page.getByRole('heading', { level: 1 })).toHaveText('Reservar uma aula');
     await page.goBack();
     await page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
@@ -128,7 +128,7 @@ test('rede lenta, erro do servidor e offline mostram mensagens amigáveis e perm
     let fail = true;
     await page.route('**/api/v1/sessions?**', route => fail ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', requestId: 'x' } }) }) : route.continue());
     await page.goto('/aluno/agenda');
-    await expect(page.getByRole('alert').filter({ hasText: 'O serviço está indisponível no momento. Tente novamente em instantes.' }).first()).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'O app não respondeu.' }).first()).toBeVisible();
     fail = false; await page.getByRole('button', { name: 'Tentar novamente' }).first().click();
     await expect(page.getByRole('alert').filter({ hasText: 'indisponível' })).toHaveCount(0);
     await page.unroute('**/api/v1/sessions?**');
@@ -148,6 +148,6 @@ test('rede lenta, erro do servidor e offline mostram mensagens amigáveis e perm
     await page.getByRole('button', { name: 'Editar perfil' }).click();
     await page.route('**/api/v1/me', route => route.request().method() === 'PATCH' ? route.abort('internetdisconnected') : route.continue());
     await page.getByRole('button', { name: 'Salvar alterações' }).click();
-    await expect(page.getByRole('alert').first()).toContainText(/indisponível|conexão|Tente novamente/);
+    await expect(page.getByRole('alert').first()).toContainText(/não respondeu|conexão|sem internet/);
   } finally { expect(student.issues.filter(issue => !/ERR_INTERNET_DISCONNECTED|status of 503/.test(issue))).toEqual([]); await student.close(); }
 });

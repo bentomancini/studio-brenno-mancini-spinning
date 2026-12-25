@@ -1,6 +1,7 @@
 // UX on the phone: the agenda opens on the next class, the booking panel is
 // reachable without scrolling and the admin marks attendance on the class screen.
 import { test, expect, type Browser } from '@playwright/test';
+import { openDateTools } from './qa-helpers';
 
 async function phone(browser: Browser, role: 'student' | 'admin') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' });
@@ -20,16 +21,16 @@ test('phone: next class first, booking without scrolling, attendance on the clas
   try {
     // 1. The agenda jumps to the next day with a class and marks it with a dot.
     await student.page.goto('/aluno/agenda');
-    await expect(student.page.getByLabel('Data de referência')).toHaveValue(classDay);
+    await expect(student.page.getByLabel('Escolha a data')).toHaveValue(classDay);
     await expect(student.page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
     await expect(student.page.getByRole('button', { name: /, com aula$/ }).first()).toBeVisible();
     // An empty day offers a shortcut to the next class.
-    await student.page.getByRole('button', { name: 'Hoje', exact: true }).click();
+    await openDateTools(student.page); await student.page.getByRole('button', { name: 'Hoje', exact: true }).click();
     const shortcut = student.page.getByRole('button', { name: /^Ver próxima aula: / });
     if (classDay !== new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())) {
       await expect(shortcut).toBeVisible();
       await shortcut.click();
-      await expect(student.page.getByLabel('Data de referência')).toHaveValue(classDay);
+      await expect(student.page.getByLabel('Escolha a data')).toHaveValue(classDay);
     }
     await expect(student.page.getByText('Vagas não ficam retidas')).toHaveCount(0);
 
@@ -42,7 +43,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
 
     // 2. Class screen: summary line, and the booking panel above the fold.
     await student.page.goto(`/aluno/aulas/${state.sessionId}`);
-    await expect(student.page.getByText(new RegExp(`^Cancelamento grátis até \\S+ \\d{2}/\\d{2}, ${deadline}\\.$`))).toBeVisible();
+    await expect(student.page.getByText(new RegExp(`^Se desistir, você pode cancelar até \\S+ \\d{2}/\\d{2}, ${deadline}\\.$`))).toBeVisible();
     await expect(student.page.locator('.page-heading p')).toHaveText(/^\S+ \d{2}\/\d{2} · \d{2}:\d{2}–\d{2}:\d{2} · TEST · Instrutor de contrato · (\d vagas livres|1 vaga livre|Lotada)$/);
     const confirm = student.page.getByRole('button', { name: 'Confirmar reserva', exact: true });
     const nav = await student.page.getByRole('navigation', { name: 'Navegação rápida do aluno' }).boundingBox();
@@ -73,7 +74,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     // 3. Admin: next class on the home, attendance right on the class screen.
     await admin.page.goto('/admin');
     await expect(admin.page.getByText(/Próxima aula|Aula acontecendo agora/)).toBeVisible();
-    await admin.page.getByRole('link', { name: 'Ver alunos e presença' }).click();
+    await admin.page.getByRole('link', { name: 'Ver alunos e fazer chamada' }).click();
     await expect(admin.page).toHaveURL(new RegExp(`/admin/aulas/${state.sessionId}$`));
     // The roster row (the bike map below also shows the name, without buttons).
     const row = admin.page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' }).filter({ has: admin.page.getByRole('button', { name: 'Veio', exact: true }) });

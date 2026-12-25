@@ -85,7 +85,7 @@ export function privacySections(): PrivacySection[] {
       'Supabase — banco de dados e login.',
       'Vercel — hospedagem do site e do app.',
       'Brevo — envio de e-mails.',
-      'Asaas — pagamentos por boleto e cartão (instituição de pagamento autorizada pelo Banco Central).',
+      'Asaas — pagamentos por Pix, boleto e cartão (instituição de pagamento autorizada pelo Banco Central).',
     ].concat(['Esses serviços podem armazenar dados fora do Brasil, com proteção contratual.']) },
     { id: 'retencao', title: 'Por quanto tempo guardamos', paragraphs: ['Guardamos seus dados enquanto você for aluno do Studio. Registros financeiros (pagamentos) podem ser guardados por até 5 anos, por obrigação legal. Depois disso, os dados são apagados ou anonimizados.'] },
     { id: 'direitos', title: 'Seus direitos', paragraphs: ['Você pode pedir a qualquer momento:'], items: [

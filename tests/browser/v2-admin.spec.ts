@@ -33,12 +33,12 @@ test('lançar pagamento (só Pix ou cortesia; cortesia trava valor) e desfazer c
     });
 
     await page.goto('/admin/pagamentos');
-    await page.getByRole('main').getByRole('button', { name: 'Lançar pagamento' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Lançar pagamento' });
+    await page.getByRole('main').getByRole('button', { name: 'Registrar pagamento' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Registrar pagamento' });
     await dialog.getByLabel('Aluno', { exact: true }).fill('aluno ui');
     await dialog.getByRole('button', { name: STUDENT }).click();
     await expect(dialog.getByText(STUDENT, { exact: true })).toBeVisible();
-    await dialog.getByRole('button', { name: 'Lançar pagamento' }).click();
+    await dialog.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(dialog.getByText('Escolha o plano.')).toBeVisible();
     const planId = await optionValue(page, '#manual-plan', 'Pacote 5 aulas');
     await dialog.getByLabel('Plano').selectOption(planId!);
@@ -52,7 +52,7 @@ test('lançar pagamento (só Pix ou cortesia; cortesia trava valor) e desfazer c
     await dialog.getByLabel('Observação (opcional)').fill('Pagou na recepção');
     await noOverflow(page);
     await snap(page, '10-admin-lancar-pagamento', false);
-    await dialog.getByRole('button', { name: 'Lançar pagamento' }).click();
+    await dialog.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByRole('status').filter({ hasText: `Pagamento de ${STUDENT} lançado (Pix, R$` })).toContainText('O plano Pacote 5 aulas já está ativo.');
     expect(created!.body).toEqual({ studentId: state.studentId, planId, method: 'pix', amountCents: 27990, note: 'Pagou na recepção' });
     expect(created!.key).toMatch(/^[0-9a-f-]{36}$/); expect(created!.actor).toMatch(/^[0-9a-f-]{36}$/);
@@ -98,7 +98,7 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     const state = await testState(page);
     const month = saoPauloMonth();
     await page.getByRole('button', { name: /Mais opções administrativas/ }).click();
-    await page.getByRole('dialog', { name: 'Navegação' }).getByRole('link', { name: 'Relatórios' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('link', { name: 'Relatórios' }).click();
     await expect(page).toHaveURL(/\/admin\/relatorios$/);
 
     const asked: string[] = [];
@@ -154,34 +154,34 @@ test('ficha do aluno a partir da lista, com atalhos e anonimização com confirm
     await page.getByRole('link', { name: STUDENT }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/alunos/${state.studentId}$`));
     await expect(page.getByRole('heading', { level: 1, name: STUDENT })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Plano e créditos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plano e aulas restantes' })).toBeVisible();
     await expect(page.getByText('Nenhum pagamento ainda.')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Reservas recentes' })).toBeVisible();
     await noOverflow(page);
     await snap(page, '14-admin-ficha-aluno');
 
-    await page.getByRole('button', { name: 'Lançar pagamento' }).click();
-    const pay = page.getByRole('dialog', { name: 'Lançar pagamento' });
+    await page.getByRole('button', { name: 'Registrar pagamento' }).click();
+    const pay = page.getByRole('dialog', { name: 'Registrar pagamento' });
     await expect(pay.getByText(STUDENT, { exact: true })).toBeVisible();
     await expect(pay.getByLabel('Aluno', { exact: true })).toHaveCount(0);
     await pay.getByRole('button', { name: 'Cancelar' }).click();
     await page.getByRole('button', { name: 'Reservar para aluno' }).click();
     const reserve = page.getByRole('dialog', { name: 'Reservar para um aluno' });
-    await expect(reserve.getByLabel('Aluno ativo')).toHaveValue(state.studentId);
+    await expect(reserve.getByLabel('Qual aluno?')).toHaveValue(state.studentId);
     await reserve.getByRole('button', { name: 'Fechar' }).click();
 
-    // Anonimizar: só com ANONIMIZAR digitado; sem a rota, aviso; com a rota, If-Match + corpo.
-    await page.getByRole('button', { name: 'Anonimizar (LGPD)' }).click();
-    const dialog = page.getByRole('dialog', { name: `Anonimizar ${STUDENT}?` });
-    const field = dialog.getByLabel('Digite ANONIMIZAR para confirmar');
-    const go = dialog.getByRole('button', { name: 'Anonimizar dados' });
-    await field.fill('anonimizar'); await expect(go).toBeDisabled();
-    await field.fill('ANONIMIZAR'); await expect(go).toBeEnabled();
+    // Apagar os dados: só com APAGAR digitado; sem a rota, aviso; com a rota, If-Match + corpo.
+    await page.getByRole('button', { name: 'Apagar os dados' }).click();
+    const dialog = page.getByRole('dialog', { name: `Apagar os dados de ${STUDENT}?` });
+    const field = dialog.getByLabel('Digite APAGAR para confirmar');
+    const go = dialog.getByRole('button', { name: 'Sim, apagar os dados' });
+    await field.fill('apaga'); await expect(go).toBeDisabled();
+    await field.fill('APAGAR'); await expect(go).toBeEnabled();
     await snap(page, '15-admin-anonimizar', false);
     let anonymized: { body: unknown; ifMatch?: string; actor?: string } | null = null;
     await page.route(apiPath(`admin/students/${state.studentId}/anonymize`), route => { anonymized = { body: route.request().postDataJSON(), ifMatch: route.request().headers()['if-match'], actor: route.request().headers()['x-expected-actor'] }; return reply(route, { anonymized: true }); });
     await go.click();
-    await expect(page.getByRole('status').filter({ hasText: 'Dados do aluno anonimizados. O acesso foi bloqueado.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Dados do aluno apagados.' })).toBeVisible();
     expect(anonymized!.body).toEqual({ confirm: 'ANONIMIZAR' });
     expect(anonymized!.ifMatch).toMatch(/^"\d+"$/); expect(anonymized!.actor).toMatch(/^[0-9a-f-]{36}$/);
     expect(admin.errors).toEqual([]);
@@ -201,8 +201,8 @@ test('aula no admin: recado com contador e confirmação, e lista de espera com 
 
     await page.getByRole('button', { name: 'Reservar para aluno' }).click();
     const reserve = page.getByRole('dialog', { name: 'Reservar para um aluno' });
-    await reserve.getByLabel('Aluno ativo').selectOption(state.studentId);
-    await reserve.getByLabel('Bicicleta disponível').selectOption({ label: 'TEST-B01' });
+    await reserve.getByLabel('Qual aluno?').selectOption(state.studentId);
+    await reserve.getByLabel('Qual bike?').selectOption({ label: 'TEST-B01' });
     await reserve.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'Reserva confirmada' })).toBeVisible();
 

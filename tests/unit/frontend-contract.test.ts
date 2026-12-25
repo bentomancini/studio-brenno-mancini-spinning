@@ -74,8 +74,8 @@ describe('browser BFF client', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 }))); await expect(api('reservations')).rejects.toMatchObject({ ambiguous: true });
   });
   test('error strings are safe for users and contain no provider/SQL details', () => {
-    expect(errorMessage(new RequestError('ENVIRONMENT_NOT_CONFIGURED', 503))).toContain('indisponível');
-    expect(errorMessage(new RequestError('VERSION_CONFLICT', 409))).toContain('Recarregue');
+    expect(errorMessage(new RequestError('ENVIRONMENT_NOT_CONFIGURED', 503))).toContain('não respondeu');
+    expect(errorMessage(new RequestError('VERSION_CONFLICT', 409))).toContain('alterado por outra pessoa');
   });
 });
 describe('HTML auth handoff regression', () => {

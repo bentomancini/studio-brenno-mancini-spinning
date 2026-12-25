@@ -16,9 +16,9 @@ test('admin can reserve a student from a class detail without loading the entire
   await page.goto(`/admin/aulas/${state.sessionId}`);
   await page.getByRole('button', { name: 'Reservar para aluno' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Aula publicada')).toHaveValue(state.sessionId);
-  await dialog.getByLabel('Aluno ativo').selectOption(state.studentId);
-  await dialog.getByLabel('Bicicleta disponível').selectOption({ label: 'TEST-B01' });
+  await expect(dialog.getByLabel('Qual aula?')).toHaveValue(state.sessionId);
+  await dialog.getByLabel('Qual aluno?').selectOption(state.studentId);
+  await dialog.getByLabel('Qual bike?').selectOption({ label: 'TEST-B01' });
   await dialog.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Reserva confirmada' })).toBeVisible();
   expect(classRequests.some(url => url.includes(`/admin/sessions/${state.sessionId}`))).toBe(true);

@@ -64,12 +64,12 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
     } catch (caught) { setError(caught); } finally { setBusy(false); }
   }
   const uncertain = error instanceof RequestError && error.ambiguous;
-  return <Modal title="Lançar pagamento" onClose={onClose} busy={busy}><form className="form-stack" onSubmit={submit} noValidate>
-    <p className="muted">Para Pix recebido fora do app (por exemplo, direto na sua conta) ou cortesia. O Studio aceita somente Pix. O plano fica ativo na hora, mesmo para aluno sem login.</p>
+  return <Modal title="Registrar pagamento" onClose={onClose} busy={busy}><form className="form-stack" onSubmit={submit} noValidate>
+    <p className="muted">Para Pix recebido fora do app (por exemplo, direto na sua conta) ou cortesia. O Studio aceita somente Pix. O plano fica ativo na hora, mesmo para aluno que ainda não usa o app.</p>
     {student ? <div className="field"><span className="label">Aluno</span><div className={styles.chosen}><strong>{student.fullName}</strong>{!initialStudent && <button type="button" className="text-button" onClick={() => setStudent(null)}>Trocar</button>}</div></div> : <div className={styles.studentPicker}>
       <Field label="Aluno" type="search" placeholder="Digite o nome" maxLength={120} value={search} onChange={event => setSearch(event.target.value)} error={errors.student} autoComplete="off" />
       {students.loading && !students.data ? <Loading label="Carregando alunos…" /> : students.error !== undefined ? <ErrorState error={students.error} retry={students.reload} /> :
-        options.length ? <ul className={styles.studentOptions} aria-label="Alunos encontrados">{options.map(item => <li key={item.id}><button type="button" onClick={() => { setStudent({ id: item.id, fullName: item.fullName }); setErrors({ ...errors, student: '' }); }}>{item.fullName}{!item.userId ? <span className="muted"> · sem login</span> : null}</button></li>)}</ul> : <p className="hint">Nenhum aluno com este nome.</p>}
+        options.length ? <ul className={styles.studentOptions} aria-label="Alunos encontrados">{options.map(item => <li key={item.id}><button type="button" onClick={() => { setStudent({ id: item.id, fullName: item.fullName }); setErrors({ ...errors, student: '' }); }}>{item.fullName}{!item.userId ? <span className="muted"> · não usa o app</span> : null}</button></li>)}</ul> : <p className="hint">Nenhum aluno com este nome.</p>}
     </div>}
     <div className="field"><label htmlFor="manual-plan">Plano</label>{billing.loading && !billing.data ? <Loading /> : billing.error !== undefined ? <ErrorState error={billing.error} retry={billing.reload} /> :
       <select id="manual-plan" value={planId} onChange={event => choosePlan(event.target.value)} aria-invalid={!!errors.planId || undefined} aria-describedby={errors.planId ? 'manual-plan-error' : undefined}><option value="">Selecione</option>{plans.map(item => <option key={item.id} value={item.id}>{item.name} · {formatCents(item.effectivePriceCents ?? item.priceCents)}{item.active ? '' : ' (oculto)'}</option>)}</select>}
@@ -78,8 +78,8 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
     <Field label="Valor (R$)" inputMode="decimal" value={amount} readOnly={courtesy} aria-readonly={courtesy || undefined} onChange={event => { setAmount(event.target.value); setErrors({ ...errors, amount: '' }); }} error={errors.amount} hint={courtesy ? 'Cortesia é sempre R$ 0,00.' : 'Preenchido com o preço do plano. Ajuste se cobrou outro valor.'} />
     <div className="field"><label htmlFor="manual-note">Observação (opcional)</label><textarea id="manual-note" rows={2} maxLength={200} value={note} onChange={event => setNote(event.target.value)} aria-invalid={!!errors.note || undefined} /><p className="hint">{note.length}/200</p></div>
     {error !== undefined && <ErrorState error={error} />}
-    {uncertain && <Notice tone="warning">Não sabemos se o pagamento foi lançado. Tocar em “Lançar pagamento” de novo é seguro: não duplica.</Notice>}
-    <div className="actions"><Button type="submit" busy={busy}><Icon name="check" />Lançar pagamento</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
+    {uncertain && <Notice tone="warning">Não sabemos se o pagamento foi registrado. Tocar em “Registrar pagamento” de novo é seguro: não duplica.</Notice>}
+    <div className="actions"><Button type="submit" busy={busy}><Icon name="check" />Registrar pagamento</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
   </form></Modal>;
 }
 

@@ -13,6 +13,11 @@ export function StudioContact({ variant = 'links' }: { variant?: 'links' | 'butt
   </ul>;
 }
 
+// Bottom of every student screen: one tap to a person when the app is confusing.
+export function StudentHelp() {
+  return studioWhatsappLink() ? <p className="student-help">Precisa de ajuda? <TalkToStudio text="Olá! Preciso de ajuda com o app do Studio.">Falar com o Studio no WhatsApp</TalkToStudio></p> : null;
+}
+
 // Inline "Fale com o Studio" link to WhatsApp, with an optional ready message.
 export function TalkToStudio({ text, children = 'Fale com o Studio' }: { text?: string; children?: ReactNode }) {
   const link = studioWhatsappLink(text);

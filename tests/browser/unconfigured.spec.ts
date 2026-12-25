@@ -19,7 +19,7 @@ test('public UI, native validation, real 503, guards and responsive evidence wit
       await page.screenshot({ path: info.outputPath(`${name}-${size.width}.png`), fullPage: true });
     }
   }
-  await page.setViewportSize(sizes[1]); await page.goto('/'); await page.getByRole('link', { name: 'Ver agenda', exact: true }).click();
+  await page.setViewportSize(sizes[1]); await page.goto('/'); await page.getByRole('link', { name: 'Reservar uma aula', exact: true }).click();
   await expect(page).toHaveURL(/\/entrar\?returnTo=/);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page.getByLabel('E-mail', { exact: true })).toBeFocused();
   expect(await page.getByLabel('E-mail', { exact: true }).evaluate((input: HTMLInputElement) => input.validity.valueMissing)).toBe(true);
@@ -28,7 +28,7 @@ test('public UI, native validation, real 503, guards and responsive evidence wit
   await page.getByRole('button', { name: 'Ocultar senha', exact: true }).click();
   const response = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/login') && response.request().method() === 'POST');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click(); expect((await response).status()).toBe(503);
-  await expect(page.getByRole('alert').filter({ hasText: 'O serviço está indisponível' })).toBeVisible(); await expect(page).toHaveURL(/\/entrar/);
+  await expect(page.getByRole('alert').filter({ hasText: 'O app não respondeu' })).toBeVisible(); await expect(page).toHaveURL(/\/entrar/);
   for (const path of ['/aluno', '/aluno/agenda', '/admin', '/admin/alunos', '/admin/agenda']) { await page.goto(path); await expect(page.getByRole('heading', { name: 'O Studio está indisponível no momento' })).toBeVisible(); await expect(page.getByRole('link', { name: 'Ir para entrar' })).toBeVisible(); }
   await page.screenshot({ path: info.outputPath('private-unavailable-360.png'), fullPage: true });
   await page.goto('/auth/result?status=recovery_verified&next=https://evil.example'); await expect(page).toHaveURL(/\/redefinir-senha$/);

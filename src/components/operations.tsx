@@ -31,7 +31,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
     const lease = openIntentScope(identity.userId); scope.current = lease; active.current = false;
     setBusy(null); setNotice(null); setReady(false); setIntents([]);
     try { setIntents(loadScopedIntents(sessionStorage, lease)); setReady(true); }
-    catch { setNotice({ message: 'O armazenamento desta aba não está disponível. Não será possível enviar reservas com recuperação segura.', danger: true }); }
+    catch { setNotice({ message: 'Este navegador está bloqueando o app. Abra o site em uma aba normal (não anônima) para reservar.', danger: true }); }
     return () => { closeIntentScope(lease); if (scope.current === lease) scope.current = null; };
   }, [identity.userId]);
   const persist = useCallback((lease: IntentScope, update: (items: Intent[]) => Intent[]) => {
@@ -65,10 +65,10 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   const run = useCallback(async (input: Omit<Intent, 'key'>) => {
     const lease = scope.current;
     if (!lease || lease.actor !== privateApi.actor || privateApi.getStatus() !== 'verified' || !ownsIntentScope(lease) || active.current || !ready) return;
-    if (!navigator.onLine) { setNotice({ message: 'Você está sem conexão. Nenhuma nova reserva foi enviada. Reconecte-se para consultar os dados atuais.', danger: true }); return; }
+    if (!navigator.onLine) { setNotice({ message: 'Você está sem internet. Nada foi reservado. Conecte e tente de novo.', danger: true }); return; }
     const intent: Intent = { ...input, key: crypto.randomUUID() };
     try { const items = persist(lease, items => items.some(item => item.sessionId === input.sessionId) ? items : [...items, intent]); if (!items?.some(item => item.key === intent.key)) return; }
-    catch { setNotice({ message: 'O navegador não permitiu guardar a intenção com segurança. Habilite o armazenamento desta aba antes de reservar.', danger: true }); return; }
+    catch { setNotice({ message: 'Este navegador está bloqueando o app. Abra o site em uma aba normal (não anônima) para reservar.', danger: true }); return; }
     await send(intent, lease);
   }, [persist, ready, send, privateApi]);
   async function check(intent: Intent) {
@@ -82,7 +82,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   return <Context.Provider value={{ intents, busy, ready: ready && actorStatus === 'verified', run }}>
     <div className="operation-feedback">
       {notice && <Notice tone={notice.danger ? 'warning' : notice.informational ? 'info' : 'success'}>
-        {notice.message}{notice.contact && <p><TalkToStudio>Abrir WhatsApp do Studio</TalkToStudio></p>}<button className="text-button" onClick={() => setNotice(null)}>Dispensar mensagem</button>
+        {notice.message}{notice.contact && <p><TalkToStudio>Abrir WhatsApp do Studio</TalkToStudio></p>}<button className="text-button" onClick={() => setNotice(null)}>Fechar mensagem</button>
       </Notice>}
       {intents.map(intent => <section key={intent.key} className="unresolved" aria-label="Operação a verificar" data-session-id={intent.sessionId}>
         <h2>{busy === intent.key ? 'Consultando sua solicitação…' : `Verifique sua ${intent.action.endsWith('cancel') ? 'solicitação de cancelamento' : 'reserva'}`}</h2>

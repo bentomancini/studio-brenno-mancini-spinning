@@ -26,7 +26,7 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         await expect(page.getByRole('main').getByRole('link', { name: /1 Pix aguardando confirmação/ })).toBeVisible();
         const next = page.getByRole('region').filter({ hasText: 'Próxima aula' }).first();
         await expect(next).toBeVisible();
-        await expect(next.getByRole('link', { name: 'Ver alunos e presença' })).toBeVisible();
+        await expect(next.getByRole('link', { name: 'Ver alunos e fazer chamada' })).toBeVisible();
         expect(await noHorizontalOverflow(page)).toBe(true);
       } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
     });
@@ -36,14 +36,14 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
       try {
         await page.goto('/admin/aulas/nova'); const dialog = page.getByRole('dialog', { name: 'Criar aula' });
         const date = localISODate(daysFromNow(12 + index, 12));
-        await dialog.getByLabel('Título', { exact: true }).fill(`TEST · QA avulsa ${name}`);
-        await dialog.getByLabel('Instrutor', { exact: true }).selectOption(state.instructorId);
+        await dialog.getByLabel('Nome da aula', { exact: true }).fill(`TEST · QA avulsa ${name}`);
+        await dialog.getByLabel('Professor', { exact: true }).selectOption(state.instructorId);
         await dialog.getByLabel('Data da aula').fill(date);
         await dialog.getByLabel('Horário de início').fill('06:30'); await dialog.getByLabel('Horário de fim').fill('07:15');
-        await dialog.getByLabel('Capacidade', { exact: true }).fill('2');
-        await dialog.getByLabel('Escolha de bicicleta', { exact: true }).selectOption('required');
-        await dialog.getByRole('checkbox', { name: 'TEST-B01' }).check(); await dialog.getByRole('checkbox', { name: 'TEST-B02' }).check();
-        await dialog.getByLabel('Estado da aula').selectOption('published');
+        await dialog.getByLabel('Quantas vagas?', { exact: true }).fill('2');
+        await dialog.getByLabel('O aluno escolhe a bike?', { exact: true }).selectOption('required');
+        await dialog.getByText(/^Bikes desta aula: \d+/).click(); await dialog.getByRole('checkbox', { name: 'TEST-B01' }).check(); await dialog.getByRole('checkbox', { name: 'TEST-B02' }).check();
+        await dialog.getByLabel('Os alunos já podem ver e reservar?').selectOption('published');
         await dialog.getByRole('button', { name: 'Salvar aula', exact: true }).click();
         await expect(page).toHaveURL(/\/admin\/aulas\/[0-9a-f-]{36}$/);
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(`TEST · QA avulsa ${name}`);
@@ -63,17 +63,17 @@ test.describe('admin · aulas', () => {
     try {
       await page.goto('/admin/aulas/nova'); const dialog = page.getByRole('dialog', { name: 'Criar aula' });
       const first = daysFromNow(40, 12); const until = new Date(first.getTime() + 14 * 86400000);
-      await dialog.getByLabel('Título', { exact: true }).fill('TEST · QA série');
-      await dialog.getByLabel('Instrutor', { exact: true }).selectOption(state.instructorId);
+      await dialog.getByLabel('Nome da aula', { exact: true }).fill('TEST · QA série');
+      await dialog.getByLabel('Professor', { exact: true }).selectOption(state.instructorId);
       await dialog.getByLabel('Data da aula').fill(localISODate(first));
       await dialog.getByLabel('Horário de início').fill('18:00'); await dialog.getByLabel('Horário de fim').fill('18:45');
       await dialog.getByRole('checkbox', { name: 'Repetir toda semana' }).check();
       await dialog.getByLabel('Repetir até').fill(localISODate(until));
       await expect(dialog.getByRole('status').filter({ hasText: '3 aulas' })).toBeVisible();
-      await dialog.getByLabel('Capacidade', { exact: true }).fill('1');
-      await dialog.getByLabel('Escolha de bicicleta', { exact: true }).selectOption('none');
-      await dialog.getByRole('checkbox', { name: 'TEST-B03' }).check();
-      await dialog.getByLabel('Estado da aula').selectOption('published');
+      await dialog.getByLabel('Quantas vagas?', { exact: true }).fill('1');
+      await dialog.getByLabel('O aluno escolhe a bike?', { exact: true }).selectOption('none');
+      await dialog.getByText(/^Bikes desta aula: \d+/).click(); await dialog.getByRole('checkbox', { name: 'TEST-B03' }).check();
+      await dialog.getByLabel('Os alunos já podem ver e reservar?').selectOption('published');
       await dialog.getByRole('button', { name: 'Salvar aulas semanais' }).click();
       await expect(page).toHaveURL(/\/admin\/aulas\/[0-9a-f-]{36}$/);
       const from = new Date(first.getTime() - 3600000).toISOString(); const to = new Date(until.getTime() + 86400000).toISOString();
@@ -98,20 +98,20 @@ test.describe('admin · aulas', () => {
       await page.getByRole('region', { name: /Alunos/ }).getByRole('button', { name: 'Reservar para aluno' }).click();
       const reserveDialog = page.getByRole('dialog');
       const adminStudent = await studentByName(page, 'TEST · Admin UI');
-      await reserveDialog.getByLabel('Aluno ativo', { exact: true }).selectOption(adminStudent.id);
+      await reserveDialog.getByLabel('Qual aluno?', { exact: true }).selectOption(adminStudent.id);
       await reserveDialog.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Reserva confirmada' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Alunos (2)' })).toBeVisible();
       // Capacity 1 < 2 confirmed reservations.
       await page.getByRole('button', { name: 'Editar aula', exact: true }).click();
       const editor = page.getByRole('dialog');
-      await editor.getByLabel('Capacidade', { exact: true }).fill('1');
+      await editor.getByLabel('Quantas vagas?', { exact: true }).fill('1');
       await editor.getByRole('button', { name: 'Salvar aula', exact: true }).click();
-      await expect(editor.getByRole('alert')).toContainText('A capacidade não pode ser menor que o número de reservas confirmadas.');
+      await expect(editor.getByRole('alert')).toContainText('Já há mais alunos reservados do que esse número de vagas.');
       await page.screenshot({ path: evidencePath(info, 'admin-capacidade-abaixo-390.png'), fullPage: true });
-      await editor.getByRole('button', { name: 'Descartar e fechar' }).click();
+      await editor.getByRole('button', { name: 'Fechar sem salvar' }).click();
       // Attendance from the attendance page.
-      await page.goto('/admin/presencas'); await page.getByLabel('Selecione uma aula').selectOption(session.id);
+      await page.goto('/admin/presencas'); await page.getByLabel('Qual aula?').selectOption(session.id);
       const row = page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' }).or(page.getByRole('article').filter({ hasText: 'TEST · Aluno UI' })).first();
       // A class in 2 days: attendance opens at the class start (marking is covered by attendance.spec.ts).
       await expect(row.getByRole('button', { name: 'Veio', exact: true })).toBeDisabled();
@@ -119,7 +119,7 @@ test.describe('admin · aulas', () => {
       // Cancel the class: both reservations go, WhatsApp list shows who has a phone.
       await page.goto(`/admin/aulas/${session.id}`);
       await page.getByRole('button', { name: 'Cancelar aula', exact: true }).click();
-      await page.getByRole('button', { name: 'Cancelar aula e reservas', exact: true }).click();
+      await page.getByRole('button', { name: 'Sim, cancelar a aula', exact: true }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Aula cancelada.' })).toBeVisible();
       const roster = page.getByRole('region', { name: 'Reforçar pelo WhatsApp (opcional)' });
       await expect(roster.getByRole('listitem')).toHaveCount(2);
@@ -140,24 +140,24 @@ test.describe('admin · cadastros', () => {
       await page.goto('/admin/alunos');
       await page.getByRole('button', { name: 'Adicionar aluno' }).click();
       await page.getByLabel('Nome completo').fill('TEST · QA Pré-cadastro');
-      await page.getByLabel('E-mail de contato (opcional)').fill('qa-pre@example.invalid');
+      await page.getByLabel('E-mail (opcional)').fill('qa-pre@example.invalid');
       await page.getByRole('button', { name: 'Salvar cadastro' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Cadastro salvo' })).toBeVisible();
-      await page.getByRole('searchbox', { name: 'Buscar em todos os cadastros' }).fill('QA Pré');
+      await page.getByRole('searchbox', { name: /^Buscar .+ pelo n/ }).fill('QA Pré');
       const row = page.getByRole('article').filter({ hasText: 'TEST · QA Pré-cadastro' });
       await expect(row).toBeVisible(); await expect(page.getByRole('article')).toHaveCount(1);
-      await expect(row).toContainText('Pré-cadastro sem login');
+      await expect(row).toContainText('Ainda não usa o app');
       await row.getByRole('button', { name: 'Editar', exact: true }).click();
       await page.getByLabel('Telefone (opcional)').fill('19 3333-4444');
       await page.getByRole('button', { name: 'Salvar cadastro' }).click();
       await expect(row).toContainText('19 3333-4444');
-      await row.getByRole('button', { name: 'Convidar', exact: true }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Solicitar convite' }).click();
+      await row.getByRole('button', { name: 'Convidar para o app', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Enviar convite' }).click();
       await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
       await expect(page.getByRole('dialog').getByRole('alert')).not.toContainText(/INVITATION_PROVIDER_FAILED|undefined|Error/);
       await page.getByRole('dialog').getByRole('button', { name: 'Voltar à lista' }).click();
       await row.getByRole('button', { name: 'Arquivar', exact: true }).click();
-      await page.getByRole('button', { name: 'Confirmar arquivamento' }).click();
+      await page.getByRole('button', { name: 'Sim, arquivar' }).click();
       await expect(row).toContainText('Arquivado');
       await row.getByRole('button', { name: 'Desarquivar', exact: true }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Desarquivar', exact: true }).click();
@@ -170,23 +170,23 @@ test.describe('admin · cadastros', () => {
     const admin = await signedIn(browser, 'admin', DESKTOP); const page = admin.page;
     try {
       await page.goto('/admin/instrutores');
-      await page.getByRole('button', { name: 'Adicionar instrutor' }).click();
+      await page.getByRole('button', { name: 'Adicionar professor' }).click();
       await page.getByLabel('Nome', { exact: true }).fill('TEST · QA Instrutor');
       await page.getByRole('button', { name: 'Salvar cadastro' }).click();
       const instructor = page.getByRole('article').filter({ hasText: 'TEST · QA Instrutor' });
       await expect(instructor).toBeVisible();
       await instructor.getByRole('button', { name: 'Arquivar', exact: true }).click();
-      await page.getByRole('button', { name: 'Confirmar arquivamento' }).click();
+      await page.getByRole('button', { name: 'Sim, arquivar' }).click();
       await expect(instructor).toContainText('Arquivado');
       await page.goto('/admin/bicicletas');
       const used = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'TEST-B01', exact: true }) });
       await used.getByRole('button', { name: 'Arquivar', exact: true }).click();
-      await page.getByRole('button', { name: 'Confirmar arquivamento' }).click();
+      await page.getByRole('button', { name: 'Sim, arquivar' }).click();
       await expect(page.getByRole('dialog').getByRole('alert')).toContainText(/em uso|reservas|aula/);
       await page.getByRole('dialog').getByRole('button', { name: 'Voltar à lista' }).click();
       await expect(used).toContainText('Ativo');
       await used.getByRole('button', { name: 'Editar', exact: true }).click();
-      await page.getByLabel('Identificador da bicicleta').fill('TEST-B02');
+      await page.getByLabel('Número da bike').fill('TEST-B02');
       await page.getByRole('button', { name: 'Salvar cadastro' }).click();
       await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
     } finally { expect(admin.issues).toEqual([]); await admin.close(); }
@@ -263,11 +263,11 @@ test.describe('admin · pagamentos e políticas', () => {
     try {
       await page.goto('/admin/configuracoes'); await other.goto('/admin/configuracoes');
       await other.locator('#policy-eligibility').selectOption('restricted');
-      await other.locator('section').filter({ has: other.getByRole('heading', { name: 'Limite de reservas ativas' }) }).getByLabel('Máximo de reservas ativas').fill('4');
-      await other.getByRole('button', { name: 'Revisar e salvar políticas' }).click(); await other.getByRole('button', { name: 'Aplicar políticas' }).click();
-      await expect(other.getByRole('status').filter({ hasText: 'Políticas salvas' })).toBeVisible();
+      await other.locator('section').filter({ has: other.getByRole('heading', { name: 'Quantas aulas o aluno pode ter reservadas?' }) }).getByLabel('Máximo de aulas reservadas ao mesmo tempo').fill('4');
+      await other.getByRole('button', { name: 'Salvar regras' }).click(); await other.getByRole('button', { name: 'Sim, salvar' }).click();
+      await expect(other.getByRole('status').filter({ hasText: 'Regras salvas' })).toBeVisible();
       await page.locator('#policy-adminOnBehalf').selectOption('restricted');
-      await page.getByRole('button', { name: 'Revisar e salvar políticas' }).click(); await page.getByRole('button', { name: 'Aplicar políticas' }).click();
+      await page.getByRole('button', { name: 'Salvar regras' }).click(); await page.getByRole('button', { name: 'Sim, salvar' }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'alterado por outra pessoa' })).toBeVisible();
       const settings = (await json(await page.request.get('/api/v1/admin/settings'))).data;
       expect(settings.policies.eligibility).toEqual({ mode: 'restricted', maxActiveReservations: 4 });

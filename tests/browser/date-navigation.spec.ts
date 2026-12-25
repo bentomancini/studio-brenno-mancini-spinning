@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openDateTools } from './qa-helpers';
 
 test('mobile date navigation keeps date, arrows and Today separated', async ({ page }, info) => {
   await page.goto('/entrar');
@@ -10,8 +11,8 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
     await page.setViewportSize({ width, height: 850 });
     for (const area of ['aluno', 'admin']) {
       await page.goto(`/${area}/agenda`);
-      const date = page.getByLabel('Data de referência');
-      await expect(date).not.toHaveValue('');
+      const date = page.getByLabel('Escolha a data');
+      await expect(date).not.toHaveValue(''); await openDateTools(page);
       const previous = page.getByRole('button', { name: 'Dia anterior', exact: true });
       const next = page.getByRole('button', { name: 'Próximo dia', exact: true });
       const today = page.getByRole('button', { name: 'Hoje', exact: true });
@@ -23,7 +24,7 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
       expect(d!.y - b!.y - b!.height).toBeGreaterThanOrEqual(11);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       // With a single instructor the filter is hidden; the mode toggle aligns with the date.
-      await expect(page.getByLabel('Instrutor nesta semana')).toHaveCount(0);
+      await expect(page.getByLabel('Professor nesta semana')).toHaveCount(0);
       const dayMode = await page.getByRole('button', { name: 'Dia', exact: true }).boundingBox();
       const weekMode = await page.getByRole('button', { name: 'Semana', exact: true }).boundingBox();
       expect(Math.abs(dayMode!.x - b!.x)).toBeLessThan(1);

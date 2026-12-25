@@ -26,7 +26,7 @@ export function authoritativeResource(result: OperationResult, observedCurrent?:
 export function operationMessage(result: OperationResult, current?: ReservationDTO | null) {
   const resource = authoritativeResource(result, current);
   if (result.outcome === 'rejected') return null;
-  if (resource?.status === 'cancelled') return 'Reserva cancelada. O histórico foi preservado.';
+  if (resource?.status === 'cancelled') return 'Reserva cancelada.';
   if (resource?.status === 'confirmed') return 'Reserva confirmada.';
-  return 'Operação concluída. Atualize suas reservas para consultar a situação atual.';
+  return 'Pronto. Confira em “Minhas aulas”.';
 }

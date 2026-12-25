@@ -1,10 +1,10 @@
-﻿// QA (main 8bb2f83): demonstrations of defects found by the QA pass. Each
+// QA (main 8bb2f83): demonstrations of defects found by the QA pass. Each
 // test states the EXPECTED behaviour and is marked test.fail() while the bug
 // exists; when a fix lands, the test starts passing and Playwright flags it,
 // so the test.fail() line must then be removed.
 // Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue/SMTP).
 import { test, expect } from '@playwright/test';
-import { DESKTOP, actorHeaders, evidencePath, createSession, harnessState, json, localISODate, reserveApi, signedIn, type HarnessState } from './qa-helpers';
+import { DESKTOP, actorHeaders, evidencePath, createSession, harnessState, json, localISODate, openDateTools, reserveApi, signedIn, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -22,7 +22,7 @@ test('agenda com o aparelho em outro fuso: dia do agrupamento e horário exibido
     const session = await createSession(admin.page, state, { title: 'TEST · QA fuso', startsAt });
     const page = student.page; await page.goto('/aluno/agenda');
     await expect(page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
-    await page.getByLabel('Data de referência').fill(day.toISOString().slice(0, 10));
+    await openDateTools(page); await page.getByLabel('Escolha a data').fill(day.toISOString().slice(0, 10));
     await page.getByRole('button', { name: 'Semana', exact: true }).click();
     const article = page.getByRole('article').filter({ hasText: session.title });
     await expect(article).toBeVisible();
@@ -45,7 +45,7 @@ test('agenda: blocos de dia têm nome acessível legível (não a data ISO)', as
   const student = await signedIn(browser, 'student', DESKTOP); const page = student.page;
   try {
     await page.goto('/aluno/agenda');
-    await page.getByLabel('Data de referência').fill(localISODate(new Date(state.startsAt)));
+    await openDateTools(page); await page.getByLabel('Escolha a data').fill(localISODate(new Date(state.startsAt)));
     const heading = page.getByRole('heading', { name: 'TEST · Aula de integração UI' });
     await expect(heading).toBeVisible();
     const names = await page.locator('main section[aria-label]').evaluateAll(sections => sections.map(section => section.getAttribute('aria-label')));
@@ -56,7 +56,7 @@ test('agenda: blocos de dia têm nome acessível legível (não a data ISO)', as
 
 // QA-A11Y-2 (corrigido em 20/12/2026; label "Decisão" + policy title for screen readers).
 // Was: the four policy selects on /admin/configuracoes are all
-// named just "Decisão" (and both minute fields "Antecedência mínima (minutos)"),
+// named just "Decisão" (and both minute fields "Pode cancelar até quantos minutos antes?"),
 // so a screen reader user cannot tell which policy each control changes.
 // Cause: src/components/admin-screens.tsx:395 (label "Decisão" without the
 // policy title; no aria-describedby/fieldset legend).

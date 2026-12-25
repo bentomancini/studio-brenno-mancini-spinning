@@ -22,8 +22,8 @@ test('mobile screens fit the viewport without horizontal scrolling', async ({ pa
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto(`/admin/aulas/${state.sessionId}`);
   await page.getByRole('button', { name: 'Reservar para aluno' }).click();
-  await page.getByLabel('Aluno ativo', { exact: true }).selectOption(state.studentId);
-  await page.getByLabel('Bicicleta disponível', { exact: true }).selectOption({ label: 'TEST-B01' });
+  await page.getByLabel('Qual aluno?', { exact: true }).selectOption(state.studentId);
+  await page.getByLabel('Qual bike?', { exact: true }).selectOption({ label: 'TEST-B01' });
   await page.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Reserva confirmada' })).toBeVisible();
   for (const width of [320, 360, 390, 767]) {
@@ -35,7 +35,7 @@ test('mobile screens fit the viewport without horizontal scrolling', async ({ pa
       expect(Math.abs(main!.x - (width - main!.x - main!.width))).toBeLessThan(1);
     }
     await page.goto('/admin/presencas');
-    await page.getByLabel('Selecione uma aula').selectOption(state.sessionId);
+    await page.getByLabel('Qual aula?').selectOption(state.sessionId);
     await expect(page.getByRole('group', { name: /^Presença de / })).toHaveCount(1); await fits(page);
     // The seeded class is tomorrow: buttons stay disabled until the start (with the hint); the
     // layout must still fit. Marking itself is covered by attendance.spec.ts on a started class.

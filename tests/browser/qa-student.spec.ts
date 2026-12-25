@@ -4,7 +4,7 @@
 // Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue/SMTP).
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { OPEN_POLICIES, VIEWPORTS, MOBILE, DESKTOP, actorHeaders, createSession, daysFromNow, evidencePath, forgetLogins, harnessState, json, localISODate, minutesFromNow, noHorizontalOverflow, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
+import { OPEN_POLICIES, VIEWPORTS, MOBILE, DESKTOP, actorHeaders, createSession, daysFromNow, evidencePath, forgetLogins, harnessState, json, localISODate, minutesFromNow, noHorizontalOverflow, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -24,12 +24,12 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         await student.page.goto('/aluno');
         await expect(student.page.getByRole('heading', { level: 1 })).toHaveText(/^Olá, .+\.$/);
         await expect(student.page.getByRole('link', { name: /Escolha seu plano/ })).toHaveAttribute('href', '/aluno/planos');
-        await expect(student.page.getByRole('heading', { name: 'Um novo ritmo começa aqui.' })).toBeVisible();
+        await expect(student.page.getByRole('heading', { name: 'Você ainda não tem aula marcada.' })).toBeVisible();
         expect(await noHorizontalOverflow(student.page)).toBe(true);
         const session = await createSession(admin.page, state, { title: `TEST · QA início ${name}`, startsAt: daysFromNow(3 + index, 7) });
         await json(await reserveApi(student.page, session.id));
         await student.page.reload();
-        const next = student.page.locator('section').filter({ has: student.page.getByRole('heading', { name: 'Próxima reserva' }) });
+        const next = student.page.locator('section').filter({ has: student.page.getByRole('heading', { name: 'Sua próxima aula' }) });
         await expect(next.getByRole('heading', { name: session.title })).toBeVisible();
         await expect(next.getByText('07:00')).toBeVisible();
         await expect(next.getByRole('link', { name: 'Ver minha aula' })).toHaveAttribute('href', `/aluno/aulas/${session.id}`);
@@ -43,39 +43,39 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
       try {
         await admin.page.goto('/admin');
         const far = await createSession(admin.page, state, { title: `TEST · QA agenda distante ${name}`, startsAt: daysFromNow(30 + index * 20, 8) });
-        const page = student.page; await page.goto('/aluno/agenda');
+        const page = student.page; await page.goto('/aluno/agenda'); await openDateTools(page);
         // Phones open in day mode (jumping to the next day with class); desktops in week mode.
         const dayButton = page.getByRole('button', { name: 'Dia', exact: true }); const weekButton = page.getByRole('button', { name: 'Semana', exact: true });
-        if (viewport.width < 768) { await expect(dayButton).toHaveAttribute('aria-pressed', 'true'); await expect(page.getByLabel('Data de referência')).toHaveValue(localISODate(new Date(state.startsAt))); }
+        if (viewport.width < 768) { await expect(dayButton).toHaveAttribute('aria-pressed', 'true'); await expect(page.getByLabel('Escolha a data')).toHaveValue(localISODate(new Date(state.startsAt))); }
         else await expect(weekButton).toHaveAttribute('aria-pressed', 'true');
         await expect(page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
         await weekButton.click();
         await expect(page.getByRole('button', { name: /, com aula$/ }).first()).toBeVisible();
         // Next week button moves 7 days; "Hoje" comes back.
-        const before = await page.getByLabel('Data de referência').inputValue();
+        const before = await page.getByLabel('Escolha a data').inputValue();
         await page.getByRole('button', { name: 'Próxima semana' }).click();
-        const after = await page.getByLabel('Data de referência').inputValue();
+        const after = await page.getByLabel('Escolha a data').inputValue();
         expect((Date.parse(after) - Date.parse(before)) / 86400000).toBe(7);
         await page.getByRole('button', { name: 'Semana anterior' }).click();
-        await expect(page.getByLabel('Data de referência')).toHaveValue(before);
+        await expect(page.getByLabel('Escolha a data')).toHaveValue(before);
         // An empty week far ahead offers the next class and jumps to its day.
         const emptyDay = new Date(Date.parse(far.startsAt) - 10 * 86400000);
-        await page.getByLabel('Data de referência').fill(localISODate(emptyDay));
+        await page.getByLabel('Escolha a data').fill(localISODate(emptyDay));
         await expect(page.getByRole('heading', { name: 'Nenhuma aula nesta semana.' })).toBeVisible();
         const jump = page.getByRole('button', { name: /^Ver próxima aula:/ });
         await expect(jump).toBeVisible(); await jump.click();
         await expect(dayButton).toHaveAttribute('aria-pressed', 'true');
-        await expect(page.getByLabel('Data de referência')).toHaveValue(localISODate(new Date(far.startsAt)));
+        await expect(page.getByLabel('Escolha a data')).toHaveValue(localISODate(new Date(far.startsAt)));
         await expect(page.getByRole('heading', { name: far.title })).toBeVisible();
         // Day mode: previous day is empty and says so.
         await page.getByRole('button', { name: 'Dia anterior' }).click();
         await expect(page.getByRole('heading', { name: 'Nenhuma aula neste dia.' })).toBeVisible();
         await page.getByRole('button', { name: 'Hoje' }).click();
-        await expect(page.getByLabel('Data de referência')).toHaveValue(localISODate(new Date()));
+        await expect(page.getByLabel('Escolha a data')).toHaveValue(localISODate(new Date()));
         expect(await noHorizontalOverflow(page)).toBe(true);
         // Card link opens the class detail.
-        await page.getByLabel('Data de referência').fill(localISODate(new Date(far.startsAt)));
-        await page.getByRole('article').filter({ hasText: far.title }).getByRole('link', { name: 'Ver aula' }).click();
+        await page.getByLabel('Escolha a data').fill(localISODate(new Date(far.startsAt)));
+        await page.getByRole('article').filter({ hasText: far.title }).getByRole('link', { name: /^(Reservar|Ver aula)$/ }).click();
         await expect(page).toHaveURL(new RegExp(`/aluno/aulas/${far.id}$`));
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(far.title);
       } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
@@ -116,10 +116,10 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         // Cancel through the dialog (Escape keeps it).
         await page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click();
         await expect(page.getByRole('dialog', { name: 'Cancelar esta reserva?' })).toBeVisible();
-        await page.getByRole('button', { name: 'Manter reserva' }).click();
+        await page.getByRole('button', { name: 'Não, manter reserva' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
         await page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click();
-        await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+        await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
         await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Reserve sua aula' })).toBeVisible();
         await expect(page.getByText('Você cancelou uma reserva nesta aula. Se houver vaga, pode reservar de novo.')).toBeVisible();
@@ -151,12 +151,12 @@ test.describe('aluno · políticas configuradas pelo admin', () => {
     const admin = await signedIn(browser, 'admin'); const student = await signedIn(browser, 'student', MOBILE);
     try {
       const page = admin.page; await page.goto('/admin/configuracoes');
-      const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Cancelamento', exact: true }) });
+      const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Até quando o aluno pode cancelar?', exact: true }) });
       await page.locator('#policy-cancellation').selectOption('restricted');
-      await section.getByLabel('Antecedência mínima (minutos)').fill('200');
-      await page.getByRole('button', { name: 'Revisar e salvar políticas' }).click();
-      await page.getByRole('button', { name: 'Aplicar políticas' }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Políticas salvas' })).toBeVisible();
+      await section.getByLabel('Pode cancelar até quantos minutos antes?').fill('200');
+      await page.getByRole('button', { name: 'Salvar regras' }).click();
+      await page.getByRole('button', { name: 'Sim, salvar' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Regras salvas' })).toBeVisible();
       const soon = await createSession(page, state, { title: 'TEST · QA prazo encerrado', startsAt: minutesFromNow(150) });
       const later = await createSession(page, state, { title: 'TEST · QA prazo aberto', startsAt: minutesFromNow(60 * 26) });
       await json(await reserveApi(student.page, soon.id)); await json(await reserveApi(student.page, later.id));
@@ -171,7 +171,7 @@ test.describe('aluno · políticas configuradas pelo admin', () => {
       const deadline = new Date(Date.parse(later.startsAt) - 200 * 60000);
       await expect(student.page.getByText(/^Você pode cancelar até /)).toContainText(hhmm(deadline));
       await student.page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click();
-      await student.page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+      await student.page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
       await expect(student.page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
     } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
   });
@@ -235,17 +235,18 @@ test.describe('aluno · Pix e plano', () => {
       expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^000201.*br\.gov\.bcb\.pix/);
       await page.screenshot({ path: evidencePath(info, 'aluno-pix-gerado-390.png'), fullPage: true });
       // Cancel the order: back to "no plan".
-      await page.getByRole('button', { name: 'Cancelar pedido' }).click();
+      await page.getByRole('button', { name: 'Cancelar pedido' }).click(); await page.getByRole('button', { name: 'Sim, cancelar pedido' }).click();
       await expect(page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toHaveCount(0);
       // Generate another, then switch plans through the confirmation dialog.
       await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Mensal ilimitado', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).click();
-      await expect(page.getByRole('heading', { name: /Pedido aberto — Mensal ilimitado/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Falta pagar: Mensal ilimitado/ })).toBeVisible();
+      await page.getByRole('button', { name: 'Quero trocar de plano' }).click();
       await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 5 aulas', exact: true }) }).getByRole('button', { name: 'Trocar para este' }).click();
       const dialog = page.getByRole('dialog', { name: 'Trocar para Pacote 5 aulas?' });
       await expect(dialog).toContainText('Se você já pagou o pedido anterior, não troque');
       await dialog.getByRole('button', { name: 'Trocar de plano' }).click();
-      await expect(page.getByRole('heading', { name: /Pedido aberto — Pacote 5 aulas/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Falta pagar: Pacote 5 aulas/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();
       expect(await noHorizontalOverflow(page)).toBe(true);
       // Admin confirms through the API (the admin UI is covered in qa-admin).
@@ -267,24 +268,24 @@ test.describe('aluno · Pix e plano', () => {
     } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
   });
 
-  // BUG QA-PIX-1: "Cancelar pedido" cancels a Pix order with one tap and no
-  // confirmation, while switching plans warns "Se você já pagou... não troque".
-  // A student who already paid can lose the pending order the Studio would match.
-  // Cause: src/components/billing-screens.tsx:136 (onCancel straight to the API).
-  test('Pix: cancelar pedido pede confirmação antes (pode já ter pago)', async ({ browser }, info) => {
-    test.fail(true, 'BUG QA-PIX-1: cancelar pedido Pix não pede confirmação');
+  // QA-PIX-1 (fixed): a student who already paid must not lose the pending order
+  // with one tap: cancelling asks first, and "Não" keeps the order.
+  test('Pix: cancelar pedido pede confirmação antes (pode já ter pago)', async ({ browser }) => {
     const admin = await signedIn(browser, 'admin'); await admin.page.goto('/admin');
     await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' }); await admin.close();
     const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
     try {
       await page.goto('/aluno/planos');
       const pack = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 20 aulas', exact: true }) });
+      await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible(); await expect(page.locator('.loading')).toHaveCount(0);
+      const change = page.getByRole('button', { name: 'Quero trocar de plano' }); if (await change.isVisible()) await change.click();
       await pack.getByRole('button', { name: /Escolher plano|Trocar para este/ }).click();
       const maybeDialog = page.getByRole('dialog'); if (await maybeDialog.isVisible().catch(() => false)) await maybeDialog.getByRole('button', { name: 'Trocar de plano' }).click();
       await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
       await page.getByRole('button', { name: 'Cancelar pedido' }).click();
-      await page.waitForTimeout(800); await page.screenshot({ path: evidencePath(info, 'BUG-QA-PIX-1-pedido-cancelado-sem-confirmacao.png'), fullPage: true });
-      await expect(page.getByRole('dialog'), 'deveria pedir confirmação').toBeVisible({ timeout: 3000 });
+      const ask = page.getByRole('dialog', { name: 'Cancelar este pedido?' }); await expect(ask).toContainText('Já pagou este Pix? Não cancele.');
+      await ask.getByRole('button', { name: 'Não, manter pedido' }).click();
+      await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
     } finally { await student.close(); }
   });
 });
@@ -311,7 +312,7 @@ test.describe('aluno · listas, perfil, notificações e sair', () => {
       // Cancel from the list.
       await page.goto('/aluno/reservas');
       await page.getByRole('article').filter({ hasText: kept.title }).getByRole('button', { name: 'Cancelar reserva' }).click();
-      await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+      await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
       await expect(page.getByRole('article').filter({ hasText: kept.title })).toHaveCount(0);
     } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
   });
@@ -330,14 +331,14 @@ test.describe('aluno · listas, perfil, notificações e sair', () => {
       await second.getByLabel('Telefone (opcional)').fill('(19) 98888-1111');
       await second.getByRole('button', { name: 'Salvar alterações' }).click();
       await expect(second.getByRole('alert').filter({ hasText: 'Este registro foi alterado por outra pessoa.' })).toBeVisible();
-      await second.getByRole('button', { name: 'Descartar edição e recarregar' }).click();
+      await second.getByRole('button', { name: 'Desfazer e atualizar' }).click();
       await expect(second.getByText('(19) 99999-0000')).toBeVisible();
       // A blank name is refused by the browser (required); spaces only by the app.
       await tabA.getByRole('button', { name: 'Editar perfil' }).click();
       await tabA.getByLabel('Nome completo').fill('   ');
       await tabA.getByRole('button', { name: 'Salvar alterações' }).click();
       await expect(tabA.getByText('Confira este campo e seu limite de caracteres.')).toBeVisible();
-      await tabA.getByRole('button', { name: 'Descartar edição', exact: true }).click();
+      await tabA.getByRole('button', { name: 'Não salvar', exact: true }).click();
     } finally { expect(student.issues).toEqual([]); await student.close(); }
   });
 

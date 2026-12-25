@@ -111,7 +111,7 @@ test('admin: ficha do aluno abre com dados reais', async ({ browser }) => {
   try {
     const page = admin.page; await page.goto(`/admin/alunos/${state.studentId}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.getByText(/Anonimizar/i).first()).toBeVisible();
+    await expect(page.getByText(/Apagar os dados/i).first()).toBeVisible();
     expect(admin.issues).toEqual([]);
   } finally { await admin.close(); }
 });

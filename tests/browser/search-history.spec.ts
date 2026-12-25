@@ -12,7 +12,7 @@ test('admin catalog search finds matching records through the server', async ({ 
   await login(page, 'admin');
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('/admin/alunos');
-  const search = page.getByLabel('Buscar em todos os cadastros');
+  const search = page.getByLabel(/^Buscar .+ pelo n/);
   const response = page.waitForResponse(r => r.url().includes('/api/v1/admin/students?') && r.url().includes('q=') && r.status() === 200);
   await search.fill('Aluno UI');
   await response;
