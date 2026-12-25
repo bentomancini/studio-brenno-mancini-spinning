@@ -16,7 +16,9 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
       const previous = page.getByRole('button', { name: 'Dia anterior', exact: true });
       const next = page.getByRole('button', { name: 'Próximo dia', exact: true });
       const today = page.getByRole('button', { name: 'Hoje', exact: true });
-      const [a, b, c, d] = await Promise.all([previous.boundingBox(), page.locator('.date-input-shell').boundingBox(), next.boundingBox(), today.boundingBox()]);
+      // One snapshot for the four boxes: the terms notice loads late and pushes the page down in between.
+      const handles = await Promise.all([previous, page.locator('.date-input-shell'), next, today].map(item => item.elementHandle()));
+      const [a, b, c, d] = await page.evaluate(elements => elements.map(element => { const r = (element as Element).getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }), handles);
       expect(a!.y - b!.y - b!.height).toBeGreaterThanOrEqual(11);
       expect(c!.y - b!.y - b!.height).toBeGreaterThanOrEqual(11);
       expect(d!.x - a!.x - a!.width).toBeGreaterThanOrEqual(11);

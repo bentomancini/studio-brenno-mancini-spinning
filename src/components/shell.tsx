@@ -17,8 +17,8 @@ import { StudentHelp } from './studio-contact';
 import { PushGate } from './notification-settings';
 
 const studentLinks: [string, string, IconName][] = [['/aluno', 'Início', 'home'], ['/aluno/agenda', 'Reservar', 'calendar'], ['/aluno/reservas', 'Minhas aulas', 'ticket'], ['/aluno/planos', 'Planos', 'card'], ['/aluno/perfil', 'Perfil', 'user']];
-const adminBottomLinks: [string, string, IconName][] = [['/admin', 'Início', 'home'], ['/admin/agenda', 'Agenda', 'calendar'], ['/admin/reservas', 'Reservas', 'ticket'], ['/admin/presencas', 'Chamada', 'check']];
-export const adminLinks = [['/admin', 'Início'], ['/admin/agenda', 'Agenda'], ['/admin/reservas', 'Reservas'], ['/admin/presencas', 'Chamada'], ['/admin/pagamentos', 'Pagamentos'], ['/admin/alunos', 'Alunos'], ['/admin/instrutores', 'Professores'], ['/admin/bicicletas', 'Bikes'], ['/admin/configuracoes', 'Regras'], ['/admin/relatorios', 'Relatórios']];
+const adminBottomLinks: [string, string, IconName][] = [['/admin', 'Início', 'home'], ['/admin/agenda', 'Agenda', 'calendar'], ['/admin/reservas', 'Reservas', 'ticket'], ['/admin/presencas', 'Presenças', 'check']];
+export const adminLinks = [['/admin', 'Início'], ['/admin/agenda', 'Agenda'], ['/admin/reservas', 'Reservas'], ['/admin/presencas', 'Presenças'], ['/admin/pagamentos', 'Pagamentos'], ['/admin/alunos', 'Alunos'], ['/admin/instrutores', 'Professores'], ['/admin/bicicletas', 'Bikes'], ['/admin/configuracoes', 'Políticas'], ['/admin/relatorios', 'Relatórios']];
 export function StudioShell({ identity, admin = false, children }: { identity: SessionIdentity; admin?: boolean; children: ReactNode }) {
   return <PrivateActorProvider key={`${identity.userId}:${identity.role}`} identity={identity}><ShellContents identity={identity} admin={admin}>{children}</ShellContents></PrivateActorProvider>;
 }

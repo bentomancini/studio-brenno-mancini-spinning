@@ -125,7 +125,7 @@ test('admin: lista de reservas com filtros, cancelar em nome do aluno e polític
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Qual aluno?', { exact: true }).selectOption(state.studentId);
     await dialog.getByRole('button', { name: 'Confirmar reserva para aluno' }).click();
-    await expect(page.getByText('As regras do Studio não deixam reservar ou cancelar pelo aluno.').first()).toBeVisible();
+    await expect(page.getByText('As políticas do Studio não deixam reservar ou cancelar pelo aluno.').first()).toBeVisible();
   } finally { await setPolicies(admin.page, OPEN_POLICIES).catch(() => {}); expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
 

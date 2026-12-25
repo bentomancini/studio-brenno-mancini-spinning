@@ -154,9 +154,9 @@ test.describe('aluno · políticas configuradas pelo admin', () => {
       const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Até quando o aluno pode cancelar?', exact: true }) });
       await page.locator('#policy-cancellation').selectOption('restricted');
       await section.getByLabel('Pode cancelar até quantos minutos antes?').fill('200');
-      await page.getByRole('button', { name: 'Salvar regras' }).click();
+      await page.getByRole('button', { name: 'Salvar políticas' }).click();
       await page.getByRole('button', { name: 'Sim, salvar' }).click();
-      await expect(page.getByRole('status').filter({ hasText: 'Regras salvas' })).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Políticas salvas' })).toBeVisible();
       const soon = await createSession(page, state, { title: 'TEST · QA prazo encerrado', startsAt: minutesFromNow(150) });
       const later = await createSession(page, state, { title: 'TEST · QA prazo aberto', startsAt: minutesFromNow(60 * 26) });
       await json(await reserveApi(student.page, soon.id)); await json(await reserveApi(student.page, later.id));

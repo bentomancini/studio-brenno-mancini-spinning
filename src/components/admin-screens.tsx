@@ -19,7 +19,7 @@ import type { AdminPaymentDTO, AsaasConfigDTO, StudentMembershipDTO } from '@/co
 import styles from './product.module.css';
 import { ClassTools } from './class-tools';
 
-const quickActions = [['/admin/presencas', 'Fazer chamada', 'check'], ['/admin/aulas/nova', 'Criar aula', 'calendar'], ['/admin/alunos', 'Ver alunos', 'user'], ['/admin/pagamentos', 'Ver pagamentos', 'card']] as const;
+const quickActions = [['/admin/presencas', 'Marcar presenças', 'check'], ['/admin/aulas/nova', 'Criar aula', 'calendar'], ['/admin/alunos', 'Ver alunos', 'user'], ['/admin/pagamentos', 'Ver pagamentos', 'card']] as const;
 export function AdminHome() {
   // From two hours ago, so a class in progress still shows as "next".
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
@@ -38,13 +38,13 @@ export function AdminHome() {
   return <><PageHeading title="Início" description="Sua próxima aula e o que precisa de você." />
     {pendingCount > 0 && <Link href="/admin/pagamentos" className={styles.attentionCard}><span className={styles.attentionIcon} aria-hidden="true"><Icon name="card" size={24} /></span><span>{autoPix ? <><strong>{pendingCount} {pendingCount === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento</strong><span>O plano é liberado sozinho quando o aluno paga.</span></> : <><strong>{pendingCount} Pix aguardando confirmação</strong><span>Confira no extrato e libere o plano dos alunos.</span></>}</span><span className={styles.attentionCta}>Conferir<Icon name="arrow" /></span></Link>}
     {pending.error !== undefined && <ErrorState error={pending.error} retry={pending.reload} />}
-    {settings.error !== undefined ? <ErrorState error={settings.error} retry={settings.reload} /> : unconfigured !== null && unconfigured > 0 && <Notice tone="warning"><strong>{unconfigured} {unconfigured === 1 ? 'regra do Studio precisa' : 'regras do Studio precisam'} ser {unconfigured === 1 ? 'escolhida' : 'escolhidas'}.</strong><p>Sem elas, os alunos podem não conseguir reservar ou cancelar. <Link href="/admin/configuracoes">Escolher as regras</Link></p></Notice>}
+    {settings.error !== undefined ? <ErrorState error={settings.error} retry={settings.reload} /> : unconfigured !== null && unconfigured > 0 && <Notice tone="warning"><strong>{unconfigured} {unconfigured === 1 ? 'política do Studio precisa' : 'políticas do Studio precisam'} ser {unconfigured === 1 ? 'escolhida' : 'escolhidas'}.</strong><p>Sem elas, os alunos podem não conseguir reservar ou cancelar. <Link href="/admin/configuracoes">Escolher as políticas</Link></p></Notice>}
     <section className={styles.nextClass} aria-labelledby="next-class-title">
       {upcoming.loading && !upcoming.data ? <SkeletonScreen /> : upcoming.error !== undefined ? <ErrorState error={upcoming.error} retry={upcoming.reload} /> : next ? <>
         <span className={styles.nextClassLabel}>{Date.parse(next.startsAt) <= Date.now() ? 'Aula acontecendo agora' : 'Próxima aula'}</span>
         <h2 id="next-class-title">{shortDateTime(next.startsAt, next.timezone)} · {next.title}</h2>
         <p>{next.instructor.name} · {next.sessionStatus === 'published' ? `${next.capacity - next.availability} de ${next.capacity} vagas ocupadas` : statusLabels[next.sessionStatus]}</p>
-        <div className="actions"><Link href={`/admin/aulas/${next.id}`} className="button" prefetch={true}><Icon name="check" />Ver alunos e fazer chamada</Link>{next.sessionStatus === 'published' && <Button className="secondary" onClick={() => setReserve(true)}>Reservar para aluno</Button>}</div>
+        <div className="actions"><Link href={`/admin/aulas/${next.id}`} className="button" prefetch={true}><Icon name="check" />Ver alunos e presença</Link>{next.sessionStatus === 'published' && <Button className="secondary" onClick={() => setReserve(true)}>Reservar para aluno</Button>}</div>
       </> : <Empty title="Nenhuma aula nos próximos 30 dias." href="/admin/aulas/nova" action="Criar aula">Crie uma aula ou uma série semanal para os alunos reservarem.</Empty>}
     </section>
     <nav className={styles.quickActions} aria-label="Atalhos">{quickActions.map(([href, label, icon]) => <Link key={href} href={href} prefetch={true}><Icon name={icon} size={26} />{label}</Link>)}</nav>
@@ -437,7 +437,7 @@ export function AdminAttendance() {
     if (pick) setSessionId(pick.id);
   }, [sessions.data, sessionId]);
   const selected = options.find(item => item.id === sessionId);
-  return <><PageHeading title="Chamada" description="Toque em “Veio” ou “Faltou” para cada aluno." /><div className={styles.attendancePicker}><div className="field"><label htmlFor="attendance-session">Qual aula?</label><select id="attendance-session" value={sessionId} onChange={event => { touched.current = true; setSessionId(event.target.value); }}><option value="">Selecione</option>{options.map(item => <option key={item.id} value={item.id}>{shortDateTime(item.startsAt, item.timezone)} · {item.title}{item.sessionStatus === 'completed' ? ' (concluída)' : ''}</option>)}</select></div></div>{sessions.loading && !sessions.data && <Loading label="Carregando aulas…" />}{sessions.error !== undefined && <ErrorState error={sessions.error} retry={sessions.reload} />}{selected ? <SessionStudents key={selected.id} session={selected} students={students} manage={false} /> : !sessions.loading && <Empty icon="check" title="Escolha uma aula para fazer a chamada.">Aparecem as aulas das duas últimas semanas e das próximas duas.</Empty>}</>;
+  return <><PageHeading title="Presenças" description="Toque em “Veio” ou “Faltou” para cada aluno." /><div className={styles.attendancePicker}><div className="field"><label htmlFor="attendance-session">Qual aula?</label><select id="attendance-session" value={sessionId} onChange={event => { touched.current = true; setSessionId(event.target.value); }}><option value="">Selecione</option>{options.map(item => <option key={item.id} value={item.id}>{shortDateTime(item.startsAt, item.timezone)} · {item.title}{item.sessionStatus === 'completed' ? ' (concluída)' : ''}</option>)}</select></div></div>{sessions.loading && !sessions.data && <Loading label="Carregando aulas…" />}{sessions.error !== undefined && <ErrorState error={sessions.error} retry={sessions.reload} />}{selected ? <SessionStudents key={selected.id} session={selected} students={students} manage={false} /> : !sessions.loading && <Empty icon="check" title="Escolha uma aula para marcar presença.">Aparecem as aulas das duas últimas semanas e das próximas duas.</Empty>}</>;
 }
 
 // The four rules, asked the way a teacher would say them. `free` = no limit; `limited` = with a limit.
@@ -464,7 +464,7 @@ export function AdminSettings() {
   const resource = useResource<Settings>('admin/settings'); const [draft, setDraft] = useState<PolicyDraft | null>(null); const [version, setVersion] = useState(0); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(false); const [validation, setValidation] = useState('');
   const settings = resource.data;
   useUnsavedChanges(!!draft);
-  if (!settings) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando regras…" />;
+  if (!settings) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando políticas…" />;
   const values = draft ?? policyDraft(settings); const keys = Object.keys(policyCopy) as PolicyKey[];
   const update = (key: PolicyKey, field: keyof PolicyDraft[PolicyKey], value: string) => { if (!draft) setVersion(settings.version); setDraft({ ...values, [key]: { ...values[key], [field]: value } }); setSaved(false); setValidation(''); };
   const body = Object.fromEntries(keys.map(key => {
@@ -474,8 +474,8 @@ export function AdminSettings() {
   function review(event: FormEvent<HTMLFormElement>) { event.preventDefault(); if (!policies.safeParse(body).success) { setValidation('Confira os números. As reservas precisam abrir antes de fechar, e nenhum campo pode ficar vazio.'); return; } setError(undefined); setConfirm(true); }
   async function save() { if (busy) return; setBusy(true); setError(undefined); try { await privateApi.request('admin/settings', { method: 'PATCH', body: { policies: body }, version }); setConfirm(false); setDraft(null); setSaved(true); revalidateStudio(); } catch (error) { setError(error); } finally { setBusy(false); } }
   const minutes = (key: PolicyKey, field: 'minNoticeMinutes' | 'maxAdvanceMinutes', label: string) => <Field label={label} type="number" inputMode="numeric" required min={0} max={5256000} step={1} value={values[key][field]} hint={minutesHint(values[key][field])} onChange={event => update(key, field, event.target.value)} />;
-  return <><PageHeading title="Regras do Studio" description="Como os alunos reservam e cancelam as aulas." />
-    {saved && <Notice tone="success">Regras salvas.</Notice>}
+  return <><PageHeading title="Políticas do Studio" description="Como os alunos reservam e cancelam as aulas." />
+    {saved && <Notice tone="success">Políticas salvas.</Notice>}
     {resource.error !== undefined && <ErrorState error={resource.error} retry={resource.reload} />}
     {keys.some(key => values[key].mode === 'unconfigured') && <Notice tone="warning">Falta responder. Enquanto houver “Ainda não escolhi”, os alunos podem não conseguir reservar ou cancelar.</Notice>}
     <form onSubmit={review}>
@@ -489,9 +489,9 @@ export function AdminSettings() {
         </>}
       </div></section>)}
       {validation && <Notice tone="danger" alert>{validation}</Notice>}
-      <div className="actions"><Button type="submit" disabled={!draft || busy}>Salvar regras</Button>{draft && <Button className="secondary" disabled={busy} onClick={() => { setDraft(null); setError(undefined); resource.reload(); }}>Desfazer e atualizar</Button>}</div>
-      {draft && <p className="hint">Falta salvar. Toque em “Salvar regras”.</p>}
+      <div className="actions"><Button type="submit" disabled={!draft || busy}>Salvar políticas</Button>{draft && <Button className="secondary" disabled={busy} onClick={() => { setDraft(null); setError(undefined); resource.reload(); }}>Desfazer e atualizar</Button>}</div>
+      {draft && <p className="hint">Falta salvar. Toque em “Salvar políticas”.</p>}
     </form>
-    {confirm && <Modal title="Salvar estas regras?" onClose={() => setConfirm(false)} busy={busy}><p>Elas passam a valer na hora, para todos os alunos.</p><ul>{keys.map(key => <li key={key}>{policyCopy[key].title} <strong>{policyText(key, values[key])}</strong></li>)}</ul>{error !== undefined && <ErrorState error={error} />}{error instanceof RequestError && error.ambiguous && <Notice tone="warning">A internet falhou e não sabemos se salvou. Volte, toque em “Desfazer e atualizar” e confira antes de tentar de novo.</Notice>}<div className="actions"><Button busy={busy} disabled={error instanceof RequestError && (error.ambiguous || error.code === 'VERSION_CONFLICT')} onClick={save}>Sim, salvar</Button><Button className="secondary" disabled={busy} onClick={() => setConfirm(false)}>Voltar</Button></div></Modal>}
+    {confirm && <Modal title="Salvar estas políticas?" onClose={() => setConfirm(false)} busy={busy}><p>Elas passam a valer na hora, para todos os alunos.</p><ul>{keys.map(key => <li key={key}>{policyCopy[key].title} <strong>{policyText(key, values[key])}</strong></li>)}</ul>{error !== undefined && <ErrorState error={error} />}{error instanceof RequestError && error.ambiguous && <Notice tone="warning">A internet falhou e não sabemos se salvou. Volte, toque em “Desfazer e atualizar” e confira antes de tentar de novo.</Notice>}<div className="actions"><Button busy={busy} disabled={error instanceof RequestError && (error.ambiguous || error.code === 'VERSION_CONFLICT')} onClick={save}>Sim, salvar</Button><Button className="secondary" disabled={busy} onClick={() => setConfirm(false)}>Voltar</Button></div></Modal>}
   </>;
 }

@@ -26,7 +26,7 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         await expect(page.getByRole('main').getByRole('link', { name: /1 Pix aguardando confirmação/ })).toBeVisible();
         const next = page.getByRole('region').filter({ hasText: 'Próxima aula' }).first();
         await expect(next).toBeVisible();
-        await expect(next.getByRole('link', { name: 'Ver alunos e fazer chamada' })).toBeVisible();
+        await expect(next.getByRole('link', { name: 'Ver alunos e presença' })).toBeVisible();
         expect(await noHorizontalOverflow(page)).toBe(true);
       } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
     });
@@ -264,10 +264,10 @@ test.describe('admin · pagamentos e políticas', () => {
       await page.goto('/admin/configuracoes'); await other.goto('/admin/configuracoes');
       await other.locator('#policy-eligibility').selectOption('restricted');
       await other.locator('section').filter({ has: other.getByRole('heading', { name: 'Quantas aulas o aluno pode ter reservadas?' }) }).getByLabel('Máximo de aulas reservadas ao mesmo tempo').fill('4');
-      await other.getByRole('button', { name: 'Salvar regras' }).click(); await other.getByRole('button', { name: 'Sim, salvar' }).click();
-      await expect(other.getByRole('status').filter({ hasText: 'Regras salvas' })).toBeVisible();
+      await other.getByRole('button', { name: 'Salvar políticas' }).click(); await other.getByRole('button', { name: 'Sim, salvar' }).click();
+      await expect(other.getByRole('status').filter({ hasText: 'Políticas salvas' })).toBeVisible();
       await page.locator('#policy-adminOnBehalf').selectOption('restricted');
-      await page.getByRole('button', { name: 'Salvar regras' }).click(); await page.getByRole('button', { name: 'Sim, salvar' }).click();
+      await page.getByRole('button', { name: 'Salvar políticas' }).click(); await page.getByRole('button', { name: 'Sim, salvar' }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'alterado por outra pessoa' })).toBeVisible();
       const settings = (await json(await page.request.get('/api/v1/admin/settings'))).data;
       expect(settings.policies.eligibility).toEqual({ mode: 'restricted', maxActiveReservations: 4 });

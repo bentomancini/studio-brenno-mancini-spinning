@@ -74,7 +74,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     // 3. Admin: next class on the home, attendance right on the class screen.
     await admin.page.goto('/admin');
     await expect(admin.page.getByText(/Próxima aula|Aula acontecendo agora/)).toBeVisible();
-    await admin.page.getByRole('link', { name: 'Ver alunos e fazer chamada' }).click();
+    await admin.page.getByRole('link', { name: 'Ver alunos e presença' }).click();
     await expect(admin.page).toHaveURL(new RegExp(`/admin/aulas/${state.sessionId}$`));
     // The roster row (the bike map below also shows the name, without buttons).
     const row = admin.page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' }).filter({ has: admin.page.getByRole('button', { name: 'Veio', exact: true }) });
