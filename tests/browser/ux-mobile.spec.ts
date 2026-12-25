@@ -75,7 +75,8 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     await expect(admin.page.getByText(/Próxima aula|Aula acontecendo agora/)).toBeVisible();
     await admin.page.getByRole('link', { name: 'Ver alunos e presença' }).click();
     await expect(admin.page).toHaveURL(new RegExp(`/admin/aulas/${state.sessionId}$`));
-    const row = admin.page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' });
+    // The roster row (the bike map below also shows the name, without buttons).
+    const row = admin.page.getByRole('listitem').filter({ hasText: 'TEST · Aluno UI' }).filter({ has: admin.page.getByRole('button', { name: 'Veio', exact: true }) });
     await expect(row).toContainText('Bike TEST-B02');
     await expect(admin.page.getByText(/Versão \d/)).toHaveCount(0);
     // The class is tomorrow: attendance opens at the class start (tests/browser/attendance.spec.ts marks it).
