@@ -45,7 +45,7 @@ test('populated agenda: day/week, long content and no sideways movement', async 
         await page.getByRole('button', { name: mode, exact: true }).click();
         await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
         await expect(page.locator('.loading, .skeleton-screen')).toHaveCount(0);
-        if (width < 768) {
+        if (width < 700) {
           const dateBorder = await page.locator('.date-input-shell').boundingBox();
           const dateInput = await page.getByLabel('Escolha a data').boundingBox();
           await expect(page.getByLabel('Professor nesta semana')).toHaveCount(0);

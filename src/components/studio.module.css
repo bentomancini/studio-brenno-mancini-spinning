@@ -38,7 +38,8 @@
 .authForm form > a { min-height: 44px; display: inline-flex; align-items: center; justify-self: start; align-self: start; }
 
 /* Header e Navegação do Aluno (Desktop) */
-.appHeader { background: rgba(20, 23, 21, 0.85); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 15; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+/* Fundo sólido: o texto da página não aparece atrás do menu. */
+.appHeader { background: #141715; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 15; }
 .appHeaderInner { display: flex; align-items: center; gap: 32px; min-height: 80px; padding: 12px 32px; max-width: 1200px; margin: auto; }
 .desktopStudentNav { display: flex; align-items: stretch; gap: 8px; margin-left: auto; }
 .desktopStudentNav a { color: var(--secondary); display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; min-height: 44px; border-radius: 8px; padding: 8px 16px; font-weight: 600; font-size: 15px; transition: all 0.15s ease; }
@@ -54,12 +55,20 @@
 .adminShell { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 100svh; }
 .sidebar { background: #181c19; border-right: 1px solid var(--border); padding: 32px 20px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; }
 .sidebar :global(.brand) { margin: 0 10px 32px; }
-.adminNav { display: grid; gap: 4px; }
-.navGroup { margin: 24px 12px 6px; color: var(--secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
+.adminNav { display: grid; gap: 6px; }
+.navGroup { display: block; margin: 18px 12px 8px; color: var(--secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
 .adminNav a { color: var(--secondary); display: flex; align-items: center; gap: 10px; text-decoration: none; border-radius: 8px; min-height: 44px; padding: 10px 14px; font-weight: 600; font-size: 15px; transition: all 0.15s ease; }
 .adminNav a[aria-current=page] { background: rgba(255, 135, 95, 0.15); color: var(--accent); font-weight: 700; }
 .adminNav a:hover:not([aria-current=page]) { background: var(--neutral-bg); color: var(--text); }
 .sidebarFoot { margin-top: auto; padding: 24px 8px 0; display: grid; gap: 10px; border-top: 1px solid var(--border); }
+/* iPad deitado: o menu inteiro, até "Sair", cabe na altura. */
+@media (max-height: 860px) {
+  .sidebar { padding-block: 18px; }
+  .sidebar :global(.brand) { margin-bottom: 10px; }
+  .sidebar :global(.brand.full) img { width: 116px; }
+  .navGroup { margin-block: 6px 4px; }
+  .sidebarFoot { padding-top: 12px; gap: 6px; }
+}
 .adminContent { min-width: 0; background: var(--canvas); }
 .adminBar { min-height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 12px 36px; border-bottom: 1px solid var(--border); background: var(--surface); gap: 12px; }
 .adminBar > button { display: none; }
@@ -67,7 +76,7 @@
 .adminBar > a { min-height: 44px; display: inline-flex; align-items: center; }
 .adminMain { padding: 36px; max-width: 1400px; margin: auto; }
 .offline { background: var(--warning-bg); color: var(--warning); padding: 12px 24px; text-align: center; border-bottom: 1px solid rgba(245, 166, 35, 0.3); }
-.drawerNav { display: grid; gap: 4px; padding: 16px 0; }
+.drawerNav { display: grid; gap: 6px; padding: 16px 0; }
 .drawerNav a { display: flex; align-items: center; gap: 12px; padding: 14px 16px; min-height: 48px; text-decoration: none; color: var(--text); font-weight: 600; border-radius: 8px; }
 /* "Sair" lines up with the menu items above it. */
 .drawerNav + :global(.button) { width: 100%; justify-content: flex-start; padding: 14px 16px; min-height: 48px; }
@@ -94,7 +103,7 @@
 }
 
 /* Responsividade Mobile (Celulares até 767px) */
-@media(max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+@media(max-width: 1023px) {
   .publicHeader { padding: 16px 20px; gap: 12px; }
   .publicNav { gap: 14px; }
   .publicNav :global(.button) { display: none; }
@@ -116,7 +125,7 @@
   .authForm { padding: 24px 20px; border-radius: 14px; }
 
   /* Top Bar enxuta no mobile */
-  .appHeader { background: rgba(18, 22, 19, 0.92); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top, 0px); }
+  .appHeader { padding-top: env(safe-area-inset-top, 0px); }
   .appHeaderInner { min-height: 52px; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); justify-content: space-between; }
   .publicHeader { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
   .adminContent { padding-top: env(safe-area-inset-top, 0px); }
@@ -133,9 +142,7 @@
     right: max(12px, env(safe-area-inset-right, 0px));
     max-width: 560px;
     margin: 0 auto;
-    background: rgba(24, 28, 25, 0.88);
-    backdrop-filter: blur(22px) saturate(140%);
-    -webkit-backdrop-filter: blur(22px) saturate(140%);
+    background: #1a1e1b;
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 22px;
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -152,8 +159,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-height: 52px;
+    gap: 4px;
+    min-height: 54px;
     border-radius: 16px;
     border: 0;
     background: transparent;
@@ -235,7 +242,7 @@
 }
 
 /* iPad em pé: conteúdo na largura toda, barra de baixo um pouco maior. */
-@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+@media (min-width: 700px) and (max-width: 1023px) {
   .studentMain, .adminMain { max-width: 960px; padding: 24px 28px calc(116px + env(safe-area-inset-bottom, 0px)); }
   .appHeaderInner { padding-inline: 28px; }
   .adminBar { padding-inline: 28px; }
@@ -273,6 +280,6 @@
 /* Celular deitado: a barra continua (é o único menu), mais baixa. */
 @media(max-height: 480px) and (min-width: 560px) and (max-width: 1023px) {
   .mobileBottomNav { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); padding: 2px; }
-  .tabItem { flex-direction: row; gap: 6px; min-height: 44px; }
+  .tabItem { flex-direction: row; gap: 12px; min-height: 44px; }
   .tabIcon { width: auto; }
 }

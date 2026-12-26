@@ -29,7 +29,7 @@
 .perClass { margin: 0; color: var(--text); font-weight: 600; font-size: 15px; }
 .promoTag { align-self: flex-start; padding: 3px 10px; margin-bottom: 4px; border-radius: 9999px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .credits { display: flex; align-items: center; gap: 14px; margin-top: 8px; padding: 14px 16px; border-radius: 12px; background: rgba(76, 217, 136, 0.08); border: 1px solid rgba(76, 217, 136, 0.25); }
-.credits strong { font: 700 40px/1 var(--display); color: var(--success); font-variant-numeric: tabular-nums; }
+.credits strong { flex: none; white-space: nowrap; font: 700 40px/1 var(--display); color: var(--success); font-variant-numeric: tabular-nums; }
 .credits span { color: var(--text); }
 .amountBox { display: grid; justify-items: end; gap: 2px; }
 .kindChoice { display: flex; flex-wrap: wrap; gap: 4px 24px; }
@@ -54,6 +54,10 @@
 .checkoutSteps ol strong { color: var(--text); }
 .pixCode { width: 100%; box-sizing: border-box; resize: none; font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #161917; color: var(--text); }
 .pixCode:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 135, 95, 0.2); }
+
+/* Boleto e cartão: dois botões do mesmo tamanho (um embaixo do outro no celular). */
+.payOptions > :global(.button) { flex: 1 1 200px; }
+@media (min-width: 700px) { .payOptions > :global(.button) { max-width: 320px; } }
 
 /* Chamada "Escolha seu plano" no início do aluno */
 .planCallout { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 18px; margin: 0 0 32px; padding: 20px 24px; border: 1px solid var(--accent); border-radius: 16px; background: linear-gradient(120deg, rgba(255, 135, 95, 0.16), rgba(255, 135, 95, 0.04)); color: var(--text); text-decoration: none; box-shadow: 0 8px 30px rgba(0,0,0,0.3); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
@@ -97,7 +101,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
 
 /* Admin */
 .reviews { margin-bottom: 28px; padding: 20px; border: 1px solid rgba(245, 166, 35, 0.45); border-radius: 14px; background: var(--warning-bg); }
-.reviews h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 20px; color: var(--warning); }
+.reviews h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 20px; color: var(--warning); }
 .reviews h3 { margin: 0 0 4px; font-size: 17px; }
 .filterBar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--secondary); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; touch-action: manipulation; transition: all .15s ease; }
@@ -109,7 +113,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
 .settingsForm { max-width: 640px; }
 .settingsForm h2 { margin: 0; font-size: 22px; }
 
-@media(max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+@media(max-width: 1023px) {
   .autoPixStatus { min-height: 132px; }
   .current { padding: 18px; }
   .current h2 { font-size: 22px; }
@@ -141,7 +145,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
   .chip { justify-content: space-between; }
 }
 /* iPad em pé */
-@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+@media (min-width: 700px) and (max-width: 1023px) {
   .planGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .checkout { padding: 24px; }
   .checkoutHead { flex-direction: row; }
@@ -151,6 +155,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
   .planCalloutCta { grid-column: auto; }
   .filterBar { display: flex; }
 }
+@media(max-width: 359px) { .chip { padding-inline: 10px; gap: 4px; font-size: 14px; } }
 @media(max-width: 340px) {
   .autoPixStatus { min-height: 156px; }
   .qr { width: 232px; height: 232px; padding: 8px; }

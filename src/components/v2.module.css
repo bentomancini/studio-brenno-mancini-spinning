@@ -88,13 +88,15 @@
 .fileGrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; margin-top: 24px; }
 .fileSection { min-width: 0; }
 .fileSection h2 { font-size: 20px; margin: 0 0 12px; }
+/* E-mail costuma ser comprido: linha inteira. */
+.fileSection dl > div:first-child { grid-column: 1 / -1; }
 .danger { margin-top: 40px; padding: 20px; border: 1px solid rgba(255, 92, 92, 0.35); border-radius: 12px; background: var(--danger-bg); }
 .danger h2 { font-size: 18px; margin: 0 0 6px; color: var(--danger); }
 
 /* Perfil: seus dados */
 .dataActions { display: grid; gap: 10px; }
 
-@media (max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+@media (max-width: 1023px) {
   .legalMain { padding: 24px 20px 56px; }
   .legalHead h1 { font-size: 38px; }
   .classTools { grid-template-columns: 1fr; gap: 16px; }
@@ -112,8 +114,12 @@
   .exportBox :global(.actions) > :global(.button) { flex: 1 1 100%; }
 }
 
+/* Valor em reais numa linha só. */
+@media (max-width: 699px) { .card dd { font-size: 26px; } }
+@media (max-width: 359px) { .card { padding: 12px; } .card dd { font-size: 22px; } }
+
 /* iPad em pé */
-@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+@media (min-width: 700px) and (max-width: 1023px) {
   .legalMain { padding: 40px 32px 72px; }
   .classTools, .fileGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -158,7 +158,9 @@ test.describe('aluno · políticas configuradas pelo admin', () => {
       await page.getByRole('button', { name: 'Sim, salvar' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Políticas salvas' })).toBeVisible();
       const soon = await createSession(page, state, { title: 'TEST · QA prazo encerrado', startsAt: minutesFromNow(150) });
-      const later = await createSession(page, state, { title: 'TEST · QA prazo aberto', startsAt: minutesFromNow(60 * 26) });
+      // Around 13h, 26 hours from now is the seeded class, which uses the same bike.
+      const clash = Math.abs(minutesFromNow(60 * 26).getTime() - Date.parse(state.startsAt)) < 60 * 60000;
+      const later = await createSession(page, state, { title: 'TEST · QA prazo aberto', startsAt: minutesFromNow(60 * (clash ? 28 : 26)) });
       await json(await reserveApi(student.page, soon.id)); await json(await reserveApi(student.page, later.id));
       await student.page.goto(`/aluno/aulas/${soon.id}`);
       await expect(student.page.getByRole('button', { name: 'Cancelar reserva', exact: true })).toBeDisabled();

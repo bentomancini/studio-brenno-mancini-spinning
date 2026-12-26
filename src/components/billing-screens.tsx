@@ -177,7 +177,7 @@ function AsaasOptions({ payment, config }: { payment: PaymentDTO; config: AsaasC
   const installments = config.cardMaxInstallments;
   return <section className={styles.checkout} aria-labelledby="asaas-title">
     <div className={styles.checkoutHead}><div><h2 id="asaas-title">Prefere boleto ou cartão?</h2><p>Você paga na página segura do Asaas e o plano é liberado automaticamente.</p></div></div>
-    <div className="actions">
+    <div className={`actions ${styles.payOptions}`}>
       <Button className="secondary" busy={busy === 'boleto'} disabled={!!busy} onClick={() => open('boleto')}>Pagar com boleto</Button>
       <Button className="secondary" busy={busy === 'card'} disabled={!!busy} onClick={() => open('card')}>{installments > 1 ? `Pagar com cartão (até ${installments}x)` : 'Pagar com cartão'}</Button>
     </div>

@@ -276,7 +276,7 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
 .number { font-variant-numeric: tabular-nums; }
 
 /* Blocos de ação compartilham as bordas do conteúdo no mobile. */
-@media(max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+@media(max-width: 1023px) {
   html, body { max-width: 100%; overflow-x: clip; overscroll-behavior-x: none; }
   main { overflow-wrap: anywhere; }
   main > div { margin-inline: auto; }
@@ -288,7 +288,7 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .field > .date-input-shell:has([aria-invalid=true]) { border: 2px solid var(--danger); }
   .field .date-input-shell > input[type=date] { -webkit-appearance: none; appearance: none; flex: 1 1 0%; width: 0; min-width: 0; min-inline-size: 0; max-width: 100%; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
   .date-input-shell input::-webkit-date-and-time-value { min-width: 0; text-align: left; }
-  .button { max-width: 100%; white-space: normal; }
+  .button { max-width: 100%; white-space: normal; overflow-wrap: normal; }
   /* Abas como seletor em cápsula (segmented control). */
   .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 14px; background: #181b19; }
   .tabs a, .tabs button { min-width: 0; white-space: normal; justify-content: center; text-align: center; padding-inline: 8px; min-height: 44px; border-bottom: 0; border-radius: 10px; }
@@ -309,17 +309,22 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .page-heading > .actions > .button { flex: 1 1 auto; white-space: nowrap; }
   /* Form-level save button of a page (e.g. Políticas): full width like the other actions. */
   main > form > .actions > .button { flex: 1 1 100%; }
-  .modal .actions > .button, .form-stack > .actions > .button { flex: 1 1 120px; }
+  .modal .actions > .button, .form-stack > .actions > .button { flex: 1 1 120px; min-width: min-content; padding-inline: 14px; }
 }
 
 /* iPad em pé: título à esquerda e ações à direita, como no computador. */
-@media (min-width: 700px) and (max-width: 1023px) and (pointer: coarse) {
+@media (min-width: 700px) and (max-width: 1023px) {
   .page-heading { flex-direction: row; align-items: flex-start; }
   .page-heading > .button { width: auto; }
   .page-heading > .actions { width: auto; max-width: 62%; justify-content: flex-end; }
   .page-heading > .actions > .button { flex: 0 1 auto; }
 }
 @media (min-width: 700px) { .page-heading > .button { flex: none; white-space: nowrap; } }
+/* Telas largas: os botões do título não quebram o texto nem espremem o título. */
+@media (min-width: 1024px) {
+  .page-heading > .actions { flex: none; max-width: 52%; justify-content: flex-end; }
+  .page-heading > .actions > .button { white-space: nowrap; }
+}
 
 /* Contato oficial do Studio (WhatsApp/Instagram) */
 .studio-contact { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }

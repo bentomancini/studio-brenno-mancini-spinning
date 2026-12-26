@@ -7,7 +7,7 @@ test('mobile date navigation keeps date, arrows and Today separated', async ({ p
   await page.getByLabel('Senha', { exact: true }).fill('test-browser-password-123');
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
-  for (const width of [320, 360, 390, 767]) {
+  for (const width of [320, 360, 390, 699]) {
     await page.setViewportSize({ width, height: 850 });
     for (const area of ['aluno', 'admin']) {
       await page.goto(`/${area}/agenda`);
