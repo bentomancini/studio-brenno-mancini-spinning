@@ -12,7 +12,7 @@ test('info pública sem login: planos, políticas e próximas aulas sem dados pe
   const response = await request.get('/api/v1/public/info');
   const body = await json(response);
   expect(response.headers()['cache-control']).toContain('public');
-  expect(body.data.studio.name).toContain('Studio');
+  expect(body.data.studio.name).toBe('Sprint Club Holambra');
   expect(Array.isArray(body.data.plans)).toBe(true);
   expect(Array.isArray(body.data.nextClasses)).toBe(true);
   expect(JSON.stringify(body.data)).not.toMatch(/@example\.invalid|fullName|studentId/);

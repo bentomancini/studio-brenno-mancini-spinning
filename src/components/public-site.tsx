@@ -31,7 +31,7 @@ export function LegalLinks({ className }: { className?: string }) {
 }
 
 export function PublicFooter() {
-  return <footer className={studio.footer}><Brand full /><div className={studio.footerContact}><LegalLinks /><Link href="/entrar">Entrar</Link></div><p>Site desenvolvido por <a href="https://www.instagram.com/bento_mancini/" target="_blank" rel="noopener noreferrer">Bento Mancini</a></p></footer>;
+  return <footer className={studio.footer}><div className={studio.footerContact}><LegalLinks /><Link href="/entrar">Entrar</Link></div><p>Site desenvolvido por <a href="https://www.instagram.com/bento_mancini/" target="_blank" rel="noopener noreferrer">Bento Mancini</a></p></footer>;
 }
 
 export function PublicPage({ title, description, children }: { title: string; description: string; children: ReactNode }) {

@@ -6,7 +6,7 @@
 const VERSION = 'studio-v2';
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
-const PRECACHE = [OFFLINE_URL, '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/icon.svg', '/logo.svg', '/logo-horizontal.svg'];
+const PRECACHE = [OFFLINE_URL, '/icon-192.png?v=2', '/icon-512.png?v=2', '/apple-touch-icon.png?v=2', '/icon.svg?v=2', '/logo.svg', '/logo-horizontal.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(STATIC_CACHE).then(cache => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -33,7 +33,7 @@ self.addEventListener('push', event => {
   const title = typeof data.title === 'string' && data.title ? data.title : 'Sprint Club Holambra';
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === 'string' ? data.body : '',
-    icon: '/icon-192.png',
+    icon: '/icon-192.png?v=2',
     data: { url },
     // Same destination replaces an older notice instead of piling up.
     tag: new URL(url).pathname,
