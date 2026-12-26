@@ -56,6 +56,11 @@ test('com internet lenta, nenhum botão se mexe depois de aparecer', async ({ br
   for (const viewport of [PHONE, TABLET, DESKTOP]) for (const role of ['student', 'admin'] as const) {
     const actor = await signedIn(browser, role, viewport); const { page } = actor;
     await slowNetwork(page); await watchMoves(page);
+    // A payment to check shows a block above the tabs of Pagamentos.
+    await page.route('**/api/v1/admin/payments/reviews', async route => {
+      await new Promise(resolve => setTimeout(resolve, 900));
+      await route.fulfill({ json: { data: { items: [{ id: 'evt_steady', outcome: 'paid_twice', event: 'PAYMENT_RECEIVED', paidCents: 24000, paymentStatus: 'paid', amountCents: 24000, studentId: students[0], studentName: 'Zilda Teste', planName: 'Pacote QA', reference: 'SBMTESTE', receivedAt: new Date().toISOString() }] } } }).catch(() => {});
+    });
     try {
       for (const path of screens[role]) { await page.goto(path); await settle(page); for (const move of await moves(page)) problems.push(`${viewport.width} ${path}: ${move}`); }
       if (role === 'admin') {

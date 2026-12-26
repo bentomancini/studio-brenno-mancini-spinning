@@ -490,8 +490,8 @@ const reviewText = (item: PaymentReviewDTO) => {
   if (item.outcome === 'not_pending') return `Entrou ${value} por um pedido que você desfez ou de um aluno com os dados apagados. O plano não foi liberado. Confira se é preciso devolver.`;
   return item.event.includes('REFUNDED') ? 'O pagamento foi devolvido no Asaas, mas o plano continua ativo. Se for o caso, desfaça o pagamento em Pedidos.' : 'O aluno contestou a compra no cartão. O plano continua ativo. Veja o caso no Asaas.';
 };
-function PaymentReviews() {
-  const privateApi = usePrivateApi(); const reviews = useResource<PaymentReviewsDTO>('admin/payments/reviews');
+function PaymentReviews({ reviews }: { reviews: { data?: PaymentReviewsDTO; error?: unknown; reload: () => void } }) {
+  const privateApi = usePrivateApi();
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>();
   async function resolve(item: PaymentReviewDTO) {
     if (busy) return; setBusy(item.id); setError(undefined);
@@ -511,13 +511,15 @@ export function AdminPayments() {
   const [tab, setTab] = useState<'students' | 'payments' | 'settings'>('students');
   const [decision, setDecision] = useState<{ payment: PaymentDTO; name: string } | null>(null); const [success, setSuccess] = useState('');
   const [manual, setManual] = useState(false); const [voiding, setVoiding] = useState<AdminPaymentV2 | null>(null);
+  // The payments to check sit above the tabs: both appear together, so no tab moves under the finger.
+  const reviews = useResource<PaymentReviewsDTO>('admin/payments/reviews'); const ready = useSettled(reviews);
   const decide = (payment: PaymentDTO, name: string) => { setSuccess(''); setDecision({ payment, name }); };
   return <>
     <PageHeading title="Pagamentos" description="Veja quem pagou, quem falta pagar e os seus planos."><Button onClick={() => { setSuccess(''); setManual(true); }}><Icon name="card" />Registrar pagamento</Button></PageHeading>
     {success && <Notice tone="success">{success}</Notice>}
-    <PaymentReviews />
+    {!ready ? <Loading label="Carregando pagamentos…" /> : <><PaymentReviews reviews={reviews} />
     <div className={`tabs ${styles.paymentTabs}`} role="tablist" aria-label="Seções de pagamentos">{([['students', 'Alunos'], ['payments', 'Pedidos'], ['settings', 'Planos e Pix']] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
-    <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} onVoid={payment => { setSuccess(''); setVoiding(payment); }} /> : <SettingsPanel />}</div>
+    <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} onVoid={payment => { setSuccess(''); setVoiding(payment); }} /> : <SettingsPanel />}</div></>}
     {decision && <DecisionDialog payment={decision.payment} studentName={decision.name} onClose={() => setDecision(null)} onDone={message => { setDecision(null); setSuccess(message); revalidateStudio(); }} />}
     {manual && <ManualPaymentDialog onClose={() => setManual(false)} onDone={message => { setManual(false); setSuccess(message); revalidateStudio(); }} />}
     {voiding && <VoidPaymentDialog payment={voiding} onClose={() => setVoiding(null)} onDone={message => { setVoiding(null); setSuccess(message); revalidateStudio(); }} />}
