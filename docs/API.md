@@ -26,7 +26,7 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | GET `/me/operations/:key` | somente operações do ator; `not_observed` ou resultado original + recurso atual |
 | GET `/me/notifications` | `NotificationPrefsDTO` `{emailReminders, pushSubscriptions}` |
 | GET `/me/billing/asaas` | `{enabled, pixAuto, cardMaxInstallments}`: boleto/cartão disponível, Pix automático e parcelamento máximo |
-| POST `/me/billing/asaas-pix` | corpo vazio + `X-Expected-Actor` → `{payload}`: código Pix do Asaas para o pedido pendente do próprio aluno (reaproveita o que já existe; não cria nem troca pedido). 409 sem pedido, 503 desligado, 502 Asaas fora: a tela usa o Pix manual |
+| POST `/me/billing/asaas-pix` | corpo vazio + `X-Expected-Actor` → `{payload}`: código Pix do Asaas para o pedido pendente do próprio aluno (reaproveita o que já existe; não cria nem troca pedido). `payload: null` = o pedido fica no Pix manual (Asaas fora do ar, ou o aluno já viu o código manual: `PaymentDTO.manualPix`). 409 sem pedido, 503 desligado, 502 Asaas fora e sem chave manual |
 | POST `/me/billing/asaas-checkout` | `{planId, method:'boleto'|'card'}` + `X-Expected-Actor` → `{url}` da página de pagamento do Asaas (reaproveita o link da mesma forma do pedido pendente) |
 | PATCH `/me/notifications` | `{emailReminders:boolean}` + `X-Expected-Actor`; desliga só **lembretes** por e-mail (aviso de aula cancelada sempre vai) |
 | POST `/me/notifications/push` | `PushSubscriptionInput` = `PushSubscription.toJSON()` (`{endpoint, expirationTime?, keys:{p256dh,auth}}`) + `X-Expected-Actor`; só endpoints de serviços push de navegador (FCM, Mozilla, WNS, Apple). Idempotente; máx. 10 por usuário (o mais antigo sai); o endpoint passa a pertencer a quem estiver logado no aparelho. Retorna `NotificationPrefsDTO` |
@@ -83,7 +83,8 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Recurso | Rotas/campos |
 |---|---|
 | Alunos | GET/POST `/admin/students`; GET/PATCH/DELETE `/admin/students/:id`; criar `{fullName,contactEmail?,phone?}`, editar allowlist + `restore:true` |
-| Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite |
+| Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite. POST `/admin/students/:id/invite/cancel` + `If-Match` bloqueia a conta convidada, libera o e-mail e permite convidar de novo (repetível se falhar no meio) |
+| Pagamentos para conferir | GET `/admin/payments/reviews` → `PaymentReviewsDTO`; POST `/admin/payments/reviews/:eventId/resolve` marca como resolvido |
 | Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel |
 | Parcelamento | GET/PATCH `/admin/billing/installments` `{cardMaxInstallments: 1..12}` (cartão pelo Asaas) |
 | Pix automático | GET `/admin/billing/asaas-pix` `{status}`: `ready` ou o que falta (`off`, `no_webhook`, `sandbox`, `no_key`, `unavailable`, `no_database`) |

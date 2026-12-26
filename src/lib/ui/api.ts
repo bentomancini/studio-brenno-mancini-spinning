@@ -49,6 +49,8 @@ const messages: Record<string, string> = {
   CAPACITY_BELOW_RESERVATIONS: 'Já há mais alunos reservados do que esse número de vagas.', INSUFFICIENT_INVENTORY: 'Faltam bikes: marque pelo menos uma para cada vaga.',
   BIKE_SCHEDULE_OVERLAP: 'Estas bikes já estão em outra aula nesse horário.', BIKE_MODE_CONFLICT: 'Não dá para mudar a escolha de bike: já há alunos reservados.',
   INSTRUCTOR_INACTIVE: 'Este professor está arquivado. Escolha outro.', BIKE_INACTIVE: 'Uma das bikes marcadas está arquivada. Desmarque essa bike.', INVENTORY_HISTORY_DEPENDENCY: 'Uma das bikes que você tirou já foi reservada nesta aula. Marque de novo.',
+  CANNOT_ARCHIVE_ADMIN: 'Este cadastro é de um administrador do Studio e não pode ser arquivado.',
+  ANONYMIZE_AUTH_FAILED: 'Os dados já foram apagados, mas faltou apagar o e-mail de login. Tente de novo para concluir.',
   CANNOT_ARCHIVE_SELF: 'Você não pode arquivar seu próprio cadastro.', INVITATION_NOT_AVAILABLE: 'Este cadastro não pode receber um novo convite.',
   RECOVERY_INVALID: 'O link não vale mais. Peça um link novo.', CONFIRMATION_INVALID: 'O link não vale mais. Peça um link novo.',
   PASSWORD_UPDATE_FAILED_RESTART_RECOVERY: 'Não conseguimos trocar a senha. Peça um link novo e tente de novo.',

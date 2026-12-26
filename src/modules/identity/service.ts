@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/server/errors';
 import { env } from '@/lib/server/env';
 import { rpc } from '@/lib/server/rpc';
 import { isAllowedAdminEmail } from '@/lib/server/admins';
-import { authAdminClient, clearAuthCookies, serverClient, type AuthScope } from '@/lib/server/supabase';
+import { authAdminClient, clearAuthCookies, serverClient } from '@/lib/server/supabase';
 
 export async function authenticated(admin = false) {
   const client = await serverClient();
@@ -80,7 +80,6 @@ export async function authRateLimit(request: Request, action: string, email?: st
     if (!result.allowed) throw new ApiError(429, 'RATE_LIMITED');
   }
 }
-export async function clearScope(scope: AuthScope) { await clearAuthCookies(scope); }
 // LGPD anonymization, after the database step: the Auth identity loses its
 // e-mail and name, gets an unknown password and is banned. No e-mail is sent.
 export async function anonymizeAuthIdentity(userId: string) {

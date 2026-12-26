@@ -35,11 +35,16 @@ export async function sendEmail(item: ClaimedItem, message: Message, config: Ema
         to: [{ email: item.recipient.email, name: item.recipient.name.slice(0, 70) }],
         subject: message.subject, htmlContent: message.html, textContent: message.text,
         tags: [item.kind],
+        // A retry after a slow answer must not send twice: Brevo refuses a repeated key for 30 minutes.
+        headers: { idempotencyKey: item.id },
       }),
     });
     if (response.ok) return { state: 'sent' };
-    // 4xx other than 429: the request itself is invalid (address, key); retrying will not help.
-    if (response.status >= 400 && response.status < 500 && response.status !== 429) return { state: 'skipped', error: `email:rejected-${response.status}` };
+    // The previous attempt did arrive.
+    if (response.status === 400 && (await response.json().catch(() => null) as { code?: string } | null)?.code === 'duplicate_parameter') return { state: 'sent' };
+    // 401/402/403 (key, credits, blocked server) are the account's problem and may be solved in time, like 429.
+    // Other 4xx: the message itself is invalid (address); retrying will not help.
+    if (response.status >= 400 && response.status < 500 && ![401, 402, 403, 429].includes(response.status)) return { state: 'skipped', error: `email:rejected-${response.status}` };
     return { state: 'failed', error: `email:http-${response.status}` };
   } catch {
     return { state: 'failed', error: 'email:network' };
@@ -56,7 +61,8 @@ export async function sendPush(item: ClaimedItem, message: Message, config: Push
   if (!item.pushPending) return { state: null };
   if (!item.push.length) return { state: 'skipped', error: 'push:no-device' };
   if (!config) return { state: 'skipped', error: 'push:unconfigured' };
-  const payload = JSON.stringify(message.push);
+  // One tag per notice: a retry replaces itself, but never another notice about the same class.
+  const payload = JSON.stringify({ ...message.push, tag: `${item.kind}:${item.id}` });
   // A spot is taken fast and a reminder is useless after the class: short lives.
   const ttl = item.kind === 'class_reminder' ? 7200 : item.kind === 'waitlist_spot' ? 3600 : 86400;
   const okEndpoints: string[] = []; const goneEndpoints: string[] = []; let failed = 0;

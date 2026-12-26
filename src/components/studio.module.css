@@ -100,7 +100,7 @@
   .publicNav :global(.button) { display: none; }
   /* Na home pública, "Entrar" fica visível ao lado de "Criar conta". */
   .landing .publicNav { gap: 6px; }
-  .landing .publicNav a:not(:global(.button)) { padding-inline: 8px; }
+  .landing .publicNav a:not(:global(.button)) { padding-inline: 8px; min-width: 44px; justify-content: center; }
   .landing .publicNav :global(.button) { display: inline-flex; padding-inline: 12px; }
   .hero { padding: 56px 20px 40px; }
   .hero h1 { font-size: 42px; line-height: 44px; margin-bottom: 20px; }
@@ -265,7 +265,14 @@
   .landing .publicNav a:not(:global(.button)) { white-space: nowrap; }
 }
 
-@media(max-height: 480px) {
+/* Tela muito baixa e estreita: é o teclado aberto, a barra sai da frente. */
+@media(max-height: 480px) and (max-width: 559px) {
   .mobileBottomNav { display: none; }
   .studentMain, .adminMain { padding-bottom: 24px; }
+}
+/* Celular deitado: a barra continua (é o único menu), mais baixa. */
+@media(max-height: 480px) and (min-width: 560px) and (max-width: 1023px) {
+  .mobileBottomNav { bottom: calc(4px + env(safe-area-inset-bottom, 0px)); padding: 2px; }
+  .tabItem { flex-direction: row; gap: 6px; min-height: 44px; }
+  .tabIcon { width: auto; }
 }

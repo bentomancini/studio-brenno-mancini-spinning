@@ -22,7 +22,6 @@ export function localDate(date = new Date()) { return `${date.getFullYear()}-${S
 export function shiftDate(value: string, days: number) { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + days); return localDate(date); }
 export function weekStart(value: string) { const day = new Date(`${value}T12:00:00`).getDay(); return shiftDate(value, -((day + 6) % 7)); }
 export function browserRange(day: string, days = 1) { return { from: new Date(`${day}T00:00:00`).toISOString(), to: new Date(`${shiftDate(day, days)}T00:00:00`).toISOString() }; }
-export function browserTimezone() { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
 export function dateInZone(value: string, zone: string) { return formatter('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(value)); }
 
 // The Studio's calendar: "today", day ranges and grouping follow the Studio's zone,

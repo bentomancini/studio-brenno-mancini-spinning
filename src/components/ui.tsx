@@ -18,7 +18,8 @@ const paths: Record<IconName, ReactNode> = {
 };
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) { return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>; }
 // The studio logo: side by side in the top bars; `full` is the complete, stacked artwork.
-export function Brand({ full = false }: { full?: boolean }) { return <Link href="/" className={`brand${full ? ' full' : ''}`} aria-label="Sprint Club Holambra, início">{full ? <Image src="/logo.svg" alt="" width={1392} height={894} loading="eager" unoptimized /> : <Image src="/logo-horizontal.svg" alt="" width={1772} height={300} loading="eager" unoptimized />}</Link>; }
+// href: the start of the area the person is in (the public home by default).
+export function Brand({ full = false, href = '/' }: { full?: boolean; href?: string }) { return <Link href={href} className={`brand${full ? ' full' : ''}`} aria-label="Sprint Club Holambra, início">{full ? <Image src="/logo.svg" alt="" width={1392} height={894} loading="eager" unoptimized /> : <Image src="/logo-horizontal.svg" alt="" width={1772} height={300} loading="eager" unoptimized />}</Link>; }
 const publicStatus = () => 'verified' as const;
 const checkingStatus = () => 'checking' as const;
 const noSubscription = () => () => {};

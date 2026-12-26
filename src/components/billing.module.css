@@ -94,9 +94,11 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
 .qrDetails[open] > summary { border-bottom: 1px solid var(--border); }
 .qrDetails > .checkoutBody { padding: 16px; }
 .codeBox { min-width: 0; display: grid; gap: 8px; align-content: start; }
-.codeBox > p.hint { margin: 0; }
 
 /* Admin */
+.reviews { margin-bottom: 28px; padding: 20px; border: 1px solid rgba(245, 166, 35, 0.45); border-radius: 14px; background: var(--warning-bg); }
+.reviews h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 20px; color: var(--warning); }
+.reviews h3 { margin: 0 0 4px; font-size: 17px; }
 .filterBar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface); color: var(--secondary); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; touch-action: manipulation; transition: all .15s ease; }
 .chip span { min-width: 24px; padding: 1px 7px; border-radius: 9999px; background: var(--neutral-bg); font-size: 13px; font-variant-numeric: tabular-nums; text-align: center; }
@@ -131,6 +133,10 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
   :global(.tabs).paymentTabs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 20px; }
   :global(.tabs).paymentTabs > button { padding-inline: 4px; font-size: 14px; }
   .planLine { margin-bottom: 20px; }
+  /* O aviso é longo: vai para a linha de baixo em vez de espremer o nome do plano. */
+  .planLineWarning { flex-wrap: wrap; row-gap: 2px; }
+  .planLineWarning > span { flex-basis: calc(100% - 40px); }
+  .planLineWarning > strong { margin-left: 28px; }
   .qrDetails > .checkoutBody { padding: 12px; }
   .chip { justify-content: space-between; }
 }

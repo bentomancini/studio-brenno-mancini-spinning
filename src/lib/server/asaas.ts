@@ -79,12 +79,11 @@ export async function createPaymentLink(config: AsaasConfig, input: LinkInput, f
  * plan. There, nothing is offered to the students and no payment notice is accepted.
  */
 export function testKeyOnRealSite(config: AsaasConfig | null, appEnv = process.env.APP_ENV) { return !!config?.sandbox && appEnv === 'production'; }
-/** Can the students pay through Asaas (boleto and card)? */
-export function asaasEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig { return config !== null && !testKeyOnRealSite(config, appEnv); }
-/** Automatic Pix also needs the webhook, which is what frees the plan. */
-export function pixAutoEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig {
-  return asaasEnabled(config, appEnv) && !!config.webhookToken;
-}
+/**
+ * Can the students pay through Asaas (Pix, boleto and card)? Only with the webhook, which is
+ * what frees the plan: without it the student would pay and stay without a plan.
+ */
+export function asaasEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig { return !!config?.webhookToken && !testKeyOnRealSite(config, appEnv); }
 
 type PixAddressKey = { key?: string; type?: string; status?: string };
 /** The account's Pix key that receives the payments; a random key (EVP) first, since the payer can see it. */

@@ -86,7 +86,7 @@ export class TestPostgres {
     return this.as(actor, async c => (await c.query('select public.studio_session($1) result',[action])).rows[0].result);
   }
   async bridge(action: string, body: unknown, requestActor?: Actor): Promise<Json> {
-    const input = action==='link_invitation' && requestActor ? {...body as Json,expectedActor:requestActor.userId,requestSessionId:requestActor.sessionId} : body;
+    const input = requestActor ? {...body as Json,expectedActor:requestActor.userId,requestSessionId:requestActor.sessionId} : body;
     return this.as(null, async c => (await c.query('select public.studio_auth_bridge($1,$2::jsonb) result',[action,JSON.stringify(input)])).rows[0].result,'service_role');
   }
   async rows<T extends QueryResultRow>(sql: string, args: unknown[] = []): Promise<T[]> { return this.dba(async c => (await c.query<T>(sql,args)).rows); }

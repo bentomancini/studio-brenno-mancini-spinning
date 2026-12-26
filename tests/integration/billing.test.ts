@@ -53,10 +53,11 @@ test('seeds the Speed Club plans and keeps the plan requirement off', async () =
   expect((await reserve(student, await createClass())).outcome).toBe('applied');
 });
 
-test('checkout needs Pix, uses a time-limited launch price and snapshots it', async () => {
+test('checkout uses a time-limited launch price and snapshots it', async () => {
   const student = await db.actor('student');
   const pack = ((await adminState()).plans as Json[]).find(p => p.name === 'Pacote 5 aulas')!;
-  await expect(billing(student, 'me.checkout', null, { planId: pack.id })).rejects.toMatchObject(error('PT409', 'PIX_UNCONFIGURED'));
+  // Without a manual Pix key the order is still possible: the server decides if there is a way to pay (automatic Pix).
+  await billing(student, 'me.payment.cancel', (await billing(student, 'me.checkout', null, { planId: pack.id })).id as string);
   await setBilling(pix);
   await expect(billing(admin, 'admin.plans.update', pack.id as string, { promoPriceCents: 30000 }, pack.version as number)).rejects.toMatchObject({ code: '23514' });
   const promo = await billing(admin, 'admin.plans.update', pack.id as string, { promoPriceCents: 13995, promoEndsAt: new Date(Date.now() + 10 * day).toISOString() }, pack.version as number);

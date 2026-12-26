@@ -37,6 +37,22 @@ jobs:
       - run: npm audit --omit=dev --audit-level=moderate
       # Real Supabase + SMTP homologation is a separate, explicit operator gate.
       # No production credentials, deployments or migrations in this workflow.
+  postgres17:
+    # The real Supabase project runs PostgreSQL 17; the other jobs use 18.
+    name: Database on PostgreSQL 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm install --no-save --ignore-scripts embedded-postgres@17.11.0-beta.19
+      - run: npm run test:integration
   browser:
     name: Chromium UI and actor-boundary regressions
     runs-on: ubuntu-latest

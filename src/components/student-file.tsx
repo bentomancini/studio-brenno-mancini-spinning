@@ -20,7 +20,7 @@ import product from './product.module.css';
 import styles from './v2.module.css';
 
 const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
-const unavailable = (error: unknown) => error instanceof RequestError && (error.status === 404 || error.status === 501 || error.status === 503);
+const unavailable = (error: unknown) => error instanceof RequestError && error.code !== 'ANONYMIZE_AUTH_FAILED' && (error.status === 404 || error.status === 501 || error.status === 503);
 
 export function StudentFile({ id }: { id: string }) {
   const resource = useResource<Student>(`admin/students/${id}`);
@@ -66,7 +66,7 @@ export function StudentFile({ id }: { id: string }) {
       {reservations.loading && !reservations.data ? <Loading label="Carregando reservas…" /> : reservations.error !== undefined ? <ErrorState error={reservations.error} retry={reservations.reload} /> : !reservations.data?.items.length ? <Empty icon="ticket" title="Nenhuma reserva ainda." /> :
         <ul className={product.roster}>{reservations.data.items.map(item => <li key={item.id} className={product.rosterRow}><div className={product.rosterName}><Link href={`/admin/aulas/${item.sessionId}`}><strong>{item.session.title}</strong></Link><span>{sessionDate(item.session)} · {timeLabel(item.session.startsAt, item.session.timezone)}{item.bikeLabel ? ` · Bike ${item.bikeLabel}` : ''}</span></div><div className="actions" style={{ marginTop: 0 }}><Badge status={item.status} />{item.attendance !== 'unmarked' && <Badge status={item.attendance} />}</div></li>)}</ul>}
     </section>
-    {!student.archivedAt || student.fullName !== 'Aluno removido' ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Apagar os dados do aluno</h2><p>Use só se o aluno pediu para apagar a conta. O nome vira “Aluno removido”, e-mail e telefone são apagados e o acesso é bloqueado. Pagamentos e reservas ficam guardados sem o nome, por obrigação fiscal. Não dá para desfazer.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Apagar os dados</Button></section> : null}
+    {student.erasurePending ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Falta concluir a exclusão</h2><p>O nome, o e-mail e o telefone já foram apagados do Studio e o acesso está bloqueado. Falta apagar o e-mail de login.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Concluir exclusão</Button></section> : !student.archivedAt || student.fullName !== 'Aluno removido' ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Apagar os dados do aluno</h2><p>Use só se o aluno pediu para apagar a conta. O nome vira “Aluno removido”, e-mail e telefone são apagados e o acesso é bloqueado. Pagamentos e reservas ficam guardados sem o nome, por obrigação fiscal. Não dá para desfazer.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Apagar os dados</Button></section> : null}
     {dialog === 'payment' && <ManualPaymentDialog initialStudent={{ id: student.id, fullName: student.fullName }} onClose={() => setDialog(null)} onDone={done} />}
     {dialog === 'reserve' && <AdminReserveDialog sessions={upcoming.data?.items ?? []} students={[student]} initialSession="" initialStudent={student.id} loading={!upcoming.data && upcoming.error === undefined} error={upcoming.error} onClose={() => { setDialog(null); reservations.reload(); }} />}
     {dialog === 'anonymize' && <AnonymizeDialog student={student} onClose={() => setDialog(null)} onDone={() => { done('Dados do aluno apagados. Ele não consegue mais entrar no app.'); resource.reload(); }} />}
@@ -81,7 +81,7 @@ function AnonymizeDialog({ student, onClose, onDone }: { student: Student; onClo
   async function submit() {
     if (!ready || busy) return; setBusy(true); setError(undefined);
     try { await privateApi.request<{ anonymized: true }>(`admin/students/${student.id}/anonymize`, { method: 'POST', body: { confirm: ANONYMIZE_CONFIRMATION }, version: student.version }); onDone(); }
-    catch (caught) { setError(caught); } finally { setBusy(false); }
+    catch (caught) { setError(caught); revalidateStudio(); } finally { setBusy(false); }
   }
   return <Modal title={`Apagar os dados de ${student.fullName}?`} onClose={onClose} busy={busy}>
     <Notice tone="danger">Isto apaga nome, e-mail e telefone de {student.fullName} e bloqueia o acesso ao app. Não dá para desfazer.</Notice>

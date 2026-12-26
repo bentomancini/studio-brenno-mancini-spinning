@@ -48,12 +48,13 @@ export function useResource<T>(path: string | null, customLoader?: (path: string
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
     if (!path) return;
-    const controller = new AbortController();
+    // No AbortSignal.any here: iPhones before iOS 17.4 do not have it and no screen would load.
+    let ignored = false; const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 20000);
     setState(previous => ({ path, data: previous.path === path ? previous.data : cached(path), loading: true }));
-    load.current(path, AbortSignal.any([controller.signal, AbortSignal.timeout(20000)])).then(data => {
-      if (!controller.signal.aborted && mounted.current) { if (cacheable) remember(path, data); setState({ path, data, loading: false }); }
-    }).catch(error => { if (!controller.signal.aborted && mounted.current) setState(previous => ({ path, data: previous.data, error, loading: false })); });
-    return () => controller.abort();
+    load.current(path, controller.signal).then(data => {
+      if (!ignored && mounted.current) { if (cacheable) remember(path, data); setState({ path, data, loading: false }); }
+    }).catch(error => { if (!ignored && mounted.current) setState(previous => ({ path, data: previous.data, error, loading: false })); }).finally(() => clearTimeout(timer));
+    return () => { ignored = true; clearTimeout(timer); controller.abort(); };
   }, [path, revision]);
   useEffect(() => {
     const returned = () => { if (document.visibilityState !== 'visible') return; const now = Date.now(); if (now - lastReturn.current > RETURN_EVENT_GAP) reload(); lastReturn.current = now; };

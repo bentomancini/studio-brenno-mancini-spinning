@@ -5,9 +5,9 @@ import { ApiError } from './errors';
 import { env } from './env';
 import { body, endpoint, expectedActor, version } from './http';
 import { rpc } from './rpc';
-import { asaasConfig, asaasEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, pixAutoEnabled, serviceAsaas } from './asaas';
+import { asaasConfig, asaasEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, serviceAsaas } from './asaas';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
-import { authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
+import { anonymizeAuthIdentity, authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
 import { dispatchSoon } from './notifications';
 import { pushConfig } from './notifications/channels';
@@ -126,33 +126,55 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 4 && path[2] === 'push' && path[3] === 'remove' && method === 'POST') return notifications('push.unsubscribe', await body(request, C.pushSubscriptionRemove));
   }
   const billing = (action: string, input: unknown = {}, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_billing', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor });
+  // Remembers that the student was shown the manual Pix of this order (best effort): showing an
+  // automatic code later would invite a second payment.
+  const keepManualPix = async (payment: C.PaymentDTO) => payment.manualPix ? payment
+    : await billing('me.payment.manual', {}, payment.id).catch(() => payment) as unknown as C.PaymentDTO;
   if (path[0] === 'me' && path[1] === 'billing') {
     if (path.length === 2 && method === 'GET') return billing('me.read');
-    if (path.length === 3 && path[2] === 'checkout' && method === 'POST') return billing('me.checkout', await body(request, C.checkout));
+    if (path.length === 3 && path[2] === 'checkout' && method === 'POST') {
+      const input = await body(request, C.checkout);
+      if (asaasEnabled(asaasConfig())) return billing('me.checkout', input);
+      // Without automatic Pix there must be a manual key; the order then keeps the manual code for good.
+      if (!(await billing('me.read') as unknown as C.StudentBillingDTO).pix.available) throw new ApiError(409, 'PIX_UNCONFIGURED');
+      return keepManualPix(await billing('me.checkout', input) as unknown as C.PaymentDTO);
+    }
     if (path.length === 5 && path[2] === 'payments' && path[4] === 'cancel' && method === 'POST') return billing('me.payment.cancel', await emptyBody(request), id(path[3]));
     if (path.length === 3 && path[2] === 'asaas' && method === 'GET') {
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
-      const config = asaasConfig();
-      return { enabled: asaasEnabled(config), pixAuto: pixAutoEnabled(config), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
+      const enabled = asaasEnabled(asaasConfig());
+      return { enabled, pixAuto: enabled, cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-pix' && method === 'POST') {
       const config = asaasConfig(); await emptyBody(request);
-      if (!pixAutoEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
+      if (!asaasEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
       // The Pix code of the student's OWN open order (never creates or replaces an order).
-      const { membership } = await billing('me.read') as unknown as C.StudentBillingDTO; const pending = membership.pending;
+      // payload null = this order stays with the manual Pix.
+      const current = () => billing('me.read') as unknown as Promise<C.StudentBillingDTO>;
+      const { membership, pix } = await current(); const pending = membership.pending;
       if (!pending) throw new ApiError(409, 'PAYMENT_NOT_PENDING');
+      if (pending.manualPix && pix.available) return { payload: null } satisfies C.AsaasPixDTO;
       if (pending.checkoutLinks?.pix) return { payload: pending.checkoutLinks.pix } satisfies C.AsaasPixDTO;
-      const code = await createPixCode(config, { amountCents: pending.amountCents, reference: pending.reference });
+      const manualOr = async (error: unknown) => { if (!pix.available) throw error; await keepManualPix(pending); return { payload: null } satisfies C.AsaasPixDTO; };
+      let code: { id: string; payload: string };
+      try { code = await createPixCode(config, { amountCents: pending.amountCents, reference: pending.reference }); } catch (error) { return manualOr(error); }
       try { await serviceAsaas().attachPix({ paymentId: pending.id, linkId: code.id, payload: code.payload }); }
-      // A code we could not record would be paid without freeing the plan: never show it.
-      catch (error) { await deactivatePaymentLinks(config, [code.id], fetch, 'pix'); throw error; }
+      catch (error) {
+        // Refused by the database: a code that is not recorded would be paid without freeing the plan.
+        if (error instanceof ApiError && error.status < 500) { await deactivatePaymentLinks(config, [code.id], fetch, 'pix'); throw error; }
+        // No answer: it may have been recorded, so never delete it here. If it was not, nobody ever sees it.
+        const recorded = await current().then(now => now.membership.pending?.checkoutLinks?.pix === code.payload, () => false);
+        if (!recorded) return manualOr(error);
+      }
       return { payload: code.payload } satisfies C.AsaasPixDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-checkout' && method === 'POST') {
       const config = asaasConfig(); if (!asaasEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
       const input = await body(request, C.asaasCheckout);
-      // Same pending order as the Pix checkout; reuse its link of this method if there is one.
-      const payment = await billing('me.checkout', { planId: input.planId }) as unknown as C.PaymentDTO;
+      // The open order as the student sees it: checking out again could replace it at a new price
+      // (e.g. the promotion ended meanwhile). Reuse its link of this method if there is one.
+      const { pending } = (await billing('me.read') as unknown as C.StudentBillingDTO).membership;
+      const payment = pending?.planId === input.planId ? pending : await billing('me.checkout', { planId: input.planId }) as unknown as C.PaymentDTO;
       const existing = payment.checkoutLinks?.[input.method];
       if (existing) return { url: existing } satisfies C.AsaasCheckoutDTO;
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
@@ -178,7 +200,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       const config = asaasConfig(); const result = (status: C.AsaasPixStatusDTO['status']): C.AsaasPixStatusDTO => ({ status });
       if (!config) return result('off');
       if (!config.webhookToken) return result('no_webhook');
-      if (!pixAutoEnabled(config)) return result('sandbox');
+      if (!asaasEnabled(config)) return result('sandbox');
       try { if (!await pixAddressKey(config)) return result('no_key'); } catch { return result('unavailable'); }
       // pixIds only exists after migration 202612250001.
       try { return result((await serviceAsaas().stale()).pixIds ? 'ready' : 'no_database'); } catch { return result('no_database'); }
@@ -235,6 +257,19 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       // If linkage fails, fail closed: operator must reconcile the returned Auth identity privately.
       await rpc(authAdmin, 'studio_auth_bridge', { p_action: 'link_invitation', p_body: { studentId: student.id, userId: data.user.id, version: v, expectedActor: boundActor, requestSessionId: proof.sessionId } });
       return { invited: true, activationRequired: true };
+    }
+    if (resource === 'students' && path.length === 5 && path[3] === 'invite' && path[4] === 'cancel' && method === 'POST') {
+      await emptyBody(request);
+      const input = { studentId: id(path[2]), version: version(request), expectedActor: boundActor, requestSessionId: '' };
+      const proof = await verifiedSession(client, 'UNAUTHENTICATED');
+      if (proof.user.id !== identity.userId) throw new ApiError(409, 'ACTOR_CHANGED');
+      input.requestSessionId = proof.sessionId; const authAdmin = authAdminClient();
+      // Block the invited account, release its e-mail in Auth, then free the student record.
+      // If a step fails the student stays "invited" and the same button finishes the job.
+      const { userId } = await rpc<{ userId: string }>(authAdmin, 'studio_auth_bridge', { p_action: 'cancel_invitation', p_body: input });
+      await anonymizeAuthIdentity(C.uuid.parse(userId));
+      await rpc(authAdmin, 'studio_auth_bridge', { p_action: 'unlink_invitation', p_body: input });
+      return { invited: false };
     }
     const schemas: Record<string, { create: z.ZodType; update: z.ZodType }> = {
       students: { create: C.studentCreate, update: C.studentUpdate }, instructors: { create: C.instructorCreate, update: C.instructorUpdate },

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { asaasConfig, asaasEnabled, asaasWebhookResponse, closeStaleLinks, createPaymentLink, createPixCode, deactivatePaymentLinks, parseEvent, paymentLinkBody, pixAutoEnabled, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
+import { asaasConfig, asaasEnabled, asaasWebhookResponse, closeStaleLinks, createPaymentLink, createPixCode, deactivatePaymentLinks, parseEvent, paymentLinkBody, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
 
 const SANDBOX = '$aact_hmlg_000000000000000000000000000000';
 const TOKEN = 'webhook-token-for-tests-0123456789abcdef';
@@ -77,12 +77,9 @@ describe('sandbox key on the real site', () => {
 describe('automatic Pix', () => {
   const payload = '00020126580014br.gov.bcb.pix0136a9fe43bc-164d-44d1-91c2-2f9b4d6956e95204000053039865406279.905802BR6304E62B';
   const provider = (keys: unknown[], code: unknown = { id: 'STUDIO001ASA', payload }) => vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async url => Response.json(url.includes('/pix/addressKeys') ? { data: keys } : code));
-  test('needs the webhook; a sandbox key never shows a Pix code in production', () => {
-    expect(pixAutoEnabled(config, 'test')).toBe(true);
-    expect(pixAutoEnabled(config, 'production')).toBe(false);
-    expect(pixAutoEnabled({ ...config, sandbox: false }, 'production')).toBe(true);
-    expect(pixAutoEnabled({ ...config, webhookToken: null }, 'test')).toBe(false);
-    expect(pixAutoEnabled(null, 'test')).toBe(false);
+  test('nothing is offered (Pix, boleto or card) without the webhook that frees the plan', () => {
+    expect(asaasEnabled({ ...config, webhookToken: null }, 'test')).toBe(false);
+    expect(asaasEnabled({ ...config, sandbox: false, webhookToken: null }, 'production')).toBe(false);
   });
   test('creates a single-use code with the order value, on the random key', async () => {
     const fetcher = provider([{ key: '12345678901', type: 'CPF', status: 'ACTIVE' }, { key: 'old', type: 'EVP', status: 'DELETED' }, { key: 'evp-key', type: 'EVP', status: 'ACTIVE' }]);

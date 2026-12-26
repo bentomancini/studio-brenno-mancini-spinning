@@ -69,7 +69,9 @@ small, .hint { font-size: 14px; line-height: 20px; color: var(--secondary); }
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: 100; transform: translateY(-150%); background: var(--surface); padding: 12px 20px; color: var(--text); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
 .skip-link:focus { transform: none; }
 
-.brand { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 36px; }
+.brand { position: relative; display: inline-flex; align-items: center; flex-shrink: 0; min-height: 36px; }
+/* 44px to touch without moving the layout. */
+.brand::after { content: ""; position: absolute; inset: -4px 0; }
 .brand img { display: block; height: 36px; width: auto; }
 .brand.full img { height: auto; width: 148px; }
 

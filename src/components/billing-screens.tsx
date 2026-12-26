@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
+import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { calendarDaysUntil, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
@@ -25,13 +25,15 @@ const planSummary = (plan: Pick<PlanDTO, 'kind' | 'classCredits' | 'durationDays
   ? `${plan.classCredits} ${plan.classCredits === 1 ? 'aula' : 'aulas'} · validade de ${plan.durationDays} dias`
   : `Aulas ilimitadas por ${durationLabel(plan.durationDays)}${plan.bookUntilPreviousDay ? ' · reserve até o dia anterior' : ''}`;
 
+// The last pack is still in date, but every class was used: "venceu" would be wrong.
+const usedUp = (membership: MembershipDTO) => membership.status === 'expired' && (!!membership.creditsUsedUp || !membership.lastExpiredAt);
 export function membershipState(membership: MembershipDTO) {
   const parts: string[] = [];
   if (membership.validUntil) parts.push(`${membership.planName ?? 'Plano'} · até ${dateOnly(membership.validUntil)}`);
   if (membership.credits > 0) parts.push(`${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dateOnly(membership.creditsExpireAt)}` : ''}`);
   if (parts.length) return { tone: 'positive', label: parts.join(' + ') };
   if (membership.pending) return { tone: 'warning', label: `Aguardando pagamento · ${membership.pending.planName}` };
-  if (membership.status === 'expired') return { tone: 'negative', label: membership.lastExpiredAt ? `Vencido em ${dateOnly(membership.lastExpiredAt)}` : 'Sem aulas disponíveis' };
+  if (membership.status === 'expired') return { tone: 'negative', label: usedUp(membership) ? 'Aulas do pacote acabaram' : `Vencido em ${dateOnly(membership.lastExpiredAt!)}` };
   return { tone: '', label: 'Sem plano' };
 }
 export function MembershipBadge({ membership }: { membership: MembershipDTO }) {
@@ -49,7 +51,7 @@ export function PlanCallout({ data }: { data?: StudentBillingDTO }) {
   if (!data || !membership) return null;
   if (membership.status === 'active') return <PlanStatusLine billing={data} />;
   const pending = !!membership.pending; const expired = membership.status === 'expired';
-  const title = pending ? 'Falta pagar o seu plano' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
+  const title = pending ? 'Falta pagar o seu plano' : usedUp(membership) ? 'Suas aulas acabaram' : expired ? 'Seu plano venceu' : 'Escolha seu plano';
   const text = pending
     ? `${membership.pending!.planName} (${formatCents(membership.pending!.amountCents)}). Toque para ver o Pix. Se já pagou, é só aguardar.`
     : `${expired ? 'Renove' : 'Contrate'} um pacote de aulas ou o mensal ilimitado e pague por Pix.${data.requirePlan ? ' Sem um plano ativo, não é possível reservar aulas.' : ''}`;
@@ -88,27 +90,29 @@ function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
 }
 
 // Automatic Pix (Asaas): one code per order; the webhook frees the plan. 'loading' until we
-// know which code to show (never swap a code the student may have copied); null = manual Pix.
-function useAutoPix(pending: PaymentDTO | null | undefined, config: { data?: AsaasConfigDTO; error?: unknown }): string | 'loading' | null {
+// know which code to show (never swap a code the student may have copied); null = manual Pix,
+// decided by the server and kept for the whole order; 'failed' = no answer: try again.
+type AutoPix = { code: string | 'loading' | 'failed' | null; retry: () => void };
+function useAutoPix(pending: PaymentDTO | null | undefined, manualAvailable: boolean, config: { data?: AsaasConfigDTO; error?: unknown; reload: () => void }): AutoPix {
   const privateApi = usePrivateApi(); const verified = useActorStatus() === 'verified';
-  const [result, setResult] = useState<{ id: string; payload: string | null } | null>(null); const asked = useRef<string | null>(null);
-  const enabled = config.data?.pixAuto ?? false; const id = pending?.id; const known = pending?.checkoutLinks?.pix;
+  const [result, setResult] = useState<{ id: string; payload: string | 'failed' | null } | null>(null); const asked = useRef<string | null>(null);
+  const manual = !!pending?.manualPix && manualAvailable; const enabled = !manual && (config.data?.pixAuto ?? false); const id = pending?.id; const known = pending?.checkoutLinks?.pix;
   useEffect(() => {
     if (!enabled || !verified || !id || known || asked.current === id) return;
     asked.current = id;
-    // If Asaas is unavailable the student can still pay: the manual Pix takes over for this visit.
-    privateApi.request<AsaasPixDTO>('me/billing/asaas-pix', { method: 'POST', body: {} }).then(({ payload }) => setResult({ id, payload }), () => setResult({ id, payload: null }));
-  }, [enabled, verified, id, known, privateApi]);
-  if (!id) return null;
-  if (!config.data) return config.error === undefined ? 'loading' : null;
-  if (!enabled) return null;
+    privateApi.request<AsaasPixDTO>('me/billing/asaas-pix', { method: 'POST', body: {} }).then(({ payload }) => setResult({ id, payload }), () => setResult({ id, payload: 'failed' }));
+  }, [enabled, verified, id, known, privateApi, result]);
+  const retry = () => { if (!config.data) { config.reload(); return; } asked.current = null; setResult(null); };
+  if (!id || manual) return { code: null, retry };
+  if (!config.data) return { code: config.error === undefined ? 'loading' : 'failed', retry };
+  if (!enabled) return { code: null, retry };
   // The answer of this visit wins, so a code on the screen never changes under the student.
-  return result?.id === id ? result.payload : known ?? 'loading';
+  return { code: result?.id === id && result.payload !== 'failed' ? result.payload : known ?? (result?.id === id ? 'failed' : 'loading'), retry };
 }
 
-function PixCheckout({ payment, pix, auto, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; auto: string | 'loading' | null; onCancel: () => void; busy: boolean }) {
-  const automatic = !!auto && auto !== 'loading';
-  const payload = automatic ? auto : pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
+function PixCheckout({ payment, pix, auto, onRetry, onCancel, busy }: { payment: PaymentDTO; pix: PixDTO; auto: AutoPix['code']; onRetry: () => void; onCancel: () => void; busy: boolean }) {
+  const automatic = !!auto && auto !== 'loading' && auto !== 'failed';
+  const payload = automatic ? auto : auto === 'failed' ? null : pix.available ? pixPayload({ key: pix.key!, name: pix.name!, city: pix.city!, amountCents: payment.amountCents, txid: payment.reference }) : null;
   const [qr, setQr] = useState<string>(); const [copied, setCopied] = useState(false); const [copyFailed, setCopyFailed] = useState(false);
   const receipt = studioWhatsappLink(`Olá! Paguei o Pix ${payment.reference} do plano ${payment.planName}.`);
   // The QR is for paying from another device: open on computers, folded on phones.
@@ -127,7 +131,7 @@ function PixCheckout({ payment, pix, auto, onCancel, busy }: { payment: PaymentD
   }
   return <section className={styles.checkout} aria-labelledby="pix-title">
     <div className={styles.checkoutHead}><div><h2 id="pix-title">Pague com Pix</h2><p>{payment.planName} · {planSummary(payment)}</p></div><div className={styles.amountBox}>{payment.listPriceCents > payment.amountCents && <s className={styles.listPrice}>{formatCents(payment.listPriceCents)}</s>}<strong className={styles.amount}>{formatCents(payment.amountCents)}</strong></div></div>
-    {auto === 'loading' ? <Loading label="Gerando seu código Pix…" /> : !payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
+    {auto === 'loading' ? <Loading label="Gerando seu código Pix…" /> : auto === 'failed' ? <><Notice tone="warning">Não conseguimos gerar seu código Pix agora. Seu pedido continua guardado.</Notice><div className="actions"><Button actorExempt onClick={onRetry}><Icon name="refresh" />Tentar de novo</Button></div></> : !payload ? <Notice tone="warning">O Pix do Studio não está configurado no momento. Seu pedido continua registrado; tente novamente mais tarde.</Notice> : <div className={styles.checkoutSteps}>
       <Button actorExempt className={`full ${styles.copyButton}`} onClick={copy}><Icon name={copied ? 'check' : 'copy'} />{copied ? 'Código copiado' : 'Copiar código Pix'}</Button>
       <p className={`hint ${styles.copyStatus}`} role="status">{copied ? 'Pronto! Agora cole o código no app do seu banco.' : copyFailed ? 'Não foi possível copiar. Toque no código abaixo, selecione tudo e copie.' : ''}</p>
       <ol>
@@ -192,7 +196,7 @@ export function StudentPlans() {
   const [justCreated, setJustCreated] = useState(false); const [confirmCancel, setConfirmCancel] = useState(false); const [showPlans, setShowPlans] = useState(false);
   const ready = useSettled(resource, asaas);
   const data = resource.data; const { reload } = resource;
-  const auto = useAutoPix(data?.membership.pending, asaas); const waiting = !!auto && auto !== 'loading';
+  const { code: auto, retry: retryPix } = useAutoPix(data?.membership.pending, data?.pix.available ?? false, asaas); const waiting = !!auto && auto !== 'loading' && auto !== 'failed';
   // The webhook frees the plan: look for it while the order is open and the screen is visible.
   useEffect(() => {
     if (!waiting) return;
@@ -227,10 +231,11 @@ export function StudentPlans() {
   }
   if (!data || !ready) return <><PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />{resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando planos…" />}</>;
   const { membership, pix } = data; const pending = membership.pending;
+  const canPay = pix.available || !!asaas.data?.pixAuto; const changing = !!confirmPlan && !!pending;
   return <>
     <PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />
     {resource.error !== undefined && <ErrorState error={resource.error} retry={resource.reload} />}
-    {error !== undefined && <ErrorState error={error} />}
+    {error !== undefined && !changing && <ErrorState error={error} />}
     {paidPlan && <Notice tone="success"><strong>Pagamento confirmado!</strong> Seu plano {paidPlan} já está ativo. <Link href="/aluno/agenda">Reservar uma aula</Link></Notice>}
     <section className={`${styles.current} ${membership.status === 'active' ? styles.currentActive : ''}`} aria-label="Seu plano atual">
       <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
@@ -238,8 +243,8 @@ export function StudentPlans() {
         <h2 className={styles.pendingTitle}>Falta pagar: {pending.planName}, {formatCents(pending.amountCents)}</h2>
         <p>{waiting ? 'Use o Pix abaixo. Assim que o pagamento cair, seu plano é liberado sozinho.' : asaas.data?.enabled ? 'Use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
       </> : <>
-        <h2>{membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
-        <p>{membership.status === 'expired' && membership.lastExpiredAt ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt)}.` : membership.status === 'expired' ? 'Suas aulas do pacote acabaram.' : 'Escolha um dos planos abaixo para começar.'}</p>
+        <h2>{usedUp(membership) ? 'Suas aulas acabaram' : membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
+        <p>{usedUp(membership) ? 'Você já usou todas as aulas do pacote. Escolha um plano para continuar.' : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
       </> : <>
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até o dia anterior de cada aula.' : ''} Se pagar antes de vencer, você não perde dias.</p></>}
         {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : 'aulas restantes'} no pacote{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
@@ -248,11 +253,12 @@ export function StudentPlans() {
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
     {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
-    {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} busy={busy === pending.id} onCancel={() => setConfirmCancel(true)} />}
+    {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} onRetry={retryPix} busy={busy === pending.id} onCancel={() => setConfirmCancel(true)} />}
     {auto !== 'loading' && <>{pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <section style={{ marginTop: 36 }}>
       {pending && !showPlans ? <Button className="secondary full" actorExempt aria-expanded={false} onClick={() => setShowPlans(true)}>Quero trocar de plano</Button> : <>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
+      {!canPay && data.plans.length > 0 && <Notice tone="warning">Os pagamentos pelo app estão fora do ar no momento. Tente mais tarde ou fale com o Studio.</Notice>}
       {data.plans.length === 0 ? <Empty icon="card" title="Nenhum plano disponível no momento.">Os planos e valores estão sendo definidos pelo Studio.</Empty> :
         <div className={styles.planGrid}>{data.plans.map(plan => <article key={plan.id} className={`${styles.plan} ${pending?.planId === plan.id ? styles.planSelected : ''}`}>
           {plan.onPromo && <span className={styles.promoTag}>Lançamento{plan.promoEndsAt ? ` · até ${dateOnly(plan.promoEndsAt)}` : ''}</span>}
@@ -263,7 +269,7 @@ export function StudentPlans() {
           <p className={styles.duration}>{planSummary(plan)}</p>
           {plan.description && <p className={styles.description}>{plan.description}</p>}
           {pending?.planId === plan.id ? <span className="badge warning">Falta pagar</span> :
-            <Button className={pending ? 'secondary' : ''} disabled={!pix.available || !!busy} busy={busy === plan.id} onClick={() => pending ? setConfirmPlan(plan) : checkout(plan)}>{pending ? 'Trocar para este' : 'Escolher plano'}</Button>}
+            <Button className={pending ? 'secondary' : ''} disabled={!canPay || !!busy} busy={busy === plan.id} onClick={() => { if (!pending) { checkout(plan); return; } setError(undefined); setConfirmPlan(plan); }}>{pending ? 'Trocar para este' : 'Escolher plano'}</Button>}
         </article>)}</div>}</>}
     </section>
     {(data.payments as PaymentV2[]).some(payment => payment.status !== 'pending') && <section style={{ marginTop: 40 }}>
@@ -271,7 +277,7 @@ export function StudentPlans() {
       <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} aulas restantes{Date.parse(payment.expiresAt!) <= Date.now() ? ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
     </section>}</>}
     {confirmCancel && pending && <Modal title="Cancelar este pedido?" onClose={() => setConfirmCancel(false)} busy={!!busy}><p>{pending.planName}, {formatCents(pending.amountCents)}.</p><Notice tone="warning"><strong>Já pagou este Pix? Não cancele.</strong> Aguarde a confirmação ou fale com o Studio.</Notice><div className="actions"><Button className="danger" busy={busy === pending.id} onClick={() => cancel(pending)}>Sim, cancelar pedido</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmCancel(false)}>Não, manter pedido</Button></div></Modal>}
-    {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => setConfirmPlan(null)} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação.</p><div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmPlan(null)}>Manter pedido atual</Button></div></Modal>}
+    {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => { setConfirmPlan(null); setError(undefined); }} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação.</p>{error !== undefined && <ErrorState error={error} />}<div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => { setConfirmPlan(null); setError(undefined); }}>Manter pedido atual</Button></div></Modal>}
   </>;
 }
 
@@ -395,16 +401,17 @@ function SettingsPanel() {
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(''); const [editor, setEditor] = useState<PlanDTO | 'new' | null>(null);
   const data = resource.data; const dirty = !!values && !!data && (values.pixKey !== (data.billing.pixKey ?? '') || values.pixName !== (data.billing.pixName ?? '') || values.pixCity !== (data.billing.pixCity ?? '') || values.requirePlan !== data.billing.requirePlan);
   useUnsavedChanges(dirty);
-  // Refill only from a finished load: while reloading after a save (or "Recarregar"),
-  // `data` is still the old snapshot and would put the old values back in the form.
-  useEffect(() => { if (data && !values && !resource.loading) setValues({ pixKey: data.billing.pixKey ?? '', pixName: data.billing.pixName ?? '', pixCity: data.billing.pixCity ?? '', requirePlan: data.billing.requirePlan }); }, [data, values, resource.loading]);
+  // After a save (or "Recarregar") `data` is still the old snapshot until the reload answers:
+  // refilling from it would put the old values back in the form.
+  const [stale, setStale] = useState<AdminBillingDTO>();
+  useEffect(() => { if (data && data !== stale && !values) setValues({ pixKey: data.billing.pixKey ?? '', pixName: data.billing.pixName ?? '', pixCity: data.billing.pixCity ?? '', requirePlan: data.billing.requirePlan }); }, [data, stale, values]);
   if (!data || !values || !ready) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading />;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !values || !data) return;
     const parsed = billingUpdate.safeParse({ pixKey: values.pixKey.trim() || null, pixName: values.pixName.trim() || null, pixCity: values.pixCity.trim() || null, requirePlan: values.requirePlan });
     if (!parsed.success) { setErrors(Object.fromEntries(parsed.error.issues.map(issue => [String(issue.path[0]), issue.message.length > 20 ? issue.message : 'Confira este campo.']))); focusInvalid(event.currentTarget); return; }
     setErrors({}); setBusy(true); setError(undefined); setSaved('');
-    try { await privateApi.request('admin/billing', { method: 'PATCH', body: parsed.data, version: data.billing.version }); setValues(null); setSaved('Configurações de pagamento salvas.'); resource.reload(); }
+    try { await privateApi.request('admin/billing', { method: 'PATCH', body: parsed.data, version: data.billing.version }); setStale(data); setValues(null); setSaved('Configurações de pagamento salvas.'); resource.reload(); }
     catch (error) { setError(error); } finally { setBusy(false); }
   }
   const turningOn = values.requirePlan && !data.billing.requirePlan;
@@ -421,7 +428,7 @@ function SettingsPanel() {
       <p className="hint">Reservas feitas pelo admin em nome do aluno sempre passam. Reservas já feitas não são canceladas.</p>
       {turningOn && <Notice tone="warning">Ao salvar, alunos sem plano pago deixam de conseguir reservar. Confirme antes os pagamentos dos alunos atuais.</Notice>}
       {error !== undefined && <ErrorState error={error} />}
-      {error instanceof RequestError && error.code === 'VERSION_CONFLICT' && <Button className="secondary" onClick={() => { setValues(null); setError(undefined); resource.reload(); }}>Recarregar configurações</Button>}
+      {error instanceof RequestError && error.code === 'VERSION_CONFLICT' && <Button className="secondary" onClick={() => { setStale(data); setValues(null); setError(undefined); resource.reload(); }}>Recarregar configurações</Button>}
       <div className="actions"><Button type="submit" busy={busy} disabled={!dirty}>Salvar configurações</Button></div>
     </form>
     <CardInstallmentsSettings asaas={asaas} />
@@ -475,6 +482,31 @@ function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; e
   </form>;
 }
 
+// Asaas payments that did not simply free a plan: money in twice, less than the price, refunds.
+const reviewText = (item: PaymentReviewDTO) => {
+  const value = item.paidCents == null ? 'um pagamento' : formatCents(item.paidCents);
+  if (item.outcome === 'paid_twice') return `Pagou duas vezes: entrou mais ${value} por um pedido que já estava pago. Devolva pelo Asaas ou combine com o aluno.`;
+  if (item.outcome === 'amount_mismatch') return `Entrou ${value}, mas o plano custa ${formatCents(item.amountCents)}. O plano não foi liberado. Combine com o aluno ou devolva pelo Asaas.`;
+  if (item.outcome === 'not_pending') return `Entrou ${value} por um pedido que você desfez ou de um aluno com os dados apagados. O plano não foi liberado. Confira se é preciso devolver.`;
+  return item.event.includes('REFUNDED') ? 'O pagamento foi devolvido no Asaas, mas o plano continua ativo. Se for o caso, desfaça o pagamento em Pedidos.' : 'O aluno contestou a compra no cartão. O plano continua ativo. Veja o caso no Asaas.';
+};
+function PaymentReviews() {
+  const privateApi = usePrivateApi(); const reviews = useResource<PaymentReviewsDTO>('admin/payments/reviews');
+  const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>();
+  async function resolve(item: PaymentReviewDTO) {
+    if (busy) return; setBusy(item.id); setError(undefined);
+    try { await privateApi.request(`admin/payments/reviews/${item.id}/resolve`, { method: 'POST', body: {} }); reviews.reload(); }
+    catch (caught) { setError(caught); } finally { setBusy(null); }
+  }
+  const items = reviews.data?.items ?? [];
+  if (!items.length) return reviews.error !== undefined ? <ErrorState error={reviews.error} retry={reviews.reload} /> : null;
+  return <section className={styles.reviews} aria-labelledby="reviews-title">
+    <h2 id="reviews-title"><Icon name="alert" />{items.length === 1 ? '1 pagamento para conferir' : `${items.length} pagamentos para conferir`}</h2>
+    {error !== undefined && <ErrorState error={error} />}
+    <div className={product.catalogRows}>{items.map(item => <article key={item.id} className={product.catalogRow}><div><h3><Link href={`/admin/alunos/${item.studentId}`}>{item.studentName}</Link></h3><p>{reviewText(item)}</p><p>{item.planName} · {dateOnly(item.receivedAt)} · <span className="number">{item.reference}</span></p></div><div className="actions"><Button className="secondary" busy={busy === item.id} disabled={!!busy} aria-label={`Já resolvi o pagamento de ${item.studentName}`} onClick={() => resolve(item)}><Icon name="check" />Já resolvi</Button></div></article>)}</div>
+  </section>;
+}
+
 export function AdminPayments() {
   const [tab, setTab] = useState<'students' | 'payments' | 'settings'>('students');
   const [decision, setDecision] = useState<{ payment: PaymentDTO; name: string } | null>(null); const [success, setSuccess] = useState('');
@@ -483,6 +515,7 @@ export function AdminPayments() {
   return <>
     <PageHeading title="Pagamentos" description="Veja quem pagou, quem falta pagar e os seus planos."><Button onClick={() => { setSuccess(''); setManual(true); }}><Icon name="card" />Registrar pagamento</Button></PageHeading>
     {success && <Notice tone="success">{success}</Notice>}
+    <PaymentReviews />
     <div className={`tabs ${styles.paymentTabs}`} role="tablist" aria-label="Seções de pagamentos">{([['students', 'Alunos'], ['payments', 'Pedidos'], ['settings', 'Planos e Pix']] as const).map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
     <div role="tabpanel">{tab === 'students' ? <MembershipsPanel onDecide={decide} /> : tab === 'payments' ? <PaymentsPanel onDecide={decide} onVoid={payment => { setSuccess(''); setVoiding(payment); }} /> : <SettingsPanel />}</div>
     {decision && <DecisionDialog payment={decision.payment} studentName={decision.name} onClose={() => setDecision(null)} onDone={message => { setDecision(null); setSuccess(message); revalidateStudio(); }} />}

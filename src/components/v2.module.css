@@ -72,17 +72,14 @@
 .monthPicker > :global(.button.quiet) { color: var(--accent); background: var(--surface); border-color: var(--control); }
 /* The global ".field label { display:block }" must not flatten the consent row (checkbox + text side by side). */
 :global(.field) > .termsCheck { display: flex; }
-.monthPicker .field { min-width: 180px; }
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
 .card { padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); min-width: 0; }
 .card dt { color: var(--secondary); font-size: 14px; margin-bottom: 6px; }
 .card dd { margin: 0; font: 700 30px/1.05 var(--display); font-variant-numeric: tabular-nums; }
 .card dd small { display: block; font: 400 14px/1.4 var(--body); color: var(--secondary); margin-top: 4px; }
-.cardWide { grid-column: span 2; }
 .methodList { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font: 400 15px/1.4 var(--body); }
 .methodList li { display: flex; justify-content: space-between; gap: 8px; }
 .exportBox { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); margin-top: 28px; }
-.exportBox .form-grid { margin: 0; }
 .table { width: 100%; border-collapse: collapse; }
 .table th, .table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .table th { color: var(--secondary); font-size: 14px; font-weight: 600; }
@@ -102,7 +99,6 @@
   .legalHead h1 { font-size: 38px; }
   .classTools { grid-template-columns: 1fr; gap: 16px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cardWide { grid-column: span 2; }
   .fileGrid { grid-template-columns: 1fr; }
   .table thead { display: none; }
   .table tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }

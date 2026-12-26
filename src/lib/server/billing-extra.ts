@@ -36,7 +36,8 @@ export function strictQuery<T extends z.ZodType>(request: Request, schema: T): z
   return parsed.data;
 }
 
-// POST /admin/payments, POST /admin/payments/:id/void, GET /admin/reports/month.
+// POST /admin/payments, POST /admin/payments/:id/void, GET /admin/payments/reviews,
+// POST /admin/payments/reviews/:eventId/resolve, GET /admin/reports/month.
 export async function billingExtraRoute({ request, path, method, client, boundActor }: RouteContext): Promise<unknown> {
   if (path[0] !== 'admin') return NOT_HANDLED;
   const payments = (action: string, input: unknown, id: string | null, key: string | null, v: number | null) =>
@@ -48,6 +49,20 @@ export async function billingExtraRoute({ request, path, method, client, boundAc
   if (path[1] === 'payments' && path.length === 4 && path[3] === 'void' && method === 'POST') {
     const id = C.uuid.parse(path[2]); const v = version(request);
     return payments('admin.payments.void', await body(request, C.paymentVoid), id, null, v);
+  }
+  if (path[1] === 'payments' && path[2] === 'reviews') {
+    if (path.length === 3 && method === 'GET') {
+      const { data, error } = await client.rpc('studio_payment_reviews', { p_action: 'list' });
+      // Before migration 202612260002 there is nothing to list.
+      if (error?.code === 'PGRST202') return { items: [] } satisfies C.PaymentReviewsDTO;
+      if (error) throw databaseError(error);
+      return data as C.PaymentReviewsDTO;
+    }
+    if (path.length === 5 && path[4] === 'resolve' && method === 'POST') {
+      if (!/^[\w-]{1,100}$/.test(path[3])) throw new ApiError(404, 'NOT_FOUND');
+      if (request.body) await body(request, C.empty);
+      return extraRpc(client, 'studio_payment_reviews', { p_action: 'resolve', p_event: path[3], p_expected_actor: boundActor });
+    }
   }
   if (path[1] === 'reports' && path.length === 3 && path[2] === 'month' && method === 'GET') {
     return extraRpc<C.MonthReportDTO>(client, 'studio_reports', { p_action: 'month', p_body: strictQuery(request, C.reportMonthQuery) });

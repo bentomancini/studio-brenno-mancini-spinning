@@ -75,7 +75,8 @@ export const asaasInstallments = z.strictObject({ cardMaxInstallments: z.number(
 export type AsaasCheckoutDTO = { url: string };
 /** pixAuto: each order gets its own Asaas Pix code and the plan is freed by the webhook. */
 export type AsaasConfigDTO = { enabled: boolean; pixAuto: boolean; cardMaxInstallments: number };
-export type AsaasPixDTO = { payload: string };
+/** payload null: this order is paid with the manual Pix. */
+export type AsaasPixDTO = { payload: string | null };
 /** Admin diagnosis of the automatic Pix. */
 export type AsaasPixStatusDTO = { status: 'off' | 'sandbox' | 'no_webhook' | 'no_key' | 'unavailable' | 'no_database' | 'ready' };
 const priceCents = z.number().int().min(100).max(10_000_000);
@@ -105,8 +106,8 @@ export const paymentsQuery = z.strictObject({
 });
 export type PlanKind = 'period' | 'credits';
 export type PlanDTO = { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; priceCents: number | null; promoPriceCents: number | null; promoEndsAt: string | null; effectivePriceCents: number | null; onPromo: boolean; durationDays: number; bookUntilPreviousDay: boolean; active: boolean; sortOrder: number; version: number };
-export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: PaymentStatus; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number; method: PaymentMethod; note: string | null; voidedAt: string | null; voidReason: string | null; checkoutLinks?: { boleto?: string; card?: string; pix?: string } | null };
-export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; bookUntilPreviousDay: boolean; credits: number; creditsExpireAt: string | null; lastExpiredAt: string | null; pending: PaymentDTO | null };
+export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: PaymentStatus; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number; method: PaymentMethod; note: string | null; voidedAt: string | null; voidReason: string | null; checkoutLinks?: { boleto?: string; card?: string; pix?: string } | null; /** The student was already shown the manual Pix of this order. */ manualPix?: boolean };
+export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; bookUntilPreviousDay: boolean; credits: number; creditsExpireAt: string | null; lastExpiredAt: string | null; /** A pack still in date, but with no classes left. */ creditsUsedUp?: boolean; pending: PaymentDTO | null };
 export type PixDTO = { available: boolean; key: string | null; name: string | null; city: string | null };
 export type StudentBillingDTO = { requirePlan: boolean; pix: PixDTO; membership: MembershipDTO; plans: PlanDTO[]; payments: PaymentDTO[] };
 export type AdminBillingDTO = { billing: { pixKey: string | null; pixName: string | null; pixCity: string | null; requirePlan: boolean; version: number }; plans: PlanDTO[] };

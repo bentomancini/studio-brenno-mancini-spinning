@@ -5,10 +5,6 @@
 .nextReservation .time { display: block; margin-bottom: 6px; font-size: 22px; color: var(--accent); font-weight: 700; }
 .nextReservation :global(.button) { margin-top: 12px; }
 
-.dashboardAside { padding: 12px 0; display: flex; flex-direction: column; justify-content: center; }
-.dashboardAside :global(.actions) { margin-top: 0; }
-.dashboardAside :global(.button) { flex: 1 1 180px; justify-content: center; }
-.dashboardAside h2 { margin-bottom: 14px; font-size: 22px; }
 
 .sectionHeading { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .sectionHeading h2 { margin: 0; font-size: 24px; letter-spacing: -0.01em; }
@@ -74,11 +70,9 @@
 .bookingPanel h2 { font-size: 24px; margin-bottom: 8px; }
 .bookingPanel > :global(.notice), .bookingPanel > :global(.button) { margin-top: 20px; }
 .bookingPanel > :global(.button) { margin-bottom: 14px; }
-.bookingPanel p.hint { margin-top: 12px; margin-bottom: 16px; }
 .bikeLine { display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .bikeLine svg { color: var(--accent); flex-shrink: 0; }
 .calendarLinks { margin: 16px 0 4px; }
-.calendarLinks > p.hint { margin: 0 0 8px; }
 .calendarLinks :global(.actions) { margin-top: 0; gap: 8px; }
 .calendarLinks :global(.button) { flex: 1 1 150px; justify-content: center; }
 
@@ -141,6 +135,9 @@
 .scheduleTools > :global(.actions) { margin-top: 0; }
 .catalogRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; padding: 20px 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.2); }
 .catalogRow h2 { font-size: 20px; margin-bottom: 4px; font-weight: 700; }
+/* The name is a link: 44px to touch without moving the layout. */
+.catalogRow :is(h2, h3) a { position: relative; }
+.catalogRow :is(h2, h3) a::after { content: ""; position: absolute; inset: -10px -8px; }
 .catalogRow p { color: var(--secondary); margin-bottom: 4px; overflow-wrap: anywhere; }
 .catalogRow { align-items: center; }
 .catalogRow :global(.actions) { justify-content: flex-end; margin-top: 0; }
@@ -153,7 +150,6 @@
 .notifyGroup { margin-top: 20px; display: grid; gap: 8px; justify-items: start; }
 .notifyLoading { min-height: 230px; }
 .notifyGroup h3 { margin: 0; font-size: 17px; }
-.notifyGroup > p.hint { margin: 0; }
 .notifyRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .notifyOn { display: inline-flex; align-items: center; gap: 6px; color: var(--success); font-weight: 700; }
 .profileFoot > :global(.notice) { margin-top: 16px; }
@@ -229,7 +225,6 @@
   .welcome, .detailGrid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .welcome > *, .detailGrid > *, .reservationRow > *, .catalogRow > * { min-width: 0; }
   .welcome { padding-bottom: 24px; }
-  .dashboardAside { padding: 0; }
   
   /* Telas estreitas (até 375px): quatro dias + três, cada dia com 44px ou mais de largura.
      A partir de 376px a semana inteira cabe numa linha só (ver a regra logo abaixo do bloco). */
@@ -277,7 +272,6 @@
   .sessionFacts .details { display: none; }
   .bookingPanel { padding: 18px; position: static; }
   .bookingPanel h2 { font-size: 22px; }
-  .bookingPanel p.hint { margin-top: 8px; margin-bottom: 8px; }
   .bookingPanel > :global(.button) { margin-top: 12px; margin-bottom: 8px; }
   .bikeList { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-block: 12px; }
   .bikeMap { gap: 8px; margin-block: 12px; }

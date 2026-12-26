@@ -21,9 +21,7 @@ export type PaymentV2 = Omit<PaymentDTO, 'status'> & PaymentExtra & { status: Pa
 export type AdminPaymentV2 = Omit<AdminPaymentDTO, 'status'> & PaymentExtra & { status: PaymentStatusV2 };
 
 // POST /api/v1/admin/payments (+ Idempotency-Key) → AdminPaymentDTO já pago.
-export type ManualPaymentInput = { studentId: string; planId: string; method: PaymentMethod; amountCents?: number; note?: string };
 // POST /api/v1/admin/payments/:id/void (+ If-Match) → AdminPaymentDTO com status 'voided'.
-export type PaymentVoidInput = { reason: string };
 
 // GET /api/v1/admin/reports/month?month=YYYY-MM
 export type MonthReportDTO = {
@@ -46,10 +44,8 @@ export type PublicInfoDTO = {
 // GET /api/v1/me ganha estes campos; POST /api/v1/me/terms { termsVersion }.
 export type TermsFields = { termsVersion?: string | null; termsAcceptedAt?: string | null };
 // Cadastro: { email, password, fullName, acceptTerms: true, termsVersion }.
-export type SignupTerms = { acceptTerms: true; termsVersion: string };
 // POST /api/v1/admin/students/:id/anonymize (+ If-Match) → { anonymized: true }.
 export const ANONYMIZE_CONFIRMATION = 'ANONIMIZAR';
-export type AnonymizeInput = { confirm: typeof ANONYMIZE_CONFIRMATION };
 
 /* ---------- A2 — lista de espera, avisos novos, recado para a turma ---------- */
 

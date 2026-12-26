@@ -33,7 +33,7 @@ test('avisos na hora: recado, vaga na lista de espera e aula cancelada', async (
 
     // Gabi gives up: Hugo is told, opens the link of the e-mail and books.
     pushes = (await providers()).push;
-    await gabi.page.reload(); await gabi.page.getByRole('button', { name: 'Cancelar reserva' }).click(); await gabi.page.getByRole('button', { name: 'Sim, cancelar reserva' }).click(); await expect(gabi.page.getByText('Você cancelou uma reserva nesta aula.')).toBeVisible();
+    await gabi.page.reload(); await gabi.page.getByRole('button', { name: 'Cancelar reserva' }).click(); await gabi.page.getByRole('button', { name: 'Sim, cancelar reserva' }).click(); await expect(gabi.page.getByText('Sua reserva nesta aula foi cancelada.')).toBeVisible();
     const spot = await mailTo(hugo.email, 'waitlist_spot'); expect((await providers()).push).toBe(pushes + 1);
     await hugo.page.goto(spot.link!); await hugo.page.getByRole('button', { name: 'Confirmar reserva' }).click(); await expect(hugo.page.getByText('Sua reserva está confirmada.')).toBeVisible();
 

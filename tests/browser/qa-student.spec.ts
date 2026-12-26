@@ -122,7 +122,7 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
         await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Reserve sua aula' })).toBeVisible();
-        await expect(page.getByText('Você cancelou uma reserva nesta aula. Se houver vaga, pode reservar de novo.')).toBeVisible();
+        await expect(page.getByText('Sua reserva nesta aula foi cancelada. Se quiser, reserve de novo.')).toBeVisible();
       } finally { expect(student.issues).toEqual([]); await student.close(); }
     });
 

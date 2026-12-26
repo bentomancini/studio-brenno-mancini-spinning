@@ -68,7 +68,8 @@ describe('manual payments', () => {
     const paid = await pay(studentId, pack, 'pix', { note: '  pagou na recepção  ' }, paymentKey);
     expect(paid).toMatchObject({ status: 'paid', method: 'pix', amountCents: 9000, listPriceCents: 9000, note: 'pagou na recepção', creditsLeft: 2,
       studentName: 'TEST Sem Login', voidedAt: null, voidReason: null, reference: expect.stringMatching(/^MAN[A-Z0-9]{12}$/), membership: { status: 'active', credits: 2 } });
-    expect(paid.startsAt).toEqual(expect.any(String)); expect(Date.parse(paid.expiresAt as string) - Date.parse(paid.startsAt as string)).toBe(30 * day);
+    expect(paid.startsAt).toEqual(expect.any(String)); expect(new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium' }).format(new Date(paid.expiresAt as string)))
+      .toBe(`${new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date(Date.parse(paid.startsAt as string) + 30 * day))} 23:59:59`);
     // Same key, same intent: same payment. Same key, other intent: conflict. No key: refused.
     expect((await pay(studentId, pack, 'pix', { note: 'pagou na recepção' }, paymentKey)).id).toBe(paid.id);
     await expect(pay(studentId, pack, 'pix', {}, paymentKey)).rejects.toMatchObject(error('PT409', 'IDEMPOTENCY_CONFLICT'));

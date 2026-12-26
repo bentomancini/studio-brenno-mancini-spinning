@@ -19,7 +19,7 @@ self.addEventListener('activate', event => {
     .then(() => self.clients.claim()));
 });
 
-// Web Push from the server: JSON {title, body, url} with a same-origin url.
+// Web Push from the server: JSON {title, body, url, tag} with a same-origin url.
 const sameOriginUrl = value => {
   try { const url = new URL(value || '/aluno', self.location.origin); return url.origin === self.location.origin ? url.href : null; }
   catch { return null; }
@@ -35,8 +35,8 @@ self.addEventListener('push', event => {
     body: typeof data.body === 'string' ? data.body : '',
     icon: '/icon-192.png?v=2',
     data: { url },
-    // Same destination replaces an older notice instead of piling up.
-    tag: new URL(url).pathname,
+    // The same notice sent again replaces itself; different notices are kept.
+    tag: typeof data.tag === 'string' && data.tag ? data.tag : new URL(url).pathname,
   }));
 });
 

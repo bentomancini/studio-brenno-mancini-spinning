@@ -53,6 +53,11 @@ export type PaymentExtraFields = { method: PaymentMethod; note: string | null; v
 // Result of POST /admin/payments and POST /admin/payments/:id/void.
 export type ManualPaymentResultDTO = PaymentDTO & { studentName: string; membership: MembershipDTO };
 
+// GET /admin/payments/reviews: Asaas payments that did not simply free a plan and need a decision.
+export type PaymentReviewDTO = { id: string; outcome: 'paid_twice' | 'amount_mismatch' | 'not_pending' | 'needs_review'; event: string; paidCents: number | null; amountCents: number;
+  reference: string; paymentStatus: PaymentStatus; planName: string; studentId: string; studentName: string; receivedAt: string };
+export type PaymentReviewsDTO = { items: PaymentReviewDTO[] };
+
 export type MonthReportDTO = {
   month: string; // YYYY-MM, America/Sao_Paulo
   revenueCents: number; // paid payments registered/confirmed in the month (voided ones excluded)
@@ -78,7 +83,6 @@ export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holam
 
 // GET /me (extra fields) and POST /me/terms.
 export type TermsDTO = { termsVersion: string | null; termsAcceptedAt: string | null };
-export const termsAccepted = (terms: Partial<TermsDTO> | null | undefined) => terms?.termsVersion === TERMS_VERSION;
 
 // GET /me/export (file meus-dados-studio.json).
 export type MyDataExportDTO = {

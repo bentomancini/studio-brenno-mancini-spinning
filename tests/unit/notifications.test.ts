@@ -69,6 +69,12 @@ describe('channels', () => {
     expect(init.headers).toMatchObject({ 'api-key': emailEnv.apiKey, 'content-type': 'application/json' });
     expect(JSON.parse(init.body as string)).toMatchObject({ sender: { name: 'Sprint Club Holambra', email: 'studiobrennomancini@gmail.com' }, to: [{ email: 'maria@example.invalid' }], subject: message.subject, htmlContent: message.html, textContent: message.text });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(400))).toEqual({ state: 'skipped', error: 'email:rejected-400' });
+    // Key, credits or blocked server: the Studio can solve it, so the notice waits for the next attempts.
+    for (const status of [401, 402, 403]) expect(await sendEmail(item(), message, emailEnv, async () => reply(status))).toEqual({ state: 'failed', error: `email:http-${status}` });
+    // Same key on every attempt of one notice; a refused repetition means the first one arrived.
+    const notice = item(); fetcher.mockClear(); await sendEmail(notice, message, emailEnv, fetcher);
+    expect(JSON.parse(fetcher.mock.calls[0][1].body as string).headers).toEqual({ idempotencyKey: notice.id });
+    expect(await sendEmail(notice, message, emailEnv, async () => Response.json({ code: 'duplicate_parameter' }, { status: 400 }))).toEqual({ state: 'sent' });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(429))).toEqual({ state: 'failed', error: 'email:http-429' });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(502))).toEqual({ state: 'failed', error: 'email:http-502' });
     expect(await sendEmail(item(), message, emailEnv, async () => { throw new Error('ECONNRESET maria@example.invalid'); })).toEqual({ state: 'failed', error: 'email:network' });
@@ -86,7 +92,7 @@ describe('channels', () => {
     expect(outcome).toMatchObject({ state: 'sent', okEndpoints: [endpoint] });
     expect(outcome.goneEndpoints?.sort()).toEqual(['https://evil.example.com/x', gone].sort());
     expect(send).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(send.mock.calls[0][1])).toEqual(message.push);
+    expect(JSON.parse(send.mock.calls[0][1])).toEqual({ ...message.push, tag: expect.stringMatching(/^class_reminder:[0-9a-f-]{36}$/) });
     expect(send.mock.calls[0][2]).toMatchObject({ vapidDetails: pushEnv, TTL: 7200, timeout: 5000 });
     expect(await sendPush(item(), message, pushEnv, async () => { throw Object.assign(new Error('x'), { statusCode: 500 }); })).toMatchObject({ state: 'failed' });
     expect(await sendPush(item({ push: [] }), message, pushEnv, send)).toEqual({ state: 'skipped', error: 'push:no-device' });
