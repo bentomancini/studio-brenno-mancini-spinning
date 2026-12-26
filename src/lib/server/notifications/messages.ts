@@ -27,6 +27,7 @@ export const STUDIO = {
   senderEmail: 'studiobrennomancini@gmail.com',
   whatsappLabel: '(19) 99838-1528', whatsappUrl: 'https://wa.me/5519998381528',
   instagramLabel: '@brennomancini', instagramUrl: 'https://www.instagram.com/brennomancini',
+  studioInstagramLabel: '@sprintclubholambra', studioInstagramUrl: 'https://www.instagram.com/sprintclubholambra',
 };
 
 export { escapeHtml };
@@ -60,7 +61,7 @@ function classFacts(s: ClaimedSession, when: string, bike?: string | null): [str
 }
 function text(origin: string, greeting: string, paragraphs: string[], button: { label: string; url: string }, footerNote?: string) {
   return [greeting, '', ...paragraphs.flatMap(p => [p, '']), `${button.label}: ${button.url}`, '', '—', STUDIO.name,
-    `WhatsApp ${STUDIO.whatsappLabel} ${STUDIO.whatsappUrl}`, `Instagram ${STUDIO.instagramLabel}`, origin, ...(footerNote ? ['', footerNote] : [])].join('\n');
+    `WhatsApp ${STUDIO.whatsappLabel} ${STUDIO.whatsappUrl}`, `Instagram ${STUDIO.instagramLabel}`, `Instagram ${STUDIO.studioInstagramLabel}`, origin, ...(footerNote ? ['', footerNote] : [])].join('\n');
 }
 
 /** "15/01" in the given zone. */

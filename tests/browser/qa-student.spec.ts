@@ -4,7 +4,7 @@
 // Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue/SMTP).
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { OPEN_POLICIES, VIEWPORTS, MOBILE, DESKTOP, actorHeaders, createSession, daysFromNow, evidencePath, forgetLogins, harnessState, json, localISODate, minutesFromNow, noHorizontalOverflow, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
+import { OPEN_POLICIES, VIEWPORTS, MOBILE, DESKTOP, actorHeaders, clipboard, createSession, daysFromNow, evidencePath, forgetLogins, harnessState, json, localISODate, minutesFromNow, noHorizontalOverflow, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -224,7 +224,7 @@ test.describe('aluno · Pix e plano', () => {
   test('Pix: gerar, copiar, cancelar, gerar outro, trocar de plano; admin confirma e créditos/validade aparecem', async ({ browser }, info) => {
     test.setTimeout(120000);
     const admin = await signedIn(browser, 'admin');
-    const student = await signedIn(browser, 'student', MOBILE, { permissions: ['clipboard-read', 'clipboard-write'] });
+    const student = await signedIn(browser, 'student', MOBILE); await clipboard(student.context);
     try {
       await admin.page.goto('/admin');
       await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra', requirePlan: false });

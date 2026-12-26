@@ -1,7 +1,7 @@
 // Payments from beginning to end: the real server talks to a local stand-in of Asaas and
 // receives its payment notices, exactly like in production. No money, no outside address.
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, setBilling, signedIn } from './qa-helpers';
+import { DESKTOP, MOBILE, clipboard, setBilling, signedIn } from './qa-helpers';
 import { APP, asaasEvent, control, mailsTo, mailTo, newStudent, providers } from './full-helpers';
 
 test.use({ actionTimeout: 15000 });
@@ -15,7 +15,7 @@ test('Pix automático: só o valor certo, pago de verdade, libera o plano; sem o
   test.setTimeout(120000);
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await newStudent(browser, 'Davi Pix', MOBILE); const { page } = student;
   try {
-    await student.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await clipboard(student.context);
     await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
     await admin.page.goto('/admin/pagamentos'); await admin.page.getByRole('tab', { name: 'Planos e Pix' }).click(); await expect(admin.page.getByText('Pix automático ligado.')).toBeVisible();
 

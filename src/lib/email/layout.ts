@@ -9,6 +9,7 @@ export const EMAIL_STUDIO = {
   site: 'https://studio-brenno-mancini-spinning.vercel.app',
   whatsappLabel: '(19) 99838-1528', whatsappUrl: 'https://wa.me/5519998381528',
   instagramLabel: '@brennomancini', instagramUrl: 'https://www.instagram.com/brennomancini',
+  studioInstagramLabel: '@sprintclubholambra', studioInstagramUrl: 'https://www.instagram.com/sprintclubholambra',
 };
 
 const C = { canvas: '#141715', card: '#1e221f', raised: '#252b27', border: '#2c322d', dash: '#4a544c', text: '#f7f5f0', body: '#d9ddd7', muted: '#9ea79e', accent: '#ff875f', onAccent: '#141715' };
@@ -98,8 +99,9 @@ export function emailHtml(m: EmailLayout) {
     // Rodapé
     + `<tr><td align="center" style="padding:26px 10px 8px;font-family:${BODY};font-size:13px;line-height:1.7;color:${C.muted}">`
     + `Dúvidas? Fale com o Studio<br>`
-    + `<a class="sbm-line" href="${EMAIL_STUDIO.whatsappUrl}" style="white-space:nowrap;color:${C.accent};text-decoration:none;font-weight:700">WhatsApp ${EMAIL_STUDIO.whatsappLabel}</a>`
-    + `<span class="sbm-sep">&nbsp;&nbsp;·&nbsp;&nbsp;</span><a class="sbm-line" href="${EMAIL_STUDIO.instagramUrl}" style="white-space:nowrap;color:${C.accent};text-decoration:none;font-weight:700">Instagram ${EMAIL_STUDIO.instagramLabel}</a><br class="sbm-sep">`
+    + `<a class="sbm-line" href="${EMAIL_STUDIO.whatsappUrl}" style="white-space:nowrap;color:${C.accent};text-decoration:none;font-weight:700">WhatsApp ${EMAIL_STUDIO.whatsappLabel}</a><br class="sbm-sep">`
+    + `<a class="sbm-line" href="${EMAIL_STUDIO.instagramUrl}" style="white-space:nowrap;color:${C.accent};text-decoration:none;font-weight:700">Instagram ${EMAIL_STUDIO.instagramLabel}</a>`
+    + `<span class="sbm-sep">&nbsp;&nbsp;·&nbsp;&nbsp;</span><a class="sbm-line" href="${EMAIL_STUDIO.studioInstagramUrl}" style="white-space:nowrap;color:${C.accent};text-decoration:none;font-weight:700">Instagram ${EMAIL_STUDIO.studioInstagramLabel}</a><br class="sbm-sep">`
     + `<a class="sbm-line" href="${e(site)}" style="color:${C.muted};text-decoration:underline">${e(site.replace(/^https?:\/\//, ''))}</a><span class="sbm-sep">&nbsp;&nbsp;·&nbsp;&nbsp;</span><span class="sbm-line" style="white-space:nowrap">${EMAIL_STUDIO.city}</span>`
     + `</td></tr></table><!--[if mso]></td></tr></table><![endif]--></td></tr></table></body></html>`;
 }

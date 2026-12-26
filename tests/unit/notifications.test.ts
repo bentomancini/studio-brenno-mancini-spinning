@@ -53,7 +53,7 @@ describe('messages', () => {
     expect(html).not.toContain('<script>'); expect(html).not.toContain('<b>');
     expect(html).toContain('Spin &lt;script&gt;alert(1)&lt;/script&gt; &amp; Co');
     expect(html).toContain('Olá, Maria!'); // first name only
-    expect(html).toContain('https://wa.me/5519998381528'); expect(html).toContain('@brennomancini'); expect(html).toContain(origin);
+    expect(html).toContain('https://wa.me/5519998381528'); expect(html).toContain('@brennomancini'); expect(html).toContain('https://www.instagram.com/sprintclubholambra'); expect(html).toContain(origin);
     expect(text).toContain(`${origin}/aluno/reservas`);
     expect(escapeHtml(`"'&<>`)).toBe('&quot;&#39;&amp;&lt;&gt;');
   });

@@ -57,7 +57,7 @@ export function studioRules(policies: PublicPolicies = PRODUCTION_POLICIES): Rul
 export const PRIVACY_CONTROLLER = 'Brenno Mancini — Sprint Club Holambra, Holambra-SP';
 export type PrivacySection = { id: string; title: string; paragraphs: string[]; items?: string[] };
 export function privacySections(): PrivacySection[] {
-  const contact = [studioInfo.whatsappDisplay && `WhatsApp ${studioInfo.whatsappDisplay}`, studioInfo.instagram && `Instagram @${studioInfo.instagram}`].filter(Boolean).join(' ou ');
+  const contact = [studioInfo.whatsappDisplay && `WhatsApp ${studioInfo.whatsappDisplay}`, studioInfo.instagrams.length > 0 && `Instagram ${studioInfo.instagrams.map(handle => `@${handle}`).join(' ou ')}`].filter(Boolean).join(' ou ');
   return [
     { id: 'quem', title: 'Quem cuida dos seus dados', paragraphs: [`O controlador dos dados é ${PRIVACY_CONTROLLER}. É quem decide como os dados do app de reservas são usados.`, `Para falar sobre seus dados, use o ${contact || 'contato do Studio'}.`] },
     { id: 'dados', title: 'Quais dados coletamos', paragraphs: ['Coletamos só o necessário para você usar o Studio:'], items: [

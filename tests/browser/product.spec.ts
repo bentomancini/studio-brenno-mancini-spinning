@@ -1,10 +1,10 @@
 // Browser tests against unchanged Next/BFF + original native SQL. Identity is a
 // controlled provider in harness.mts. These are NOT GoTrue/SMTP end-to-end tests.
 import { test, expect, type Page } from '@playwright/test';
-import { openDateTools } from './qa-helpers';
+import { openDateTools, realError, SAFARI } from './qa-helpers';
 
 let consoleIssues: string[] = [];
-test.beforeEach(async ({ page }) => { consoleIssues = []; page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource.*(?:status of (?:401|403|409|422|503)|net::ERR_FAILED|net::ERR_INTERNET_DISCONNECTED)/.test(message.text())) consoleIssues.push(`${message.text()} [${message.location().url}]`); }); });
+test.beforeEach(async ({ page }) => { consoleIssues = []; page.on('console', message => { if (message.type() === 'error' && realError(message.text()) && !/Failed to load resource.*(?:status of (?:401|403|409|422|503)|net::ERR_FAILED|net::ERR_INTERNET_DISCONNECTED)/.test(message.text())) consoleIssues.push(`${message.text()} [${message.location().url}]`); }); });
 test.afterEach(() => expect(consoleIssues).toEqual([]));
 type TestState = { sessionId: string; bikeIds: string[]; startsAt: string; instructorId: string; studentId: string };
 async function login(page: Page, role = 'student') {
@@ -12,7 +12,7 @@ async function login(page: Page, role = 'student') {
 }
 async function noOverflow(page: Page) { expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true); }
 test('student: durable unknown intention, identical retry, real SQL reserve/cancel, screens at four widths and server admin denial', async ({ page, request }, info) => {
-  test.setTimeout(180000); const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  test.setTimeout(180000); const errors: string[] = []; page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   const state: TestState = await (await request.get('http://127.0.0.1:3211/__test/state')).json();
   await page.goto('/aluno/agenda'); await expect(page).toHaveURL(/\/entrar\?returnTo=/);
   await login(page); await page.goto(`/aluno/aulas/${state.sessionId}`); await expect(page.getByRole('heading', { name: 'TEST · Aula de integração UI' })).toBeVisible();
@@ -25,7 +25,7 @@ test('student: durable unknown intention, identical retry, real SQL reserve/canc
   await page.reload(); await page.getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.getByRole('status').filter({ hasText: 'Ainda não temos a resposta' })).toHaveClass('notice info');
   await page.getByRole('button', { name: 'Tentar de novo' }).click(); await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible(); expect(sent).toHaveLength(2); expect(sent[1]).toEqual(sent[0]);
   await page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click(); const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible(); await expect(dialog.getByRole('heading')).toHaveText('Cancelar esta reserva?');
-  await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible(); await expect(page.getByRole('button', { name: 'Cancelar reserva', exact: true })).toBeFocused();
+  await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible(); if (!SAFARI) await expect(page.getByRole('button', { name: 'Cancelar reserva', exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Cancelar reserva', exact: true }).click(); await page.getByRole('button', { name: 'Sim, cancelar reserva' }).click(); await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible();
   for (const size of [{ width: 320, height: 800 }, { width: 360, height: 800 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(size);
@@ -52,7 +52,7 @@ test('old create replay after a committed cancellation displays the current canc
   await page.getByRole('button', { name: 'Confirmar reserva', exact: true }).click(); await expect(page.getByRole('heading', { name: 'Verifique sua reserva' })).toBeVisible(); await page.reload(); await page.getByRole('button', { name: 'Verificar situação' }).click(); await expect(page.getByRole('status').filter({ hasText: 'Reserva cancelada' })).toBeVisible(); await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toHaveCount(0);
 });
 test('admin: CRUD, versions, class inventory, on-behalf reservation, attendance, atomic class cancellation and responsive evidence', async ({ page, request }, info) => {
-  test.setTimeout(180000); const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  test.setTimeout(180000); const errors: string[] = []; page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   const state: TestState = await (await request.get('http://127.0.0.1:3211/__test/state')).json(); await login(page, 'admin');
   await page.goto('/admin/alunos'); await page.getByRole('button', { name: 'Adicionar aluno' }).click(); await page.getByLabel('Nome completo').fill('TEST · Pré-cadastro browser'); await page.getByLabel('E-mail (opcional)').fill('pre-browser@example.invalid'); await page.getByRole('button', { name: 'Salvar cadastro' }).click(); await expect(page.getByRole('status').filter({ hasText: 'Cadastro salvo' })).toBeVisible();
   const row = page.getByRole('article').filter({ hasText: 'TEST · Pré-cadastro browser' }); await row.getByRole('button', { name: 'Editar', exact: true }).click(); await page.getByLabel('Telefone (opcional)').fill('0000'); await page.getByRole('button', { name: 'Salvar cadastro' }).click(); await expect(row).toContainText('0000');

@@ -3,6 +3,7 @@
 import { test, expect, type Page, type APIResponse, type APIRequestContext } from '@playwright/test';
 import { stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { realError, SAFARI, switchAccount } from './qa-helpers';
 
 const origin = 'http://127.0.0.1:3210';
 const headers = { Origin: origin };
@@ -31,7 +32,7 @@ async function makeSession(api: APIRequestContext, state: { startsAt: string; in
 
 test('AUDIT1: HTTP access boundaries, validation, capacity, IDOR, replay/history and UI logout', async ({ page, browser, request }, info) => {
   test.setTimeout(90000);
-  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const errors: string[] = []; page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   const state = await (await request.get('http://127.0.0.1:3211/__test/state')).json();
   for (const path of ['session', 'me', 'sessions', 'me/reservations', 'admin/students', 'admin/settings']) await privateStatus(await page.request.get(`/api/v1/${path}`), 401, 'UNAUTHENTICATED');
   await page.goto('/admin/alunos'); await expect(page).toHaveURL(/\/entrar\?returnTo=/);
@@ -98,8 +99,8 @@ test('AUDIT1: HTTP access boundaries, validation, capacity, IDOR, replay/history
     await info.attach('native-dialog-focus-trail', { body: JSON.stringify(focusTrail), contentType: 'application/json' });
     const semantics = await dialog.ariaSnapshot(); expect(semantics).toContain('Nome completo'); expect(semantics).toContain('Salvar cadastro');
     await info.attach('dialog-accessibility-tree', { body: semantics, contentType: 'text/plain' });
-    await admin.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(admin.getByRole('button', { name: 'Adicionar aluno' })).toBeFocused();
-    const cookies = await page.context().cookies(); expect(cookies.filter(cookie => cookie.name.startsWith('studio-auth')).every(cookie => cookie.httpOnly && cookie.sameSite === 'Lax')).toBe(true);
+    await admin.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); if (!SAFARI) await expect(admin.getByRole('button', { name: 'Adicionar aluno' })).toBeFocused(); // Safari never focuses a clicked button.
+    const cookies = await page.context().cookies(); expect(cookies.filter(cookie => cookie.name.startsWith('studio-auth')).every(cookie => cookie.httpOnly && (SAFARI || cookie.sameSite === 'Lax'))).toBe(true); // WebKit for Windows does not report sameSite.
     await page.goto('/aluno/perfil');
     await page.evaluate(() => sessionStorage.setItem('studio:intents:v1', JSON.stringify({ actor: crypto.randomUUID(), items: [] })));
     await page.getByRole('button', { name: 'Sair da conta', exact: true }).click();
@@ -115,7 +116,7 @@ test('AUDIT2: pending intention must not execute under a different actor while f
   const state = await (await request.get('http://127.0.0.1:3211/__test/state')).json();
   const otherTab = await context.newPage(); await login(otherTab, 'admin');
   const session = await makeSession(otherTab.request, state, 'actor boundary', 22);
-  await login(page, 'student'); await page.goto(`/aluno/aulas/${session.id}`);
+  await switchAccount(page, 'student'); await page.goto(`/aluno/aulas/${session.id}`);
   const original = (await (await page.request.get('/api/v1/session')).json()).data;
   await page.route('**/api/v1/reservations', route => route.request().method() === 'POST' ? route.abort('failed') : route.continue());
   await page.getByRole('button', { name: 'Confirmar reserva', exact: true }).click(); await expect(page.locator('.unresolved')).toBeVisible();
@@ -124,7 +125,7 @@ test('AUDIT2: pending intention must not execute under a different actor while f
   let checking!: () => void; const checked = new Promise<void>(resolve => { checking = resolve; });
   await page.route('**/api/v1/session', async route => { checking(); await hold; await route.continue(); });
   try {
-    await login(otherTab, 'admin'); // Shared cookies, separate tab storage/React tree.
+    await switchAccount(otherTab, 'admin'); // Shared cookies, separate tab storage/React tree.
     const current = (await (await otherTab.request.get('/api/v1/session')).json()).data;
     expect(current.userId).not.toBe(original.userId);
     await page.bringToFront(); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await checked;

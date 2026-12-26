@@ -3,14 +3,15 @@
 export const studioInfo: {
   name: string;
   whatsapp: string | null; whatsappDisplay: string | null;
-  instagram: string | null;
+  instagrams: string[];
   email: string | null; address: string | null;
 } = {
   name: 'Sprint Club Holambra',
   // Digits only with country code, used in wa.me links.
   whatsapp: '5519998381528',
   whatsappDisplay: '(19) 99838-1528',
-  instagram: 'brennomancini',
+  // Handles without @: Brenno's profile and the Studio's.
+  instagrams: ['brennomancini', 'sprintclubholambra'],
   email: null,
   address: null,
 };
@@ -20,8 +21,8 @@ export function studioWhatsappLink(text?: string): string | null {
   if (!studioInfo.whatsapp) return null;
   return `https://wa.me/${studioInfo.whatsapp}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
 }
-export function studioInstagramLink(): string | null {
-  return studioInfo.instagram ? `https://instagram.com/${studioInfo.instagram}` : null;
+export function instagramLink(handle: string): string {
+  return `https://instagram.com/${handle}`;
 }
 
 // wa.me link for a Brazilian phone typed in any format. Returns null when the

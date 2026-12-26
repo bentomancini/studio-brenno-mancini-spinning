@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { SessionDTO } from '@/contracts';
 import { googleCalendarUrl, icsContent } from '@/lib/ui/calendar';
-import { studioInfo, studioInstagramLink, studioWhatsappLink, whatsappLink } from '@/lib/ui/studio-info';
-import { bikeLabelOf, sessionSummary, shortDateTime, spotsLabel, zonedDateTime } from '@/lib/ui/format';
+import { instagramLink, studioInfo, studioWhatsappLink, whatsappLink } from '@/lib/ui/studio-info';
+import { isStudioDay, bikeLabelOf, sessionSummary, shortDateTime, spotsLabel, zonedDateTime } from '@/lib/ui/format';
 
 const session = {
   id: '00000000-0000-4000-8000-000000000001', title: 'Spinning, ritmo; forte', instructor: { id: 'i', name: 'Brenno' },
@@ -54,7 +54,7 @@ describe('official Studio contact', () => {
   test('WhatsApp and Instagram use the confirmed handles; e-mail and address stay hidden', () => {
     expect(studioWhatsappLink()).toBe('https://wa.me/5519998381528');
     expect(studioWhatsappLink('Olá! Paguei o Pix SBM123 do plano Pacote 5 aulas.')).toBe('https://wa.me/5519998381528?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM123%20do%20plano%20Pacote%205%20aulas.');
-    expect(studioInstagramLink()).toBe('https://instagram.com/brennomancini');
+    expect(studioInfo.instagrams.map(instagramLink)).toEqual(['https://instagram.com/brennomancini', 'https://instagram.com/sprintclubholambra']);
     expect(studioInfo.whatsappDisplay).toBe('(19) 99838-1528');
     expect(studioInfo.email).toBeNull(); expect(studioInfo.address).toBeNull();
   });
@@ -67,5 +67,12 @@ describe('WhatsApp links', () => {
     expect(whatsappLink('019 3333-1234', 'x')).toBe('https://wa.me/551933331234?text=x');
     expect(whatsappLink('1234', 'x')).toBeNull();
     expect(whatsappLink(null, 'x')).toBeNull();
+  });
+});
+
+describe('a date being typed', () => {
+  test('waits for a real day of a possible year', () => {
+    for (const value of ['', 'x', '0002-12-12', '0020-12-12', '0202-12-12', '2026-02-31', '9999-12-31', '202612-01-01']) expect(isStudioDay(value), value).toBe(false);
+    for (const value of ['2026-12-26', '2028-02-29']) expect(isStudioDay(value), value).toBe(true);
   });
 });

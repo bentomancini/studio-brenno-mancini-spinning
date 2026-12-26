@@ -2,7 +2,7 @@
 // the payment is confirmed. An order that showed the manual Pix never changes code. The harness has
 // no Asaas, so only the two provider routes are simulated; orders and plans are real.
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, actorHeaders, evidencePath, json, noHorizontalOverflow, setBilling, signedIn } from './qa-helpers';
+import { DESKTOP, MOBILE, actorHeaders, clipboard, evidencePath, json, noHorizontalOverflow, setBilling, signedIn } from './qa-helpers';
 
 const CODE = '00020126580014br.gov.bcb.pix0136a9fe43bc-164d-44d1-91c2-2f9b4d6956e95204000053039865406240.005802BR6304E62B';
 async function simulateAsaas(page: Page, answer: 'ok' | 'down') {
@@ -16,7 +16,7 @@ async function simulateAsaas(page: Page, answer: 'ok' | 'down') {
 
 test('Pix automático: código do pedido, plano ativo sem recarregar a página e Pix manual se o Asaas falhar', async ({ browser }, info) => {
   test.setTimeout(120000);
-  const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE, { permissions: ['clipboard-read', 'clipboard-write'] });
+  const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE); await clipboard(student.context);
   try {
     await admin.page.goto('/admin');
     await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });

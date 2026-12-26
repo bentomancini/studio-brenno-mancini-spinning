@@ -93,7 +93,7 @@ test('sessão longa: depois de vencer a hora de acesso, o aluno continua dentro 
   await control('token-ttl', 3); const phone = await newStudent(browser, 'Lia Sessao', MOBILE); const { page } = phone;
   try {
     await control('token-ttl', 3600);
-    await page.goto('/regras'); await page.waitForTimeout(4000); // The access token has really expired now.
+    await page.goto('/offline.html'); await page.waitForTimeout(4000); // The access token has really expired now (a page that asks nothing about the account).
     const before = (await providers()).refreshes;
     await page.goto('/aluno'); await expect(page.getByRole('heading', { name: 'Olá, Lia.' })).toBeVisible();
     expect((await providers()).refreshes).toBeGreaterThan(before);

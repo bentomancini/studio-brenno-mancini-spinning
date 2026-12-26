@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { realError, SAFARI } from './qa-helpers';
 
 let consoleIssues: string[] = [];
 test.beforeEach(async ({ page }) => { consoleIssues = []; page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource.*(?:status of (?:401|403|409|422|503)|net::ERR_FAILED)/.test(message.text()) && !message.location().url.includes('/not-a-real-page')) consoleIssues.push(`${message.text()} [${message.location().url}]`); }); });
 test.afterEach(() => expect(consoleIssues).toEqual([]));
 const sizes = [{ width: 320, height: 800 }, { width: 360, height: 800 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
 test('public UI, native validation, real 503, guards and responsive evidence without configured provider', async ({ page }, info) => {
-  test.setTimeout(120000); const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  test.setTimeout(120000); const errors: string[] = []; page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   for (const size of sizes) {
     await page.setViewportSize(size);
     for (const [path, name] of [['/', 'landing'], ['/entrar', 'login'], ['/cadastro', 'signup'], ['/recuperar-senha', 'recovery'], ['/redefinir-senha', 'reset']]) {
@@ -35,6 +36,6 @@ test('public UI, native validation, real 503, guards and responsive evidence wit
   await page.goto('/auth/confirm?token_hash=browser-test-confirm-hash&type=invite'); await expect(page.getByRole('button', { name: 'Confirmar acesso' })).toBeVisible();
   await page.getByRole('button', { name: 'Confirmar acesso' }).click(); await expect(page.getByRole('heading', { name: 'Validação indisponível' })).toBeVisible();
   await page.goto('/not-a-real-page'); await expect(page.getByRole('heading', { name: 'Este caminho não está na agenda.' })).toBeVisible();
-  await page.goto('/entrar'); await page.keyboard.press('Tab'); await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
+  await page.goto('/entrar'); await page.keyboard.press('Tab'); if (!SAFARI) await expect(page.getByRole('link', { name: 'Pular para o conteúdo' })).toBeFocused();
   expect(errors).toEqual([]);
 });

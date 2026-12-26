@@ -3,6 +3,7 @@
 // exactly the contracts of SPEC-versatil.md; every other request hits the real
 // harness (Next/BFF + native SQL).
 import { expect, type Browser, type Page, type Route } from '@playwright/test';
+import { realError } from './qa-helpers';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -13,7 +14,7 @@ export async function testState(page: Page): Promise<TestState> { return (await 
 export async function signedIn(browser: Browser, role: 'student' | 'admin' | null, viewport = PHONE) {
   const context = await browser.newContext({ viewport, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', acceptDownloads: true });
   const page = await context.newPage(); const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   if (role) {
     await page.goto('/entrar'); await page.getByLabel('E-mail', { exact: true }).fill(`${role}-ui@example.invalid`); await page.getByLabel('Senha', { exact: true }).fill('test-browser-password-123');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -46,7 +47,7 @@ export async function snap(page: Page, name: string, fullPage = true) {
 
 const inDays = (days: number, hour: number) => { const date = new Date(); date.setDate(date.getDate() + days); date.setUTCHours(hour + 3, 0, 0, 0); return date.toISOString(); };
 export const publicInfo = {
-  studio: { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini' },
+  studio: { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini', studioInstagram: 'sprintclubholambra' },
   policies: { bookingMinNoticeMinutes: 30, bookingMaxAdvanceMinutes: 4320, cancellationMinNoticeMinutes: 120, maxActiveReservations: 2, requirePlan: true },
   plans: [
     { id: 'p5', name: 'Pacote 5 aulas', description: null, kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 13995 },

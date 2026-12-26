@@ -9,7 +9,7 @@ import { rpc } from './rpc';
 import { termsOf } from './privacy';
 import { ApiError } from './errors';
 import { isAllowedAdminEmail } from './admins';
-import { loginHref } from '@/lib/ui/navigation';
+import { loginHref, safeReturnTo } from '@/lib/ui/navigation';
 
 // Proxy refreshes HttpOnly cookies. RSC is deliberately read-only; no cookie writes
 // are swallowed in the existing BFF's cookie adapter.
@@ -26,6 +26,19 @@ async function pageClient() {
 // pushing the screen down later. Never blocks the page: null (no notice) when it cannot be read.
 export async function pageTerms(): Promise<TermsDTO | null> {
   try { return await termsOf(await pageClient()); } catch { return null; }
+}
+
+// Where somebody who is already signed in goes instead of typing the password again (the public
+// pages have an "Entrar" link). Null = show the form. Never sends to a page that would refuse the
+// person and send them back here: same checks as pageIdentity.
+export async function signedInHome(returnTo?: string): Promise<string | null> {
+  try {
+    if (!(await cookies()).getAll().some(({ name }) => name.startsWith(cookieName('normal')))) return null;
+    const client = await pageClient(); const { data, error } = await client.auth.getUser(); if (error || !data.user) return null;
+    const identity = await rpc<SessionIdentity>(client, 'studio_session', { p_action: 'check' });
+    if (identity.userId !== data.user.id || (identity.role === 'admin' && !isAllowedAdminEmail(data.user.email, env().APP_ENV))) return null;
+    return safeReturnTo(returnTo, identity.role);
+  } catch { return null; }
 }
 
 export async function pageIdentity(admin: boolean, path: string): Promise<SessionIdentity> {

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
-import { calendarDaysUntil, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
+import { calendarDaysUntil, isStudioDay, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
 import { formatCents, pixPayload } from '@/lib/pix';
@@ -355,16 +355,18 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanDTO | 'new'; onClose
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return;
     const priceCents = parseReais(values.price); const promoPriceCents = parseReais(values.promoPrice);
+    const promoEnds = !values.promoEnds || isStudioDay(values.promoEnds) ? values.promoEnds : null;
     const input = {
       name: values.name, description: values.description.trim() || null, kind: values.kind,
       classCredits: credits ? Number(values.classCredits) : null, priceCents: priceCents ?? null,
-      promoPriceCents: promoPriceCents ?? null, promoEndsAt: values.promoEnds && promoPriceCents ? new Date(`${values.promoEnds}T23:59:59`).toISOString() : null,
+      promoPriceCents: promoPriceCents ?? null, promoEndsAt: promoEnds && promoPriceCents ? new Date(`${promoEnds}T23:59:59`).toISOString() : null,
       durationDays: Number(values.durationDays), bookUntilPreviousDay: !credits && values.bookUntilPreviousDay, active: values.active,
     };
     const parsed = (current ? planUpdate : planCreate).safeParse(input);
     const failures: Record<string, string> = {};
     if (priceCents === undefined) failures.priceCents = 'Use o formato 150,00.';
     if (promoPriceCents === undefined) failures.promoPriceCents = 'Use o formato 139,95.';
+    if (promoEnds === null) failures.promoEndsAt = 'Informe uma data válida.';
     if (!parsed.success) for (const issue of parsed.error.issues) failures[String(issue.path[0] ?? 'name')] ??= issue.message.length > 25 ? issue.message : 'Confira este campo.';
     setErrors(failures); if (Object.keys(failures).length || !parsed.success) { focusInvalid(event.currentTarget); return; }
     setBusy(true); setError(undefined);

@@ -145,6 +145,7 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202612250001_asaas_pix.sql` | Pix automático pelo Asaas: código Pix por pedido em `asaas_links` (método `pix`), webhook acha o pedido por `pixQrCodeId` e só libera se o valor pago cobre o pedido (`amount_mismatch` fica para revisão). Pode ser aplicada antes ou depois do deploy: sem ela, o site continua no Pix manual. |
 | `202612260001_class_save_pg17.sql` | Salvar aula no PostgreSQL 17 (produção). Já está incluída na próxima. |
 | `202612260002_review_fixes.sql` | Revisão geral: pedido que mostrou o Pix manual não troca de código; último dia do plano vale até 23:59:59 (São Paulo); desfazer pagamento não encurta plano em uso; bike indisponível não vira vaga; lembrete sai de novo se o horário muda; pagamentos do Asaas para conferir no admin; exclusão de dados pode ser concluída; convite pode ser cancelado; admin não arquiva admin. Antes ou depois do deploy. |
+| `202612260003_payment_notice_order.sql` | Muita gente ao mesmo tempo: avisos do Asaas e confirmação do admin não travam mais um ao outro; salvar uma aula ficou mais rápido. |
 
 ### Pix automático (Asaas)
 

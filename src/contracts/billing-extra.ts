@@ -73,13 +73,13 @@ export type MonthReportDTO = {
 };
 
 export type PublicInfoDTO = {
-  studio: { name: string; city: 'Holambra-SP'; whatsapp: string; instagram: string };
+  studio: { name: string; city: 'Holambra-SP'; whatsapp: string; instagram: string; studioInstagram: string };
   policies: { bookingMinNoticeMinutes: number | null; bookingMaxAdvanceMinutes: number | null; cancellationMinNoticeMinutes: number | null; maxActiveReservations: number | null; requirePlan: boolean };
   plans: { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; durationDays: number; priceCents: number; promoPriceCents: number | null }[];
   nextClasses: { id: string; startsAt: string; endsAt: string; timezone: string; title: string; instructorName: string; capacity: number; available: number }[];
 };
 // Public contact of the Studio (same values as src/lib/ui/studio-info.ts).
-export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini' };
+export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini', studioInstagram: 'sprintclubholambra' };
 
 // GET /me (extra fields) and POST /me/terms.
 export type TermsDTO = { termsVersion: string | null; termsAcceptedAt: string | null };

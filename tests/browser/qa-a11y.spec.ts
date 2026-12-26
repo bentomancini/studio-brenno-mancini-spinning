@@ -4,7 +4,7 @@
 // text contrast (computed) and 44px targets on the main actions.
 // This is a smoke probe, NOT a WCAG conformance audit.
 import { test, expect, type Page } from '@playwright/test';
-import { a11yProbe, focusVisible, harnessState, signedIn, watchConsole, type Role } from './qa-helpers';
+import { a11yProbe, focusVisible, harnessState, SAFARI, signedIn, watchConsole, type Role } from './qa-helpers';
 
 type Screen = { role: Role | 'public'; path: string | ((sessionId: string) => string); label: string; open?: (page: Page) => Promise<void> };
 const SCREENS: Screen[] = [
@@ -36,7 +36,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 900 
         await page.goto(path); await page.waitForLoadState('networkidle'); await expect(page.locator('.loading')).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         const found = await a11yProbe(page);
-        const focus = await focusVisible(page); if (focus !== 'ok') found.push(`focus:${focus}`);
+        // Safari only tabs through links and buttons when the person turns that on.
+        const focus = SAFARI ? 'ok' : await focusVisible(page); if (focus !== 'ok') found.push(`focus:${focus}`);
         await info.attach('a11y.json', { body: JSON.stringify({ path, viewport, found }, null, 2), contentType: 'application/json' });
         const unexpected = found.filter(issue => !KNOWN[`${screen.label}@${viewport.width}:${issue.split(':')[0]}`]);
         const known = found.filter(issue => KNOWN[`${screen.label}@${viewport.width}:${issue.split(':')[0]}`]);

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { bikeCreate, instructorCreate, policies, sessionCreate, sessionUpdate, studentCreate, type SessionDTO } from '@/contracts';
 import { api, RequestError } from '@/lib/ui/api';
 import { allPages, revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
@@ -64,6 +64,9 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
   const privateApi = usePrivateApi();
   const config = catalogs[kind]; const [offset, setOffset] = useState(0); const [search, setSearch] = useState('');
   const term = search.trim();
+  // On a slow phone people type before the page is ready: keep that text.
+  const toolbar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { const early = toolbar.current?.querySelector('input')?.value; if (early) setSearch(early); }, []);
   const resource = useResource<PageResult<CatalogItem>>(`admin/${kind}?limit=20&offset=${offset}${term ? `&q=${encodeURIComponent(term)}` : ''}`);
   const memberships = useResource<StudentMembershipDTO[]>(kind === 'students' ? 'admin/memberships' : null);
   const ready = useSettled(...(kind === 'students' ? [memberships] : []));
@@ -88,7 +91,7 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
       <Button onClick={() => { setError(undefined); setEditor('new'); }}>Adicionar {config.single}</Button>
     </PageHeading>
     {success && <Notice tone="success">{success}</Notice>}
-    <div className={styles.catalogToolbar}>
+    <div className={styles.catalogToolbar} ref={toolbar}>
       <Field label={kind === 'bikes' ? 'Buscar bike pelo número' : `Buscar ${config.single} pelo nome`} type="search" maxLength={120} value={search} onChange={event => { setSearch(event.target.value); setOffset(0); }} />
       <Button className="secondary" disabled={resource.loading} onClick={resource.reload}><Icon name="refresh" />Atualizar</Button>
     </div>

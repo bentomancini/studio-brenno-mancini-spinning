@@ -19,6 +19,11 @@ export function dateLabel(value: string, timezone: string, options: Intl.DateTim
 export function timeLabel(value: string, timezone: string) { return dateLabel(value, timezone, { day: undefined, month: undefined, hour: '2-digit', minute: '2-digit' }); }
 export function sessionDate(session: SessionDTO) { return dateLabel(session.startsAt, session.timezone, { weekday: 'long', year: 'numeric' }); }
 export function localDate(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
+/** A real day in a year the Studio can have. On a computer, typing 2027 passes through the years 2, 20 and 202. */
+export function isStudioDay(value: string) {
+  if (!/^2[01]\d{2}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T12:00:00Z`); return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 export function shiftDate(value: string, days: number) { const date = new Date(`${value}T12:00:00`); date.setDate(date.getDate() + days); return localDate(date); }
 export function weekStart(value: string) { const day = new Date(`${value}T12:00:00`).getDay(); return shiftDate(value, -((day + 6) % 7)); }
 export function browserRange(day: string, days = 1) { return { from: new Date(`${day}T00:00:00`).toISOString(), to: new Date(`${shiftDate(day, days)}T00:00:00`).toISOString() }; }

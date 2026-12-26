@@ -1,8 +1,12 @@
 import { defineConfig } from '@playwright/test';
+// PLAYWRIGHT_BROWSER=webkit runs the same specs on the engine of iPhone and iPad (Safari).
+// Without service worker there: WebKit for Windows has no push service and the whole page freezes on
+// pushManager.getSubscription(), even in an empty page. Real iPhones have it.
+const browserName = process.env.PLAYWRIGHT_BROWSER === 'webkit' ? 'webkit' as const : 'chromium' as const;
 export default defineConfig({
   testDir: './tests/browser', fullyParallel: false, workers: 1, retries: 0, timeout: 45000,
   expect: { timeout: 12000 }, reporter: [['list'], ['html', { open: 'never' }]],
-  use: { browserName: 'chromium', headless: true, launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined }, trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' },
+  use: { browserName, ...(browserName === 'webkit' ? { serviceWorkers: 'block' as const } : {}), headless: true, launchOptions: { executablePath: browserName === 'chromium' ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined : undefined }, trace: 'retain-on-failure', screenshot: 'only-on-failure', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' },
   projects: [
     { name: 'runtime-no-provider', testMatch: /unconfigured\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3212' } },
     { name: 'controlled-auth-real-sql', testMatch: /(?:product|qa-regressions|billing)\.spec\.ts/, use: { baseURL: 'http://127.0.0.1:3210' } },

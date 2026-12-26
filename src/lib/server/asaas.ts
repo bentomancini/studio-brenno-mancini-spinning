@@ -147,10 +147,12 @@ export type AsaasEvent = { id: string; event: string; payment: { id: string | nu
 export function parseEvent(value: unknown): AsaasEvent | null {
   if (!value || typeof value !== 'object') return null;
   const body = value as Record<string, unknown>; const payment = (body.payment ?? {}) as Record<string, unknown>;
-  const text = (v: unknown, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max ? v : null;
+  // What the database can never store (a NUL character, an absurd amount) counts as missing: refusing the same
+  // notice again and again would make Asaas pause the queue, and no plan would be freed.
+  const text = (v: unknown, max = 100) => typeof v === 'string' && v.length > 0 && v.length <= max && !v.includes('\u0000') ? v : null;
   const id = text(body.id); const event = text(body.event, 80);
   if (!id || !event) return null;
-  return { id, event, payment: { id: text(payment.id), paymentLink: text(payment.paymentLink), pixQrCodeId: text(payment.pixQrCodeId), externalReference: text(payment.externalReference), billingType: text(payment.billingType, 30), installment: text(payment.installment), value: typeof payment.value === 'number' && Number.isFinite(payment.value) ? payment.value : null } };
+  return { id, event, payment: { id: text(payment.id), paymentLink: text(payment.paymentLink), pixQrCodeId: text(payment.pixQrCodeId), externalReference: text(payment.externalReference), billingType: text(payment.billingType, 30), installment: text(payment.installment), value: typeof payment.value === 'number' && Math.abs(payment.value) <= 1e9 ? payment.value : null } };
 }
 
 const noStore = { 'Cache-Control': 'no-store, max-age=0', Pragma: 'no-cache' };

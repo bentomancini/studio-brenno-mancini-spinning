@@ -2,7 +2,7 @@
 // binding across tabs, reload/back in the middle of actions and slow/offline
 // network. Isolated harness: controlled Auth HTTP + original SQL (NOT GoTrue).
 import { test, expect } from '@playwright/test';
-import { DESKTOP, MOBILE, actorHeaders, createSession, daysFromNow, harnessState, json, loginUI, signedIn, watchConsole, type HarnessState } from './qa-helpers';
+import { DESKTOP, MOBILE, actorHeaders, createSession, daysFromNow, harnessState, json, loginUI, signedIn, switchAccount, watchConsole, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -82,7 +82,7 @@ test('duas abas com atores diferentes: aba antiga não grava como a nova conta',
     await loginUI(tabA, 'student'); await tabA.goto('/aluno/perfil');
     await tabA.getByRole('button', { name: 'Editar perfil' }).click();
     await tabA.getByLabel('Telefone (opcional)').fill('(19) 97777-0000');
-    const tabB = await context.newPage(); await loginUI(tabB, 'admin'); await tabB.close();
+    const tabB = await context.newPage(); await switchAccount(tabB, 'admin'); await tabB.close();
     await tabA.getByRole('button', { name: 'Salvar alterações' }).click();
     await expect(tabA.getByRole('alert').first()).toContainText(/A conta mudou em outra aba|Precisamos verificar a conta/);
     const admin = (await json(await tabA.request.get('/api/v1/me'))).data;

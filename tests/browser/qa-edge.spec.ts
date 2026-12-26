@@ -2,7 +2,7 @@
 // expired session, double clicks, class form validation, admin reservations
 // list and on-behalf cancellation. Isolated harness (NOT GoTrue/SMTP).
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, OPEN_POLICIES, actorHeaders, createSession, daysFromNow, harnessState, json, localISODate, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
+import { DESKTOP, MOBILE, OPEN_POLICIES, SAFARI, actorHeaders, createSession, daysFromNow, harnessState, json, localISODate, openDateTools, reserveApi, setBilling, setPolicies, signedIn, type HarnessState } from './qa-helpers';
 
 let state: HarnessState;
 test.beforeAll(async () => { state = await harnessState(); });
@@ -146,6 +146,7 @@ test('teclado: reservar uma aula só com teclado (Espaço na bike, Tab, Enter)',
 });
 
 test('teclado: "Pular para o conteúdo" é o primeiro foco e leva ao conteúdo principal', async ({ browser }) => {
+  test.skip(SAFARI, 'Safari only tabs through links when the person turns that on.');
   const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
   try {
     for (const path of ['/', '/aluno/agenda']) {

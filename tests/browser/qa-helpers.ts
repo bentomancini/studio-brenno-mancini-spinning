@@ -9,6 +9,16 @@ import { tmpdir } from 'node:os';
 
 export const STATE_URL = process.env.HARNESS_STATE_URL ?? 'http://127.0.0.1:3211/__test/state';
 export const PASSWORD = 'test-browser-password-123';
+/** iPhone/iPad engine: it has no clipboard permission to ask for, so the copied text is kept in the page. */
+export const SAFARI = process.env.PLAYWRIGHT_BROWSER === 'webkit';
+export const CLIPBOARD = SAFARI ? [] : ['clipboard-read', 'clipboard-write'];
+/** Safari reports a request cancelled by leaving the page as an "access control" error, and being offline as an internal one. */
+const SAFARI_NOISE = /due to access control checks|WebKit encountered an internal error/;
+export const realError = (message: string) => !(SAFARI && SAFARI_NOISE.test(message));
+export async function clipboard(context: BrowserContext) {
+  if (!SAFARI) { await context.grantPermissions(CLIPBOARD); return; }
+  await context.addInitScript(() => { let text = ''; Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (value: string) => { text = value; }, readText: async () => text } }); });
+}
 export type Role = 'student' | 'admin';
 export type HarnessState = { sessionId: string; bikeIds: string[]; startsAt: string; instructorId: string; studentId: string };
 export const MOBILE = { width: 390, height: 844 };
@@ -34,6 +44,7 @@ export function watchConsole(page: Page, allow: RegExp[] = []) {
     if (expected.test(text) || allow.some(rule => rule.test(text))) return;
     issues.push(`console: ${text} [${message.location().url}]`);
   });
+  if (SAFARI) allow = [...allow, SAFARI_NOISE];
   page.on('pageerror', error => { if (!allow.some(rule => rule.test(error.message))) issues.push(`pageerror: ${error.message}`); });
   return issues;
 }
@@ -44,6 +55,12 @@ export async function loginUI(page: Page, role: Role) {
   await page.getByLabel('Senha', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(role === 'admin' ? /\/admin$/ : /\/aluno$/);
+}
+
+/** Another person signs in on the same browser (after "Sair" in another tab): the cookies change under the open pages. */
+export async function switchAccount(page: Page, role: Role) {
+  const response = await page.request.post('/api/v1/auth/login', { headers: { Origin: originOf(page) }, data: { email: `${role}-ui@example.invalid`, password: PASSWORD } }); expect(response.status()).toBe(200);
+  await page.goto(role === 'admin' ? '/admin' : '/aluno'); await expect(page.locator('main h1').first()).toBeVisible();
 }
 
 // One real login per role and harness instance (login is rate limited: 6/min

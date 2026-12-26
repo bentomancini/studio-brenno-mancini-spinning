@@ -114,6 +114,8 @@ describe('webhook', () => {
   test('parser keeps only known fields and tolerates new ones', () => {
     expect(parseEvent(paidEvent)).toEqual({ id: 'evt_1', event: 'PAYMENT_CONFIRMED', payment: { id: 'pay_1', paymentLink: 'lnk_1', pixQrCodeId: null, externalReference: 'SBMABC123456DEF', billingType: 'CREDIT_CARD', installment: null, value: 279.9 } });
     expect(parseEvent({ id: 'evt_2', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_2', pixQrCodeId: 'STUDIO001ASA', billingType: 'PIX', value: '279.9' } })?.payment).toMatchObject({ paymentLink: null, pixQrCodeId: 'STUDIO001ASA', value: null });
+    // Never refused again and again by the database: Asaas would pause the queue.
+    expect(parseEvent({ id: 'evt_3', event: 'PAYMENT_RECEIVED', payment: { id: 'a\u0000b', value: 1e308 } })?.payment).toMatchObject({ id: null, value: null });
     expect(parseEvent({ event: 'PAYMENT_CONFIRMED' })).toBeNull();
     expect(parseEvent('x')).toBeNull();
   });

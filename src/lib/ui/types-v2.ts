@@ -35,7 +35,7 @@ export type ReportExportKind = 'payments' | 'reservations';
 
 // GET /api/v1/public/info (sem login, sem dados pessoais).
 export type PublicInfoDTO = {
-  studio: { name: string; city: string; whatsapp: string | null; instagram: string | null };
+  studio: { name: string; city: string; whatsapp: string | null; instagram: string | null; studioInstagram: string | null };
   policies: { bookingMinNoticeMinutes: number | null; bookingMaxAdvanceMinutes: number | null; cancellationMinNoticeMinutes: number | null; maxActiveReservations: number | null; requirePlan: boolean };
   plans: { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; durationDays: number; priceCents: number; promoPriceCents: number | null }[];
   nextClasses: { startsAt: string; endsAt: string; timezone: string; title: string; instructorName: string; capacity: number; available: number }[];

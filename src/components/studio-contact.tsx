@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
-import { studioInfo, studioInstagramLink, studioWhatsappLink } from '@/lib/ui/studio-info';
+import { instagramLink, studioInfo, studioWhatsappLink } from '@/lib/ui/studio-info';
 import { Icon } from './ui';
 
 // Discreet official contact (WhatsApp/Instagram). Hidden while unconfigured.
 export function StudioContact({ variant = 'links' }: { variant?: 'links' | 'buttons' }) {
-  const whatsapp = studioWhatsappLink(); const instagram = studioInstagramLink();
-  if (!whatsapp && !instagram) return null;
+  const whatsapp = studioWhatsappLink(); const { instagrams } = studioInfo;
+  if (!whatsapp && !instagrams.length) return null;
   const className = variant === 'buttons' ? 'button secondary' : undefined;
   return <ul className={`studio-contact ${variant}`} aria-label="Contato do Studio">
     {whatsapp && <li><a className={className} href={whatsapp} target="_blank" rel="noopener noreferrer"><Icon name="message" />WhatsApp {studioInfo.whatsappDisplay}</a></li>}
-    {instagram && <li><a className={className} href={instagram} target="_blank" rel="noopener noreferrer"><Icon name="instagram" />Instagram @{studioInfo.instagram}</a></li>}
+    {instagrams.map(handle => <li key={handle}><a className={className} href={instagramLink(handle)} target="_blank" rel="noopener noreferrer"><Icon name="instagram" />Instagram @{handle}</a></li>)}
   </ul>;
 }
 
