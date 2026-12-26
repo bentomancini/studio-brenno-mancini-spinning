@@ -1,8 +1,8 @@
 <div align="center">
 
-![Studio Brenno Mancini — Seu ritmo. Sua próxima aula.](docs/assets/github-cover.svg)
+![Sprint Club Holambra — Seu ritmo. Sua próxima aula.](docs/assets/github-cover.svg)
 
-# Studio Brenno Mancini Spinning
+# Sprint Club Holambra
 
 **Escolha sua aula. Reserve sua bicicleta. Acompanhe seu ritmo.**
 
@@ -16,7 +16,7 @@ Plataforma web para organizar a experiência dos alunos e a operação diária d
 
 ## O projeto
 
-O **Studio Brenno Mancini Spinning** reúne agenda, disponibilidade de bicicletas, reservas e presença em uma aplicação acessível pelo navegador. O aluno encontra sua próxima aula; a administração acompanha os cadastros e organiza a operação do Studio.
+O **Sprint Club Holambra** reúne agenda, disponibilidade de bicicletas, reservas e presença em uma aplicação acessível pelo navegador. O aluno encontra sua próxima aula; a administração acompanha os cadastros e organiza a operação do Studio.
 
 A interface usa tons escuros e laranja, navegação adaptada para celular e formulários com feedback de carregamento, sucesso e erro. A disponibilidade é conferida pelo servidor no momento da reserva.
 
@@ -154,7 +154,7 @@ As políticas de reserva precisam ser configuradas pelo Studio. O projeto não i
 
 <div align="center">
 
-**Studio Brenno Mancini · Spinning**<br />
+**Sprint Club Holambra**<br />
 Desenvolvido por [Bento Mancini](https://github.com/bentomancini)
 
 </div>

@@ -20,7 +20,7 @@ function item(overrides: Partial<ClaimedItem> = {}): ClaimedItem {
     bikeLabel: 'B07', charge: null, push: [{ endpoint, p256dh, auth }], ...overrides,
   };
 }
-const emailEnv = { apiKey: 'test-brevo-key-not-real-0000', senderEmail: 'studiobrennomancini@gmail.com', senderName: 'Studio Brenno Mancini' };
+const emailEnv = { apiKey: 'test-brevo-key-not-real-0000', senderEmail: 'studiobrennomancini@gmail.com', senderName: 'Sprint Club Holambra' };
 const pushEnv = { publicKey: 'test-public', privateKey: 'test-private', subject: 'mailto:studiobrennomancini@gmail.com' };
 const reply = (status: number) => new Response('{}', { status });
 
@@ -67,7 +67,7 @@ describe('channels', () => {
     const [url, init] = fetcher.mock.calls[0];
     expect(url).toBe('https://api.brevo.com/v3/smtp/email');
     expect(init.headers).toMatchObject({ 'api-key': emailEnv.apiKey, 'content-type': 'application/json' });
-    expect(JSON.parse(init.body as string)).toMatchObject({ sender: { name: 'Studio Brenno Mancini', email: 'studiobrennomancini@gmail.com' }, to: [{ email: 'maria@example.invalid' }], subject: message.subject, htmlContent: message.html, textContent: message.text });
+    expect(JSON.parse(init.body as string)).toMatchObject({ sender: { name: 'Sprint Club Holambra', email: 'studiobrennomancini@gmail.com' }, to: [{ email: 'maria@example.invalid' }], subject: message.subject, htmlContent: message.html, textContent: message.text });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(400))).toEqual({ state: 'skipped', error: 'email:rejected-400' });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(429))).toEqual({ state: 'failed', error: 'email:http-429' });
     expect(await sendEmail(item(), message, emailEnv, async () => reply(502))).toEqual({ state: 'failed', error: 'email:http-502' });

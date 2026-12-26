@@ -4,7 +4,7 @@
 // Tabelas e estilos inline porque é assim que Gmail/Outlook/Apple Mail renderizam.
 
 export const EMAIL_STUDIO = {
-  name: 'Studio Brenno Mancini',
+  name: 'Sprint Club Holambra',
   city: 'Holambra-SP',
   site: 'https://studio-brenno-mancini-spinning.vercel.app',
   whatsappLabel: '(19) 99838-1528', whatsappUrl: 'https://wa.me/5519998381528',
@@ -79,11 +79,8 @@ export function emailHtml(m: EmailLayout) {
     + `<!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0"><tr><td><![endif]-->`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px">`
     // Marca
-    + `<tr><td style="padding:0 6px 22px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>`
-    + `<td style="vertical-align:middle;padding-right:12px"><a href="${e(site)}"><img src="${e(site)}/icon-192.png" width="44" height="44" alt="" style="display:block;border:0;border-radius:12px"></a></td>`
-    + `<td style="vertical-align:middle"><a href="${e(site)}" style="text-decoration:none"><span style="display:block;font-family:${BODY};font-size:18px;line-height:20px;font-weight:700;letter-spacing:-.02em;color:${C.text}">${EMAIL_STUDIO.name}</span>`
-    + `<span style="display:block;font-family:${BODY};font-size:11px;line-height:16px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:${C.accent}">Spinning</span></a></td>`
-    + `</tr></table></td></tr>`
+    // PNG: e-mail não aceita SVG. Com imagens bloqueadas aparece o nome (alt).
+    + `<tr><td style="padding:0 6px 22px"><a href="${e(site)}" style="text-decoration:none"><img src="${e(site)}/logo-email.png" width="160" alt="${EMAIL_STUDIO.name}" style="display:block;border:0;width:160px;height:auto;font-family:${BODY};font-size:18px;font-weight:700;color:${C.text}"></a></td></tr>`
     // Cartão
     + `<tr><td height="6" bgcolor="${tone.color}" style="height:6px;background:${tone.color};border-radius:18px 18px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>`
     + `<tr><td class="sbm-card" bgcolor="${C.card}" style="background:${C.card};border:1px solid ${C.border};border-top:0;border-radius:0 0 18px 18px;padding:32px 34px">`

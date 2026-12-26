@@ -21,7 +21,7 @@ export type ClaimedItem = {
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
 
 export const STUDIO = {
-  name: 'Studio Brenno Mancini',
+  name: 'Sprint Club Holambra',
   /** Plans have no class zone: their dates are shown in the Studio's zone. */
   timezone: 'America/Sao_Paulo',
   senderEmail: 'studiobrennomancini@gmail.com',

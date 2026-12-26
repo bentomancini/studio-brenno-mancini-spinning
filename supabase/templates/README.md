@@ -10,11 +10,11 @@ o conteúdo do arquivo inteiro no corpo (aba *Source*), depois **Save**.
 
 | Aba no Supabase | Arquivo | Assunto (Subject) |
 | --- | --- | --- |
-| Confirm signup | `confirmation.html` | Confirme seu e-mail · Studio Brenno Mancini |
-| Reset password | `recovery.html` | Crie uma nova senha · Studio Brenno Mancini |
-| Invite user | `invite.html` | Seu acesso ao Studio Brenno Mancini chegou |
-| Magic link | `magic_link.html` | Seu link de acesso · Studio Brenno Mancini |
-| Change email address | `email_change.html` | Confirme o novo e-mail · Studio Brenno Mancini |
+| Confirm signup | `confirmation.html` | Confirme seu e-mail · Sprint Club Holambra |
+| Reset password | `recovery.html` | Crie uma nova senha · Sprint Club Holambra |
+| Invite user | `invite.html` | Seu acesso ao Sprint Club Holambra chegou |
+| Magic link | `magic_link.html` | Seu link de acesso · Sprint Club Holambra |
+| Change email address | `email_change.html` | Confirme o novo e-mail · Sprint Club Holambra |
 
 Cadastro, senha e convite usam `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=...`,
 a rota do app que confirma o link (ver `docs/SETUP.md`). Não troque por `{{ .ConfirmationURL }}`:

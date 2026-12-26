@@ -36,7 +36,7 @@ describe('add to calendar', () => {
     const url = new URL(googleCalendarUrl({ id: session.id, title: 'Spinning', startsAt: session.startsAt, endsAt: session.endsAt }));
     expect(url.hostname).toBe('calendar.google.com');
     expect(url.searchParams.get('dates')).toBe('20261212T210000Z/20261212T214500Z');
-    expect(url.searchParams.get('text')).toContain('Studio Brenno Mancini');
+    expect(url.searchParams.get('text')).toContain('Sprint Club Holambra');
     expect(url.searchParams.has('location')).toBe(false);
   });
   test('ics is a valid single event with escaped text and CRLF lines', () => {
@@ -44,7 +44,7 @@ describe('add to calendar', () => {
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
     expect(ics).toContain('DTSTART:20261212T210000Z\r\n');
     expect(ics).toContain('DTEND:20261212T214500Z\r\n');
-    expect(ics).toContain('SUMMARY:Spinning\\, ritmo\\; forte · Studio Brenno Mancini');
+    expect(ics).toContain('SUMMARY:Spinning\\, ritmo\\; forte · Sprint Club Holambra');
     expect(ics.split('\r\n').every(line => line.length <= 75)).toBe(true);
     expect(ics).not.toContain('LOCATION');
   });

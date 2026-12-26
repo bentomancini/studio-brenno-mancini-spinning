@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title description">
-  <title id="title">Studio Brenno Mancini — Spinning</title>
+  <title id="title">Sprint Club Holambra — Spinning</title>
   <desc id="description">Agenda, bicicletas e reservas em um só lugar. Plataforma web para alunos e administração, com experiência mobile e desktop.</desc>
   <rect width="1280" height="420" rx="24" fill="#141715"/>
   <rect x="1" y="1" width="1278" height="418" rx="23" fill="none" stroke="#303932"/>
   <g font-family="Arial, Helvetica, sans-serif">
-    <text x="64" y="72" font-size="16" letter-spacing="4" fill="#ff875f">STUDIO BRENNO MANCINI</text>
+    <text x="64" y="72" font-size="16" letter-spacing="4" fill="#ff875f">SPRINT CLUB HOLAMBRA</text>
     <text x="60" y="173" font-size="88" font-weight="700" letter-spacing="-4" fill="#f7f5f0">Seu ritmo.</text>
     <text x="60" y="267" font-size="88" font-weight="700" letter-spacing="-4" fill="#ff875f">Sua próxima aula.</text>
     <text x="64" y="326" font-size="23" fill="#c4c9c2">Agenda, bicicletas e reservas em um só lugar.</text>

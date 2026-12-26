@@ -6,7 +6,7 @@ export const studioInfo: {
   instagram: string | null;
   email: string | null; address: string | null;
 } = {
-  name: 'Studio Brenno Mancini',
+  name: 'Sprint Club Holambra',
   // Digits only with country code, used in wa.me links.
   whatsapp: '5519998381528',
   whatsappDisplay: '(19) 99838-1528',

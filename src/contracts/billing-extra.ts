@@ -74,7 +74,7 @@ export type PublicInfoDTO = {
   nextClasses: { id: string; startsAt: string; endsAt: string; timezone: string; title: string; instructorName: string; capacity: number; available: number }[];
 };
 // Public contact of the Studio (same values as src/lib/ui/studio-info.ts).
-export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Studio Brenno Mancini', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini' };
+export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini' };
 
 // GET /me (extra fields) and POST /me/terms.
 export type TermsDTO = { termsVersion: string | null; termsAcceptedAt: string | null };

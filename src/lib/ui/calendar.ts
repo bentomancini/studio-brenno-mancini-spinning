@@ -26,7 +26,7 @@ function fold(line: string) {
 
 export function icsContent(event: CalendarEvent, now = new Date()) {
   const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Studio Brenno Mancini//Agenda//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Sprint Club Holambra//Agenda//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${event.id}@studio-brenno-mancini`,
     `DTSTAMP:${stamp(now.toISOString())}`,
@@ -44,7 +44,7 @@ export function icsContent(event: CalendarEvent, now = new Date()) {
 export function downloadIcs(event: CalendarEvent) {
   const url = URL.createObjectURL(new Blob([icsContent(event)], { type: 'text/calendar;charset=utf-8' }));
   const link = document.createElement('a');
-  link.href = url; link.download = 'aula-studio-brenno-mancini.ics';
+  link.href = url; link.download = 'aula-sprint-club-holambra.ics';
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

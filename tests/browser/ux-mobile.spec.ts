@@ -64,7 +64,7 @@ test('phone: next class first, booking without scrolling, attendance on the clas
     await expect(google).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
     const download = student.page.waitForEvent('download');
     await student.page.getByRole('button', { name: 'Outro calendário' }).click();
-    expect((await download).suggestedFilename()).toBe('aula-studio-brenno-mancini.ics');
+    expect((await download).suggestedFilename()).toBe('aula-sprint-club-holambra.ics');
 
     // Profile: "Fale com o Studio" with WhatsApp and Instagram.
     await student.page.goto('/aluno/perfil');

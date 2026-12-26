@@ -20,8 +20,6 @@
 .footer { max-width: 1264px; margin: auto; padding: 36px 32px; display: flex; gap: 24px; align-items: center; justify-content: space-between; color: var(--secondary); font-size: 14px; border-top: 1px solid var(--border); }
 .footer p { margin: 0; max-width: 430px; }
 .footer a { color: var(--text); min-height: 44px; display: inline-flex; align-items: center; }
-/* The brand is a link too, but a column: keep "SPINNING" aligned under the name, like in the header. */
-.footer a:global(.brand) { align-items: flex-start; justify-content: center; }
 .footerContact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
 
 /* Telas de Autenticação */
@@ -253,8 +251,12 @@
   .authForm { padding: 36px; }
 }
 
+/* Phones: the logo leaves room for "Criar conta" on one line. */
+@media(max-width: 480px) {
+  .publicHeader :global(.brand) img { height: 26px; }
+}
 @media(max-width: 380px) {
-  .publicHeader :global(.brand) { font-size: 14px; }
+  .publicHeader :global(.brand) img { height: 22px; }
   .tabItem { font-size: 12px; letter-spacing: 0; }
   .tabIcon { width: 44px; }
   .tabIcon svg { width: 20px; height: 20px; }

@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { PrivateActorContext } from '@/lib/ui/actor-context';
@@ -16,7 +17,8 @@ const paths: Record<IconName, ReactNode> = {
   card: <><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20M6 15h4" /></>, copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>,
 };
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) { return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>; }
-export function Brand({ inverse = false }: { inverse?: boolean }) { return <Link href="/" className={`brand${inverse ? ' inverse' : ''}`} aria-label="Studio Brenno Mancini Spinning, início"><span>Studio Brenno Mancini</span><span className="brand-sub">Spinning</span></Link>; }
+// The studio logo: side by side in the top bars; `full` is the complete, stacked artwork.
+export function Brand({ full = false }: { full?: boolean }) { return <Link href="/" className={`brand${full ? ' full' : ''}`} aria-label="Sprint Club Holambra, início">{full ? <Image src="/logo.svg" alt="" width={1392} height={894} loading="eager" unoptimized /> : <Image src="/logo-horizontal.svg" alt="" width={1772} height={300} loading="eager" unoptimized />}</Link>; }
 const publicStatus = () => 'verified' as const;
 const checkingStatus = () => 'checking' as const;
 const noSubscription = () => () => {};

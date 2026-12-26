@@ -48,7 +48,7 @@ describe('regras do Studio a partir das políticas públicas', () => {
   });
   test('privacidade: controlador, operadores, retenção e nenhum CPF/CNPJ', () => {
     const all = JSON.stringify(privacySections());
-    expect(PRIVACY_CONTROLLER).toBe('Brenno Mancini — Studio Brenno Mancini, Holambra-SP');
+    expect(PRIVACY_CONTROLLER).toBe('Brenno Mancini — Sprint Club Holambra, Holambra-SP');
     for (const word of ['Supabase', 'Vercel', 'Brevo', 'fora do Brasil', 'até 5 anos', 'peça ao Studio uma cópia dos seus dados', 'Pedir exclusão da conta', '(19) 99838-1528']) expect(all).toContain(word);
     expect(all).not.toMatch(/CPF|CNPJ|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/);
     expect(TERMS_VERSION).toBe('2026-12-11');

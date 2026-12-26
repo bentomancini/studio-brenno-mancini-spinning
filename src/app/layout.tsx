@@ -20,8 +20,8 @@ const barlowCondensed = localFont({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'Studio Brenno Mancini Spinning', template: '%s | Studio Brenno Mancini' },
-  description: 'Consulte a agenda e gerencie suas reservas de spinning no Studio Brenno Mancini.',
+  title: { default: 'Sprint Club Holambra', template: '%s | Sprint Club Holambra' },
+  description: 'Consulte a agenda e gerencie suas reservas de spinning no Sprint Club Holambra.',
   robots: { index: false, follow: false },
   verification: { google: ['QZQE1NBuZd0-tgmrA_CxNZ0qHkhmH-lShpg41MZqg-k', 'dVia4LCzlHoHvA1iH9TR6Oa6Sx73fLrWVsf51Zgd0H8'] },
   icons: {
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Studio Mancini',
+    title: 'Sprint Club',
   },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#141715', colorScheme: 'dark' };

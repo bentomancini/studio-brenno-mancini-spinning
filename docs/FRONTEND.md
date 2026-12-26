@@ -37,7 +37,7 @@ Refinamento do visual existente (mesma paleta, fontes e componentes), pensado pa
 - **Textos**: sem jargão técnico (servidor, intenção, versão, UUID). Mensagens de regra mais humanas em `lib/ui/api.ts`.
 - **Contato do Studio**: `lib/ui/studio-info.ts` centraliza os dados confirmados pelo dono — WhatsApp (19) 99838-1528 (`wa.me/5519998381528`) e Instagram @brennomancini; e-mail e endereço seguem `null` e ficam ocultos. Aparecem de forma discreta no rodapé da home, em "Fale com o Studio" no Perfil, em "Enviar comprovante pelo WhatsApp" no Pix (texto pronto com a referência SBM… e o plano) e junto da mensagem de cancelamento fora do prazo (`studio-contact.tsx`).
 - **Regras confirmadas pelo dono**: prazo de cancelamento de 200 min; falta sem cancelar desconta a aula do pacote (comportamento atual do servidor; a interface não promete devolução nesse caso).
-- **PWA**: `icon-maskable-512.png` (marca a 72% sobre o próprio fundo) declarado com `purpose: 'maskable'`, mantendo os ícones `any`.
+- **PWA**: `icon-maskable-512.png` (símbolo a 64% sobre fundo preto) declarado com `purpose: 'maskable'`, mantendo os ícones `any`.
 
 ## Notificações (push e e-mail)
 
@@ -69,7 +69,7 @@ Não se faz reserva em callback. Links sensíveis continuam sujeitos à orienta�
 
 Paleta, fontes Barlow Condensed 700/Source Sans 3 e raios seguem o briefing aprovado. Fontes Latin são auto-hospedadas a partir de pacotes fixados, com licença OFL em `FONT-LICENSES.md`; build não busca fontes. A landing usa composição editorial honesta e cadência estática, **sem foto não licenciada, logo oficial inventado, endereço, depoimentos, instrutores, números ou preços falsos**. O rodapé informa a pendência de fotografias oficiais. Não foi copiado conteúdo/asset da Velocity nem se alega ter inspecionado sua aparência completa.
 
-`icon.svg` é um ícone utilitário provisório de cadência, não um logotipo oficial. O redirecionamento fixo `/favicon.ico` evita erros implícitos de favicon nos documentos HTML sem scripts. Não foi adicionado manifesto/PWA, instalação nativa ou cache offline.
+**Marca (Sprint Club Holambra, 25/12/2026):** logo oficial enviada pelo dono, vetorizada. `public/icon.svg` = só o símbolo (celular e aba do navegador); `public/logo.svg` = logo completa (rodapé, menu do admin, avisos, página offline); `public/logo-horizontal.svg` = mesma arte lado a lado, para as barras do topo; `public/logo-email.png` = e-mails. Depois de mudar um vetor, rode `node scripts/generate-icons.mjs` e suba `VERSION` em `public/sw.js`. O redirecionamento fixo `/favicon.ico` evita erros implícitos de favicon nos documentos HTML sem scripts. Não foi adicionado manifesto/PWA, instalação nativa ou cache offline.
 
 Skills efetivamente lidas: `ui-craft` (incluindo recipes de auth/landing/dashboard e craft intent), `uxsys-webapp-ui-skill` (estados, operação e verificação), `uxsys-marketing-site-skill` (conversão/conteúdo). O briefing anterior substituiu nova descoberta/votação. Scripts genéricos das skills não foram executados: a verificação específica de contrato/runtime/Playwright deste repositório cobre os fluxos reais com maior precisão. Sem serviço externo, Figma ou delegação adicional.
 

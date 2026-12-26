@@ -4,9 +4,9 @@ export const dynamic = 'force-static';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Studio Brenno Mancini Spinning',
-    short_name: 'Studio Mancini',
-    description: 'Consulte a agenda e gerencie suas reservas no Studio Brenno Mancini.',
+    name: 'Sprint Club Holambra',
+    short_name: 'Sprint Club',
+    description: 'Consulte a agenda e gerencie suas reservas no Sprint Club Holambra.',
     id: '/',
     // Opened from the home screen, the app goes straight to the student area;
     // unauthenticated visitors are redirected to login by the server.

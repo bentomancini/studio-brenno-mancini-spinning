@@ -107,7 +107,7 @@ VIEWPORTS.forEach(({ name, viewport }, index) => {
         expect(href.searchParams.get('text')).toContain('TEST · Aula de integração UI');
         await expect(google).toHaveAttribute('target', '_blank');
         const downloading = page.waitForEvent('download'); await page.getByRole('button', { name: 'Outro calendário' }).click();
-        const download = await downloading; expect(download.suggestedFilename()).toBe('aula-studio-brenno-mancini.ics');
+        const download = await downloading; expect(download.suggestedFilename()).toBe('aula-sprint-club-holambra.ics');
         const ics = await readFile((await download.path())!, 'utf8');
         expect(ics).toContain('BEGIN:VCALENDAR'); expect(ics).toContain(`DTSTART:${start}`); expect(ics).toContain(`UID:${state.sessionId}@studio-brenno-mancini`);
         await info.attach('aula.ics', { body: ics, contentType: 'text/calendar' });

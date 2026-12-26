@@ -20,7 +20,7 @@ const templates: Record<string, Parameters<typeof emailHtml>[0]> = {
     greeting: 'Que bom ter você no Studio!',
     paragraphs: ['Falta só um passo: confirme seu e-mail para entrar no app, escolher sua bike e reservar suas aulas.'],
     button: { label: 'Confirmar meu e-mail', url: confirmUrl('signup') }, showLink: true,
-    note: 'Se você não criou uma conta no Studio Brenno Mancini, é só ignorar este e-mail.',
+    note: 'Se você não criou uma conta no Sprint Club Holambra, é só ignorar este e-mail.',
   },
   recovery: {
     origin, raw: true, eyebrow: 'Sua conta', title: 'Crie uma nova senha', preheader: 'Use o botão para criar uma nova senha no app do Studio.',
@@ -32,7 +32,7 @@ const templates: Record<string, Parameters<typeof emailHtml>[0]> = {
   invite: {
     origin, raw: true, eyebrow: 'Convite', title: 'Seu acesso chegou', preheader: 'O Studio criou seu acesso ao app de reservas.',
     greeting: 'Olá!',
-    paragraphs: ['O Studio Brenno Mancini criou seu acesso ao app. Por ele você reserva aulas, escolhe sua bike e acompanha seu plano.', 'Toque no botão para ativar sua conta e criar sua senha.'],
+    paragraphs: ['O Sprint Club Holambra criou seu acesso ao app. Por ele você reserva aulas, escolhe sua bike e acompanha seu plano.', 'Toque no botão para ativar sua conta e criar sua senha.'],
     button: { label: 'Ativar minha conta', url: confirmUrl('invite') }, showLink: true,
     note: 'Se você não esperava este convite, é só ignorar este e-mail.',
   },

@@ -69,11 +69,9 @@ small, .hint { font-size: 14px; line-height: 20px; color: var(--secondary); }
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: 100; transform: translateY(-150%); background: var(--surface); padding: 12px 20px; color: var(--text); border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
 .skip-link:focus { transform: none; }
 
-.brand { color: var(--text); display: inline-flex; flex-direction: column; text-decoration: none; font-weight: 800; line-height: 20px; letter-spacing: -.02em; font-size: 18px; }
-.brand:hover { color: var(--text); }
-.brand-sub { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; font-weight: 700; color: var(--accent); }
-.brand.inverse, .brand.inverse:hover { color: var(--text); }
-.brand.inverse .brand-sub { color: var(--accent); }
+.brand { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 36px; }
+.brand img { display: block; height: 36px; width: auto; }
+.brand.full img { height: auto; width: 148px; }
 
 /* Botões Modernos e Touch-Friendly */
 .button {

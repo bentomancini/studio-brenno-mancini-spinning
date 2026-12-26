@@ -37,7 +37,7 @@ export function StudentFile({ id }: { id: string }) {
   const membership = memberships.data?.find(row => row.studentId === id)?.membership;
   const own = (payments.data ?? []).filter(payment => payment.studentId === id);
   const first = student.fullName.split(' ')[0];
-  const whatsapp = whatsappLink(student.phone, `Olá ${first}! Aqui é do Studio Brenno Mancini.`);
+  const whatsapp = whatsappLink(student.phone, `Olá ${first}! Aqui é do Sprint Club Holambra.`);
   const done = (message: string) => { setDialog(null); setVoiding(null); setSuccess(message); revalidateStudio(); };
   return <>
     <Link className="back-link" href="/admin/alunos">← Alunos</Link>

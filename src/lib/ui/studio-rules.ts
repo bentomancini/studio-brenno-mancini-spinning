@@ -54,7 +54,7 @@ export function studioRules(policies: PublicPolicies = PRODUCTION_POLICIES): Rul
 }
 
 // Política de Privacidade (texto-base LGPD). Não inclui CPF/CNPJ.
-export const PRIVACY_CONTROLLER = 'Brenno Mancini — Studio Brenno Mancini, Holambra-SP';
+export const PRIVACY_CONTROLLER = 'Brenno Mancini — Sprint Club Holambra, Holambra-SP';
 export type PrivacySection = { id: string; title: string; paragraphs: string[]; items?: string[] };
 export function privacySections(): PrivacySection[] {
   const contact = [studioInfo.whatsappDisplay && `WhatsApp ${studioInfo.whatsappDisplay}`, studioInfo.instagram && `Instagram @${studioInfo.instagram}`].filter(Boolean).join(' ou ');

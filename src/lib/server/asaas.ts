@@ -55,7 +55,7 @@ export type LinkInput = { method: 'boleto' | 'card'; amountCents: number; planNa
 export function paymentLinkBody(input: LinkInput) {
   const installments = input.method === 'card' ? Math.min(Math.max(Math.trunc(input.maxInstallments), 1), 12) : 1;
   return {
-    name: `Studio Brenno Mancini · ${input.planName}`.slice(0, 120),
+    name: `Sprint Club Holambra · ${input.planName}`.slice(0, 120),
     description: `Plano ${input.planName} (pedido ${input.reference})`.slice(0, 500),
     billingType: input.method === 'boleto' ? 'BOLETO' : 'CREDIT_CARD',
     chargeType: installments > 1 ? 'INSTALLMENT' : 'DETACHED',

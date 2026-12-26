@@ -31,12 +31,12 @@ export function LegalLinks({ className }: { className?: string }) {
 }
 
 export function PublicFooter() {
-  return <footer className={studio.footer}><Brand inverse /><div className={studio.footerContact}><LegalLinks /><Link href="/entrar">Entrar</Link></div><p>Site desenvolvido por <a href="https://www.instagram.com/bento_mancini/" target="_blank" rel="noopener noreferrer">Bento Mancini</a></p></footer>;
+  return <footer className={studio.footer}><Brand full /><div className={studio.footerContact}><LegalLinks /><Link href="/entrar">Entrar</Link></div><p>Site desenvolvido por <a href="https://www.instagram.com/bento_mancini/" target="_blank" rel="noopener noreferrer">Bento Mancini</a></p></footer>;
 }
 
 export function PublicPage({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return <div className={studio.landing}>
-    <header className={studio.publicHeader}><Brand inverse /><nav aria-label="Navegação principal" className={studio.publicNav}><Link href="/entrar">Entrar</Link><Link href="/cadastro" className="button secondary">Criar conta</Link></nav></header>
+    <header className={studio.publicHeader}><Brand /><nav aria-label="Navegação principal" className={studio.publicNav}><Link href="/entrar">Entrar</Link><Link href="/cadastro" className="button secondary">Criar conta</Link></nav></header>
     <main id="conteudo" tabIndex={-1} className={styles.legalMain}>
       <header className={styles.legalHead}><h1>{title}</h1><p>{description}</p><p className={styles.legalVersion}>Versão de {versionLabel()}</p></header>
       {children}

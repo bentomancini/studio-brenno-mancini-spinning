@@ -1,12 +1,12 @@
-// Studio Brenno Mancini - app shell service worker.
+// Sprint Club Holambra - app shell service worker.
 // Safety rules: never cache /api/, private pages (/aluno, /admin) or auth flows.
 // Only immutable build assets, icons and fonts are cached; navigations go to the
 // network and fall back to a static offline page when there is no connection.
 // It also shows Web Push notices and opens the app on tap (same origin only).
-const VERSION = 'studio-v1';
+const VERSION = 'studio-v2';
 const STATIC_CACHE = `${VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
-const PRECACHE = [OFFLINE_URL, '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/icon.svg'];
+const PRECACHE = [OFFLINE_URL, '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/icon.svg', '/logo.svg', '/logo-horizontal.svg'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(STATIC_CACHE).then(cache => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -30,7 +30,7 @@ self.addEventListener('push', event => {
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data ? event.data.text() : '' }; }
   if (!data || typeof data !== 'object') data = {};
   const url = sameOriginUrl(data.url) || new URL('/aluno', self.location.origin).href;
-  const title = typeof data.title === 'string' && data.title ? data.title : 'Studio Brenno Mancini';
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Sprint Club Holambra';
   event.waitUntil(self.registration.showNotification(title, {
     body: typeof data.body === 'string' ? data.body : '',
     icon: '/icon-192.png',

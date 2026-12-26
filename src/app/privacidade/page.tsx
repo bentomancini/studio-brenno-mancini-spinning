@@ -3,7 +3,7 @@ import { PrivacyContent, PublicPage } from '@/components/public-site';
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade',
-  description: 'Como o Studio Brenno Mancini cuida dos seus dados (LGPD).',
+  description: 'Como o Sprint Club Holambra cuida dos seus dados (LGPD).',
   alternates: { canonical: 'https://studio-brenno-mancini-spinning.vercel.app/privacidade' },
   robots: { index: true, follow: true },
 };
