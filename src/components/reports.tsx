@@ -50,7 +50,7 @@ export function AdminReports() {
           })}</tbody></table>}
       </section>
     </>}
-    {month && <ExportBox month={month} />}
+    {month && (data || report.error !== undefined) && <ExportBox month={month} />}
   </>;
 }
 

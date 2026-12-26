@@ -39,7 +39,7 @@ E-mail de login não tem mutação neste lote (requer fluxo dedicado de troca/re
 
 Callbacks fora da base: `GET /auth/callback?code=...&flow=recovery` (flow omitido no cadastro), `GET/POST /auth/confirm`, `GET /auth/result`. Redirects são fixos à própria origem; query `next`, URLs externas ou caminhos arbitrários nunca são usados. Links são dados sensíveis: configurar ingress/APM para não registrar query de callbacks nem headers Cookie/Authorization.
 
-Handoff de navegador: `/auth/result` responde 303 para `/aluno`, `/redefinir-senha` ou `/entrar?result=invalid_link`, nunca JSON como destino final. Essas flags não concedem sessão/grant. `/auth/confirm` mantém GET não consumidor e POST com Origin/prova; documentos de erro preservam 4xx/503 e não expõem tokens. As rotas JSON `/api/v1/auth/*` permanecem inalteradas.
+Handoff de navegador: `/auth/result` responde 303 para `/aluno`, `/redefinir-senha` (`?convite=1` no convite: o aluno cria a primeira senha com o mesmo grant de uso único da recuperação) ou `/entrar?result=invalid_link`, nunca JSON como destino final. Essas flags não concedem sessão/grant. `/auth/confirm` mantém GET não consumidor e POST com Origin/prova; documentos de erro preservam 4xx/503 e não expõem tokens. As rotas JSON `/api/v1/auth/*` permanecem inalteradas.
 
 ## Agenda e reservas (autenticadas)
 
@@ -124,7 +124,7 @@ Contratos em `src/contracts/billing-extra.ts` (reexportado por `@/contracts`). N
 {"error":{"code":"SESSION_FULL","requestId":"uuid","operation":{"outcome":"rejected","error":{"code":"SESSION_FULL"}}}}
 ```
 
-- 401: `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `RECOVERY_INVALID`, `CONFIRMATION_INVALID`.
+- 401: `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_CONFIRMED`, `RECOVERY_INVALID`, `CONFIRMATION_INVALID`.
 - 403: `FORBIDDEN`, `ACCOUNT_DISABLED`, `CSRF_REJECTED`, convite não confirmado.
 - 404: `NOT_FOUND` (inclui IDOR).
 - 409: duplicidade/lotação/bike/política/janelas/dependências/transição/versão/idempotência. Exemplos: `POLICY_UNCONFIGURED`, `CAPACITY_BELOW_RESERVATIONS`, `BIKE_SCHEDULE_OVERLAP`, `SESSION_TERMINAL`.

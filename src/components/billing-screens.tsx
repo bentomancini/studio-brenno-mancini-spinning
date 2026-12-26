@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { calendarDaysUntil, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
-import { revalidateStudio, useResource, useUnsavedChanges } from '@/lib/ui/hooks';
+import { revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
 import { formatCents, pixPayload } from '@/lib/pix';
 import { studioWhatsappLink } from '@/lib/ui/studio-info';
 import type { PageResult } from '@/lib/ui/types';
@@ -44,9 +44,8 @@ function PaymentBadge({ status }: { status: PaymentStatusV2 }) { return <Payment
 
 // Shown on the student home: a call to action without an active plan, and a
 // discreet status line (credits/validity) while the plan is active.
-export function PlanCallout() {
-  const billing = useResource<StudentBillingDTO>('me/billing');
-  const data = billing.data; const membership = data?.membership;
+export function PlanCallout({ data }: { data?: StudentBillingDTO }) {
+  const membership = data?.membership;
   if (!data || !membership) return null;
   if (membership.status === 'active') return <PlanStatusLine billing={data} />;
   const pending = !!membership.pending; const expired = membership.status === 'expired';
@@ -157,7 +156,7 @@ function PixCheckout({ payment, pix, auto, onCancel, busy }: { payment: PaymentD
       </details>
     </div>}
     {/* Outside the Pix block: the order can be cancelled even if Pix is not configured. */}
-    <div className="actions"><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>
+    {auto !== 'loading' && <div className="actions"><Button className="quiet" busy={busy} onClick={onCancel}>Cancelar pedido</Button></div>}
   </section>;
 }
 
@@ -191,6 +190,7 @@ export function StudentPlans() {
   useEffect(() => { if (new URLSearchParams(window.location.search).get('pagamento') === 'asaas') setReturned(true); }, []);
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>(); const [confirmPlan, setConfirmPlan] = useState<PlanDTO | null>(null);
   const [justCreated, setJustCreated] = useState(false); const [confirmCancel, setConfirmCancel] = useState(false); const [showPlans, setShowPlans] = useState(false);
+  const ready = useSettled(resource, asaas);
   const data = resource.data; const { reload } = resource;
   const auto = useAutoPix(data?.membership.pending, asaas); const waiting = !!auto && auto !== 'loading';
   // The webhook frees the plan: look for it while the order is open and the screen is visible.
@@ -225,7 +225,7 @@ export function StudentPlans() {
     try { await privateApi.request(`me/billing/payments/${payment.id}/cancel`, { method: 'POST', body: {} }); setShowPlans(false); resource.reload(); }
     catch (error) { setError(error); resource.reload(); } finally { setBusy(null); setConfirmCancel(false); }
   }
-  if (!data) return <><PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />{resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando planos…" />}</>;
+  if (!data || !ready) return <><PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />{resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando planos…" />}</>;
   const { membership, pix } = data; const pending = membership.pending;
   return <>
     <PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />
@@ -249,7 +249,7 @@ export function StudentPlans() {
     </section>
     {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
     {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} busy={busy === pending.id} onCancel={() => setConfirmCancel(true)} />}
-    {pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
+    {auto !== 'loading' && <>{pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <section style={{ marginTop: 36 }}>
       {pending && !showPlans ? <Button className="secondary full" actorExempt aria-expanded={false} onClick={() => setShowPlans(true)}>Quero trocar de plano</Button> : <>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
@@ -269,7 +269,7 @@ export function StudentPlans() {
     {(data.payments as PaymentV2[]).some(payment => payment.status !== 'pending') && <section style={{ marginTop: 40 }}>
       <div className={product.sectionHeading}><h2>Histórico de pagamentos</h2></div>
       <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} aulas restantes{Date.parse(payment.expiresAt!) <= Date.now() ? ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
-    </section>}
+    </section>}</>}
     {confirmCancel && pending && <Modal title="Cancelar este pedido?" onClose={() => setConfirmCancel(false)} busy={!!busy}><p>{pending.planName}, {formatCents(pending.amountCents)}.</p><Notice tone="warning"><strong>Já pagou este Pix? Não cancele.</strong> Aguarde a confirmação ou fale com o Studio.</Notice><div className="actions"><Button className="danger" busy={busy === pending.id} onClick={() => cancel(pending)}>Sim, cancelar pedido</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmCancel(false)}>Não, manter pedido</Button></div></Modal>}
     {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => setConfirmPlan(null)} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação.</p><div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmPlan(null)}>Manter pedido atual</Button></div></Modal>}
   </>;
@@ -390,7 +390,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanDTO | 'new'; onClose
 }
 
 function SettingsPanel() {
-  const privateApi = usePrivateApi(); const resource = useResource<AdminBillingDTO>('admin/billing');
+  const privateApi = usePrivateApi(); const resource = useResource<AdminBillingDTO>('admin/billing'); const asaas = useResource<AsaasConfigDTO>('me/billing/asaas'); const ready = useSettled(resource, asaas);
   const [values, setValues] = useState<{ pixKey: string; pixName: string; pixCity: string; requirePlan: boolean } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState(''); const [editor, setEditor] = useState<PlanDTO | 'new' | null>(null);
   const data = resource.data; const dirty = !!values && !!data && (values.pixKey !== (data.billing.pixKey ?? '') || values.pixName !== (data.billing.pixName ?? '') || values.pixCity !== (data.billing.pixCity ?? '') || values.requirePlan !== data.billing.requirePlan);
@@ -398,7 +398,7 @@ function SettingsPanel() {
   // Refill only from a finished load: while reloading after a save (or "Recarregar"),
   // `data` is still the old snapshot and would put the old values back in the form.
   useEffect(() => { if (data && !values && !resource.loading) setValues({ pixKey: data.billing.pixKey ?? '', pixName: data.billing.pixName ?? '', pixCity: data.billing.pixCity ?? '', requirePlan: data.billing.requirePlan }); }, [data, values, resource.loading]);
-  if (!data || !values) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading />;
+  if (!data || !values || !ready) return resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading />;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy || !values || !data) return;
     const parsed = billingUpdate.safeParse({ pixKey: values.pixKey.trim() || null, pixName: values.pixName.trim() || null, pixCity: values.pixCity.trim() || null, requirePlan: values.requirePlan });
@@ -410,7 +410,7 @@ function SettingsPanel() {
   const turningOn = values.requirePlan && !data.billing.requirePlan;
   return <>
     {saved && <Notice tone="success">{saved}</Notice>}
-    <AutoPixStatus />
+    <div className={styles.autoPixStatus}><AutoPixStatus /></div>
     <form className={`form-stack ${styles.settingsForm}`} onSubmit={save} noValidate>
       <h2>Recebedor do Pix manual</h2>
       <p className="muted">Usado quando o Pix automático está desligado ou fora do ar. Os alunos pagam direto para esta chave. O nome e a cidade aparecem no app do banco de quem paga.</p>
@@ -424,7 +424,7 @@ function SettingsPanel() {
       {error instanceof RequestError && error.code === 'VERSION_CONFLICT' && <Button className="secondary" onClick={() => { setValues(null); setError(undefined); resource.reload(); }}>Recarregar configurações</Button>}
       <div className="actions"><Button type="submit" busy={busy} disabled={!dirty}>Salvar configurações</Button></div>
     </form>
-    <CardInstallmentsSettings />
+    <CardInstallmentsSettings asaas={asaas} />
     <section style={{ marginTop: 40 }}>
       <div className={product.sectionHeading}><h2>Planos</h2><Button onClick={() => setEditor('new')}>Adicionar plano</Button></div>
       <div className={product.catalogRows}>{data.plans.map(plan => <article key={plan.id} className={product.catalogRow}><div><h2>{plan.name}</h2><p>{plan.onPromo ? <><s>{formatCents(plan.priceCents)}</s> {formatCents(plan.effectivePriceCents)} (lançamento{plan.promoEndsAt ? ` até ${dateOnly(plan.promoEndsAt)}` : ''})</> : formatCents(plan.priceCents)} · {planSummary(plan)}</p><p><span className={`badge ${plan.active ? 'positive' : ''}`}>{plan.active ? 'Disponível para alunos' : plan.priceCents == null ? 'Rascunho · preço a definir' : 'Oculto'}</span></p>{plan.description && <p>{plan.description}</p>}</div><div className="actions"><Button className="secondary" onClick={() => setEditor(plan)}>Editar</Button></div></article>)}</div>
@@ -444,15 +444,14 @@ const autoPixText: Record<Exclude<AsaasPixStatusDTO['status'], 'ready'>, string>
 };
 function AutoPixStatus() {
   const { data, error, reload } = useResource<AsaasPixStatusDTO>('admin/billing/asaas-pix');
-  if (!data) return error !== undefined ? <ErrorState error={error} retry={reload} /> : null;
+  if (!data) return error !== undefined ? <ErrorState error={error} retry={reload} /> : <Notice>Verificando o Pix automático…</Notice>;
   return data.status === 'ready' ? <Notice tone="success"><strong>Pix automático ligado.</strong> O plano é liberado sozinho quando o Pix cai no Asaas.</Notice>
     : <Notice tone="warning"><strong>Pix automático desligado.</strong> {autoPixText[data.status]} Enquanto isso, você confirma cada Pix.</Notice>;
 }
 
 // Boleto e cartão (Asaas): maximum card installments. Boleto is always single payment.
-function CardInstallmentsSettings() {
+function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; error?: unknown; reload: () => void } }) {
   const privateApi = usePrivateApi();
-  const asaas = useResource<AsaasConfigDTO>('me/billing/asaas');
   const [value, setValue] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState('');
   const current = asaas.data?.cardMaxInstallments; const selected = value ?? current ?? 1;
   async function save(event: FormEvent<HTMLFormElement>) {

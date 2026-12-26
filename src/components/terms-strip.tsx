@@ -12,12 +12,13 @@ import { Button, ErrorState, Icon, Modal, Notice } from './ui';
 import { usePrivateApi } from './private-actor';
 import styles from './v2.module.css';
 
-export function TermsStrip() {
+export function TermsStrip({ terms }: { terms?: TermsFields | null }) {
   const privateApi = usePrivateApi();
   const profile = useResource<Profile & TermsFields>('me');
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [done, setDone] = useState(false);
   if (done) return <div className={styles.termsStrip} role="status"><Icon name="check" size={18} /><span>Obrigado! Aceite registrado.</span></div>;
-  if (!needsTermsAcceptance(profile.data)) return null;
+  // The server's answer paints first; the profile corrects a page prefetched before the acceptance.
+  if (!needsTermsAcceptance(profile.data ?? terms)) return null;
   async function accept() {
     setBusy(true); setError(undefined);
     try { await privateApi.request('me/terms', { method: 'POST', body: { termsVersion: TERMS_VERSION } }); setOpen(false); setDone(true); revalidateStudio(); }

@@ -44,6 +44,8 @@
 .checkoutHead p { margin: 0; color: var(--secondary); }
 .amount { font: 700 34px/1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .checkoutBody { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 32px; align-items: start; }
+/* Room for the answer, which asks Asaas and can take a while: the form below does not jump. */
+.autoPixStatus { min-height: 84px; }
 .qr { width: 264px; height: 264px; padding: 12px; border-radius: 14px; background: #fff; display: grid; place-items: center; }
 .qr img { display: block; width: 240px; height: 240px; image-rendering: pixelated; }
 .qr :global(.loading) { color: #141715; }
@@ -106,6 +108,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
 .settingsForm h2 { margin: 0; font-size: 22px; }
 
 @media(max-width: 767px), (max-width: 1023px) and (pointer: coarse) {
+  .autoPixStatus { min-height: 132px; }
   .current { padding: 18px; }
   .current h2 { font-size: 22px; }
   .planGrid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
@@ -143,6 +146,7 @@ p.pendingTitle { margin-top: 8px; font-weight: 700; }
   .filterBar { display: flex; }
 }
 @media(max-width: 340px) {
+  .autoPixStatus { min-height: 156px; }
   .qr { width: 232px; height: 232px; padding: 8px; }
   .qr img { width: 216px; height: 216px; }
 }

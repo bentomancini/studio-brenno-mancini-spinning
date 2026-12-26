@@ -25,6 +25,8 @@
 
 /* Seletor semanal em formato de cápsulas / pills modernas */
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 28px; }
+.scheduleTools > :global(.field) { flex: 1 1 200px; min-width: 0; max-width: 340px; }
+.instructorFilter { max-width: 340px; margin: 0 0 24px; }
 .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 80px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 6px; color: var(--secondary); transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .day span:first-child { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
 .day span:nth-of-type(2) { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
@@ -149,6 +151,7 @@
 /* Perfil: notificações */
 .notifyList { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--text); line-height: 1.45; }
 .notifyGroup { margin-top: 20px; display: grid; gap: 8px; justify-items: start; }
+.notifyLoading { min-height: 230px; }
 .notifyGroup h3 { margin: 0; font-size: 17px; }
 .notifyGroup > p.hint { margin: 0; }
 .notifyRow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
@@ -249,7 +252,7 @@
 
   .scheduleTools { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; }
   .scheduleTools > * { min-width: 0; max-width: 100%; }
-  .scheduleTools > :global(.field) { width: 100%; }
+  .scheduleTools > :global(.field) { width: 100%; max-width: none; }
   .scheduleTools > :global(.actions) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .catalogToolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: stretch; }
   .catalogToolbar :global(.field) { min-width: 0; width: 100%; }
@@ -348,7 +351,8 @@
   .dateArea .week { order: 1; margin-bottom: 4px; }
   .toolsToggle:global(.button) { display: inline-flex; order: 2; align-self: center; color: var(--accent); }
   .dateArea .scheduleTools { order: 3; margin: 8px 0 0; }
-  .dateArea .scheduleTools:not([data-open]) { display: none; }
+  .dateArea .scheduleTools:not([data-open]), .dateArea .instructorFilter:not([data-open]) { display: none; }
+  .dateArea .instructorFilter { order: 4; max-width: none; margin: 16px 0 0; }
   .dayHeading { margin-top: 0; }
 
   /* Título da seção e link ("Ver todas") na mesma linha. */

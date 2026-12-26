@@ -32,6 +32,7 @@ const messages: Record<string, string> = {
   EXPECTED_ACTOR_REQUIRED: 'Não conseguimos confirmar sua conta. Atualize a página e tente de novo.',
   INVALID_CREDENTIALS: 'E-mail ou senha errados. Confira e tente de novo. Se esqueceu a senha, toque em “Esqueci minha senha”.', UNAUTHENTICATED: 'Você precisa entrar de novo para continuar.',
   ACCOUNT_DISABLED: 'Esta conta está desativada. Fale com o Studio.', FORBIDDEN: 'Sua conta não tem permissão para esta área.',
+  EMAIL_NOT_CONFIRMED: 'Falta confirmar seu e-mail. Abra o e-mail que enviamos (veja também Spam e Promoções) e toque em “Confirmar”. Não achou? Toque em “Esqueci minha senha” e enviamos outro link.',
   INVITATION_UNCONFIRMED: 'Confirme seu convite por e-mail antes de entrar.',
   RATE_LIMITED: 'Muitas tentativas. Aguarde um minuto antes de tentar novamente.',
   POLICY_UNCONFIGURED: 'O Studio ainda não terminou de configurar as reservas. Fale com o Studio.',

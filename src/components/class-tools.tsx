@@ -6,7 +6,6 @@ import type { SessionDTO } from '@/contracts';
 import { RequestError } from '@/lib/ui/api';
 import { useResource } from '@/lib/ui/hooks';
 import { shortDateTime } from '@/lib/ui/format';
-import type { PageResult, Reservation } from '@/lib/ui/types';
 import { CLASS_MESSAGE_MAX, CLASS_MESSAGE_MIN, type AdminWaitlistDTO, type ClassMessageResult, type SessionV2 } from '@/lib/ui/types-v2';
 import { Button, ErrorState, Icon, Loading, Modal, Notice } from './ui';
 import { usePrivateApi } from './private-actor';
@@ -15,9 +14,7 @@ import styles from './v2.module.css';
 const unavailable = (error: unknown) => error instanceof RequestError && (error.status === 404 || error.status === 501 || error.status === 503);
 function newKey() { return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`; }
 
-export function ClassTools({ session }: { session: SessionDTO }) {
-  const reservations = useResource<PageResult<Reservation>>(`admin/reservations?sessionId=${session.id}&limit=100`);
-  const confirmed = reservations.data?.items.filter(item => item.status === 'confirmed').length ?? null;
+export function ClassTools({ session, confirmed }: { session: SessionDTO; confirmed: number | null }) {
   const open = session.sessionStatus === 'published' && Date.parse(session.endsAt) > Date.now();
   if (!open) return null;
   return <div className={styles.classTools}><ClassMessage session={session} confirmed={confirmed} /><ClassWaitlist session={session} /></div>;

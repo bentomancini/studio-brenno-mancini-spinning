@@ -151,11 +151,11 @@ Usa a mesma chave de API e o mesmo webhook do boleto e cartão (abaixo). Precisa
 ### Boleto e cartão (Asaas)
 
 1. Aplique `202612150001_asaas_boleto_card.sql`.
-2. Teste primeiro no **sandbox** (conta separada em sandbox.asaas.com). Em *Integrações → Chaves de API*, gere a chave (começa com `$aact_hmlg_`).
+2. Teste primeiro no **sandbox**, só no seu computador ou em um site de teste (conta separada em sandbox.asaas.com). Em *Integrações → Chaves de API*, gere a chave (começa com `$aact_hmlg_`).
 3. Gere um token para o webhook: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 4. Na Vercel, em *Environment Variables*: `ASAAS_API_KEY` (a chave **sem o `$` inicial**) e `ASAAS_WEBHOOK_TOKEN` (o token). Faça um redeploy.
 5. No painel do Asaas, em *Integrações → Webhooks*, crie um webhook com URL `https://SEU-DOMINIO/api/webhooks/asaas`, versão da API v3, envio sequencial, o mesmo token em "Token de autenticação" e os eventos de cobrança: `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_REFUNDED`, `PAYMENT_PARTIALLY_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`, `PAYMENT_AWAITING_CHARGEBACK_REVERSAL`.
-6. Para ir à produção: repita 2 a 5 na conta real (chave `$aact_prod_`). Uma chave de produção só funciona com `APP_ENV=production`.
+6. Para ir à produção: repita 2 a 5 na conta real (chave `$aact_prod_`), com um **token novo** no webhook. Uma chave de produção só funciona com `APP_ENV=production`; e uma chave de sandbox **não** funciona lá: o site não mostra boleto, cartão nem Pix automático e ignora os avisos de pagamento, porque dinheiro de teste liberaria planos de verdade.
 
 O aluno vê "Pagar com boleto" e "Pagar com cartão" abaixo do Pix, paga na página do Asaas (informa os próprios dados lá) e o plano é liberado pelo webhook. Estornos e contestações só ficam registrados (auditoria `payment.asaas.review` e log `ASAAS_EVENT_REVIEW`): desfaça o pagamento no admin, se for o caso.
 

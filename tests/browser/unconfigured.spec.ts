@@ -10,9 +10,9 @@ test('public UI, native validation, real 503, guards and responsive evidence wit
     await page.setViewportSize(size);
     for (const [path, name] of [['/', 'landing'], ['/entrar', 'login'], ['/cadastro', 'signup'], ['/recuperar-senha', 'recovery'], ['/redefinir-senha', 'reset']]) {
       await page.goto(path); await expect(page.locator('h1')).toBeVisible(); await page.evaluate(() => document.fonts.ready);
-      expect(await page.evaluate(() => document.fonts.check('400 16px "Source Sans 3"'))).toBe(true);
+      expect(await page.evaluate(() => [...document.fonts].some(font => font.family.includes('sourceSans') && font.weight === '400' && font.status === 'loaded'))).toBe(true);
       if (path === '/') {
-        expect(await page.evaluate(() => document.fonts.check('700 16px "Barlow Condensed"'))).toBe(true);
+        expect(await page.evaluate(() => [...document.fonts].some(font => font.family.includes('barlowCondensed') && font.status === 'loaded'))).toBe(true);
         if (size.width <= 360) await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Criar conta' })).toBeVisible();
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

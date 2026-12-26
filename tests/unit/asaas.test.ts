@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { asaasConfig, asaasWebhookResponse, closeStaleLinks, createPaymentLink, createPixCode, deactivatePaymentLinks, parseEvent, paymentLinkBody, pixAutoEnabled, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
+import { asaasConfig, asaasEnabled, asaasWebhookResponse, closeStaleLinks, createPaymentLink, createPixCode, deactivatePaymentLinks, parseEvent, paymentLinkBody, pixAutoEnabled, webhookAuthorized, type AsaasConfig } from '@/lib/server/asaas';
 
 const SANDBOX = '$aact_hmlg_000000000000000000000000000000';
 const TOKEN = 'webhook-token-for-tests-0123456789abcdef';
@@ -62,6 +62,18 @@ describe('payment link', () => {
   });
 });
 
+describe('sandbox key on the real site', () => {
+  test('offers nothing to the students and a test payment never frees a plan', async () => {
+    expect(asaasEnabled(config, 'test')).toBe(true); expect(asaasEnabled(config, 'production')).toBe(false); expect(asaasEnabled({ ...config, sandbox: false }, 'production')).toBe(true); expect(asaasEnabled(null, 'production')).toBe(false);
+    vi.stubEnv('APP_ENV', 'production');
+    try {
+      const record = vi.fn(async () => ({ outcome: 'paid' }));
+      const paid = () => new Request('http://localhost/api/webhooks/asaas', { method: 'POST', headers: { 'asaas-access-token': TOKEN }, body: JSON.stringify({ id: 'evt_x', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_x', billingType: 'CREDIT_CARD', paymentLink: 'lnk_x', value: 1 } }) });
+      expect((await asaasWebhookResponse(paid(), { config, record })).status).toBe(200); expect(record).not.toHaveBeenCalled();
+      await asaasWebhookResponse(paid(), { config: { ...config, sandbox: false }, record, closeLinks: async () => 0 }); expect(record).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
+});
 describe('automatic Pix', () => {
   const payload = '00020126580014br.gov.bcb.pix0136a9fe43bc-164d-44d1-91c2-2f9b4d6956e95204000053039865406279.905802BR6304E62B';
   const provider = (keys: unknown[], code: unknown = { id: 'STUDIO001ASA', payload }) => vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async url => Response.json(url.includes('/pix/addressKeys') ? { data: keys } : code));

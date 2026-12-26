@@ -75,11 +75,15 @@ export async function createPaymentLink(config: AsaasConfig, input: LinkInput, f
 }
 
 /**
- * Automatic Pix needs the webhook (it frees the plan). In production a sandbox key
- * would show the student a code no real bank can pay, so there it stays off.
+ * A sandbox key on the real site: anyone could "pay" with test money and get a real
+ * plan. There, nothing is offered to the students and no payment notice is accepted.
  */
+export function testKeyOnRealSite(config: AsaasConfig | null, appEnv = process.env.APP_ENV) { return !!config?.sandbox && appEnv === 'production'; }
+/** Can the students pay through Asaas (boleto and card)? */
+export function asaasEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig { return config !== null && !testKeyOnRealSite(config, appEnv); }
+/** Automatic Pix also needs the webhook, which is what frees the plan. */
 export function pixAutoEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig {
-  return !!config?.webhookToken && !(config.sandbox && appEnv === 'production');
+  return asaasEnabled(config, appEnv) && !!config.webhookToken;
 }
 
 type PixAddressKey = { key?: string; type?: string; status?: string };
@@ -162,6 +166,7 @@ export async function asaasWebhookResponse(request: Request, deps: WebhookDeps =
   const config = deps.config === undefined ? asaasConfig() : deps.config;
   const auth = webhookAuthorized(request, config);
   if (auth !== 'ok') return Response.json({ ok: false }, { status: auth === 'unconfigured' ? 503 : 401, headers: noStore });
+  if (testKeyOnRealSite(config)) { console.warn(JSON.stringify({ code: 'ASAAS_TEST_EVENT_IGNORED' })); return Response.json({ ok: true, ignored: true }, { status: 200, headers: noStore }); }
   const event = parseEvent(await request.json().catch(() => null));
   if (!event) return Response.json({ ok: true, ignored: true }, { status: 200, headers: noStore });
   let result: AsaasEventResult;

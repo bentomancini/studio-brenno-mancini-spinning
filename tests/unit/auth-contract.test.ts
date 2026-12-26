@@ -238,6 +238,20 @@ describe('BFF auth/authorization and no token disclosure',()=> {
     expect(fakes.recovery.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'controlled-test-token-hash', type: 'recovery' });
     expect(fakes.normal.auth.verifyOtp).not.toHaveBeenCalled(); expect(await response.text()).not.toContain('access_token');
   });
+  test('an invited student gets the one-use grant to create the first password, not a session without a password',async()=> {
+    const response = await confirmForm(new Request('http://localhost:3000/auth/confirm', { method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/x-www-form-urlencoded' }, body: 'tokenHash=controlled-test-token-hash&type=invite' }));
+    expect(response.status).toBe(303); expect(response.headers.get('location')).toBe('/auth/result?status=invite_verified');
+    expect(fakes.recovery.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'controlled-test-token-hash', type: 'invite' }); expect(fakes.normal.auth.verifyOtp).not.toHaveBeenCalled();
+    expect(fakes.admin.rpc).toHaveBeenCalledWith('studio_auth_bridge',{p_action:'recovery_grant',p_body:{userId,sessionId}});
+  });
+  test('sign-in before confirming the e-mail and an invitation to a known address say what is wrong',async()=> {
+    fakes.normal.auth.signInWithPassword.mockResolvedValueOnce({error:{status:400,code:'email_not_confirmed'}});
+    const login=await api('auth/login','POST',{email:user.email,password:'right'}); expect(login.status).toBe(401); expect((await login.json()).error.code).toBe('EMAIL_NOT_CONFIRMED');
+    const studentId=randomUUID();
+    fakes.normal.rpc.mockImplementation(async(name)=>({data:name==='studio_session'?{...identity,role:'admin'}:{id:studentId,userId:null,invited:false,archivedAt:null,contactEmail:'known@example.invalid',version:1},error:null}));
+    fakes.admin.auth.admin.inviteUserByEmail.mockResolvedValue({data:{user:null},error:{status:422,code:'email_exists'}});
+    const invite=await api(`admin/students/${studentId}/invite`,'POST',{}, {'if-match':'"1"'}); expect(invite.status).toBe(409); expect((await invite.json()).error.code).toBe('INVITATION_CONFLICT');
+  });
   test('HTML confirmation rejection remains an HTTP error and never grants recovery on foreign Origin',async()=> {
     const response = await confirmForm(new Request('http://localhost:3000/auth/confirm', { method: 'POST', headers: { origin: 'https://foreign.example', 'content-type': 'application/x-www-form-urlencoded' }, body: 'tokenHash=controlled-test-token-hash&type=recovery' }));
     expect(response.status).toBe(403); expect(response.headers.get('content-type')).toContain('text/html'); expect(fakes.recovery.auth.verifyOtp).not.toHaveBeenCalled(); expect(fakes.admin.rpc).not.toHaveBeenCalled();

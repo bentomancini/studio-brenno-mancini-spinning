@@ -2,23 +2,34 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import type { SessionIdentity } from '@/contracts';
+import type { SessionIdentity, TermsDTO } from '@/contracts';
 import { env } from './env';
 import { cookieName } from './supabase';
 import { rpc } from './rpc';
+import { termsOf } from './privacy';
 import { ApiError } from './errors';
 import { isAllowedAdminEmail } from './admins';
 import { loginHref } from '@/lib/ui/navigation';
 
 // Proxy refreshes HttpOnly cookies. RSC is deliberately read-only; no cookie writes
 // are swallowed in the existing BFF's cookie adapter.
-export async function pageIdentity(admin: boolean, path: string): Promise<SessionIdentity> {
+async function pageClient() {
   const config = env(); const jar = await cookies();
-  const client = createServerClient(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY, {
+  return createServerClient(config.SUPABASE_URL, config.SUPABASE_PUBLISHABLE_KEY, {
     cookieOptions: { name: cookieName('normal'), httpOnly: true, secure: config.APP_ENV === 'production', sameSite: 'lax', path: '/' },
     cookies: { getAll: () => jar.getAll(), setAll: () => {} },
     global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store', signal: init?.signal ?? AbortSignal.timeout(15000) }) },
   });
+}
+
+// Accepted terms of the signed-in person, so the notice is part of the first paint instead of
+// pushing the screen down later. Never blocks the page: null (no notice) when it cannot be read.
+export async function pageTerms(): Promise<TermsDTO | null> {
+  try { return await termsOf(await pageClient()); } catch { return null; }
+}
+
+export async function pageIdentity(admin: boolean, path: string): Promise<SessionIdentity> {
+  const config = env(); const client = await pageClient();
   // Both calls carry the same session cookie, so they run in parallel to save a
   // round trip per navigation. The session check is only trusted after getUser
   // has validated the user, and its result must still match that user below.

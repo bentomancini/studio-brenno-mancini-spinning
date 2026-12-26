@@ -5,7 +5,7 @@ import { ApiError } from './errors';
 import { env } from './env';
 import { body, endpoint, expectedActor, version } from './http';
 import { rpc } from './rpc';
-import { asaasConfig, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, pixAutoEnabled, serviceAsaas } from './asaas';
+import { asaasConfig, asaasEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, pixAutoEnabled, serviceAsaas } from './asaas';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
 import { authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
@@ -45,6 +45,8 @@ async function authRoute(request: Request, action: string) {
     await clearAuthCookies('recovery');
     const client = await serverClient();
     const { error } = await client.auth.signInWithPassword(input);
+    // The provider only says so after checking the password, so this reveals nothing to a stranger.
+    if (error?.code === 'email_not_confirmed') throw new ApiError(401, 'EMAIL_NOT_CONFIRMED');
     if (error) throw new ApiError(error.status && error.status >= 500 ? 503 : 401, 'INVALID_CREDENTIALS');
     return establish(client);
   }
@@ -64,7 +66,8 @@ async function authRoute(request: Request, action: string) {
   }
   if (action === 'confirm') {
     const input = await body(request, C.confirmation); await authRateLimit(request, 'confirm');
-    const scope = input.type === 'recovery' ? 'recovery' : 'normal';
+    // An invited student has no password yet: same one-use grant as a recovery, to create it.
+    const scope = input.type === 'signup' ? 'normal' : 'recovery';
     const client = await serverClient(scope);
     const { error } = await client.auth.verifyOtp({ token_hash: input.tokenHash, type: input.type });
     if (error) { await clearAuthCookies(scope); throw new ApiError(401, 'CONFIRMATION_INVALID'); }
@@ -130,7 +133,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 3 && path[2] === 'asaas' && method === 'GET') {
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
       const config = asaasConfig();
-      return { enabled: config !== null, pixAuto: pixAutoEnabled(config), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
+      return { enabled: asaasEnabled(config), pixAuto: pixAutoEnabled(config), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-pix' && method === 'POST') {
       const config = asaasConfig(); await emptyBody(request);
@@ -146,7 +149,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       return { payload: code.payload } satisfies C.AsaasPixDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-checkout' && method === 'POST') {
-      const config = asaasConfig(); if (!config) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
+      const config = asaasConfig(); if (!asaasEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
       const input = await body(request, C.asaasCheckout);
       // Same pending order as the Pix checkout; reuse its link of this method if there is one.
       const payment = await billing('me.checkout', { planId: input.planId }) as unknown as C.PaymentDTO;
@@ -226,6 +229,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       await authRateLimit(request, 'invite', student.contactEmail);
       const authAdmin = authAdminClient();
       const { data, error } = await authAdmin.auth.admin.inviteUserByEmail(student.contactEmail, { redirectTo: `${env().APP_ORIGIN}/auth/confirm` });
+      if (error?.code === 'email_exists' || error?.code === 'user_already_exists') throw new ApiError(409, 'INVITATION_CONFLICT');
       if (error || !data.user) throw new ApiError(503, 'INVITATION_PROVIDER_FAILED');
       // External delivery and local linkage are not one distributed transaction.
       // If linkage fails, fail closed: operator must reconcile the returned Auth identity privately.

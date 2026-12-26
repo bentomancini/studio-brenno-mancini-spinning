@@ -80,7 +80,7 @@ describe('browser BFF client', () => {
 });
 describe('HTML auth handoff regression', () => {
   test('handoff redirects only to fixed UI pages, never trusts next or claims authentication', async () => {
-    for (const [status, location] of [['authenticated', '/aluno'], ['recovery_verified', '/redefinir-senha'], ['https://evil.example', '/entrar?result=invalid_link']]) {
+    for (const [status, location] of [['authenticated', '/aluno'], ['recovery_verified', '/redefinir-senha'], ['invite_verified', '/redefinir-senha?convite=1'], ['https://evil.example', '/entrar?result=invalid_link']]) {
       const response = handoff(new Request(`http://localhost/auth/result?status=${status}&next=//evil.example`));
       expect(response.status).toBe(303); expect(response.headers.get('location')).toBe(location); expect(response.headers.get('cache-control')).toContain('no-store');
     }

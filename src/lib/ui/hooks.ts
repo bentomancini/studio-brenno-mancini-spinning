@@ -62,6 +62,14 @@ export function useResource<T>(path: string | null, customLoader?: (path: string
   }, [reload]);
   return { ...(state.path === path ? state : { data: undefined, error: undefined, loading: true }), reload };
 }
+// True once every request has answered (data or error), and stays true: screens wait for it
+// before showing buttons that a late block above would push away from the person's finger.
+export function useSettled(...resources: { data?: unknown; error?: unknown }[]) {
+  const [settled, setSettled] = useState(false);
+  const now = settled || resources.every(resource => resource.data !== undefined || resource.error !== undefined);
+  if (now && !settled) setSettled(true);
+  return now;
+}
 export async function allPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   const items: T[] = [];
   for (let offset = 0; offset <= 100000; offset += 100) {

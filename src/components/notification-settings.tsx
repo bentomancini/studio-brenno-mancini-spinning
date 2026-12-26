@@ -80,9 +80,12 @@ export function NotificationSettings() {
     catch (caught) { setEmail(null); setError(caught); } finally { setBusy(null); }
   }
 
+  const checking = push.configured === null || (push.configured && (state === null || subscription === undefined));
+  // Both groups appear together, so the e-mail switch does not move under the finger.
+  const waiting = checking || (emailOn === null && prefs.error === undefined);
   let pushBody;
   if (push.configured === false) pushBody = <p className="hint">{push.unavailable ? 'Não foi possível consultar agora. Tente mais tarde.' : 'Em breve.'}</p>;
-  else if (push.configured === null || state === null || subscription === undefined) pushBody = <Loading label="Verificando este aparelho…" />;
+  else if (checking) pushBody = null;
   else if (state === 'ios-install') pushBody = <p className="hint">No iPhone, primeiro adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e volte aqui.</p>;
   else if (state === 'unsupported') pushBody = <p className="hint">Este navegador não recebe notificações. No Android, use o Chrome; no iPhone, instale o app na Tela de Início.</p>;
   else if (state === 'denied') pushBody = <p className="hint">Notificações bloqueadas. Libere nas configurações do navegador.</p>;
@@ -100,13 +103,13 @@ export function NotificationSettings() {
       <li>Vaga aberta em aula da sua lista de espera</li>
       <li>Recados do Studio para a sua turma</li>
     </ul>
-    <div className={styles.notifyGroup}><h3>Avisos no celular</h3>{pushBody}</div>
+    {waiting ? <div className={styles.notifyLoading}><Loading label="Verificando este aparelho…" /></div> : <><div className={styles.notifyGroup}><h3>Avisos no celular</h3>{pushBody}</div>
     <div className={styles.notifyGroup}>
       <h3>E-mail</h3>
       {prefs.error !== undefined && !prefs.data ? <ErrorState error={prefs.error} retry={prefs.reload} /> : emailOn === null ? <Loading /> :
         <label className="switch-label"><input type="checkbox" role="switch" checked={emailOn} disabled={!!busy} onChange={event => void toggleEmail(event.target.checked)} />Lembretes por e-mail (2h antes da aula e plano vencendo)</label>}
       <p className="hint">Aula cancelada, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.</p>
-    </div>
+    </div></>}
     {error !== undefined && <ErrorState error={error} />}
     {message && <Notice tone="success">{message}</Notice>}
   </section>;

@@ -31,8 +31,8 @@
   --info: #64b5f6;
   --info-bg: #152736;
 
-  --body: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  --display: 'Barlow Condensed', 'Arial Narrow', -apple-system, Arial, sans-serif;
+  --body: var(--font-body, 'Source Sans 3'), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --display: var(--font-display, 'Barlow Condensed'), 'Arial Narrow', -apple-system, Arial, sans-serif;
   --fast: 150ms;
   --popover: 200ms;
   --drawer: 260ms;
@@ -367,4 +367,5 @@ td .button { min-height: 40px; padding: 6px 14px; font-size: 14px; }
   .spinner { border-style: dotted; }
 }
 
+main:has(.loading, .skeleton-screen) > .student-help { visibility: hidden; }
 .student-help { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; margin: 36px 0 0; padding-top: 16px; border-top: 1px solid var(--border); color: var(--secondary); }
