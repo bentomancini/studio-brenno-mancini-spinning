@@ -95,3 +95,9 @@ test('cadastro exige o aceite das regras e envia acceptTerms + termsVersion', as
     expect(visitor.errors).toEqual([]);
   } finally { await visitor.close(); }
 });
+
+test('o Google recebe o nome do Studio na página inicial', async ({ page }) => {
+  await page.goto('/'); await expect(page).toHaveTitle('Sprint Club Holambra'); await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'Sprint Club Holambra');
+  const site = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!); expect(site).toMatchObject({ '@type': 'WebSite', name: 'Sprint Club Holambra' });
+  expect(site.url).toBe(await page.locator('link[rel=canonical]').getAttribute('href'));
+});
