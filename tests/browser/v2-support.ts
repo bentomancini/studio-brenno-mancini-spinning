@@ -50,7 +50,7 @@ export const publicInfo = {
   studio: { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini', studioInstagram: 'sprintclubholambra' },
   policies: { bookingMinNoticeMinutes: 30, bookingMaxAdvanceMinutes: 4320, cancellationMinNoticeMinutes: 120, maxActiveReservations: 2, requirePlan: true },
   plans: [
-    { id: 'p5', name: 'Pacote 5 aulas', description: null, kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 13995 },
+    { id: 'p5', name: 'Pacote de 5 aulas', description: null, kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 13995 },
     { id: 'pm', name: 'Mensal ilimitado', description: 'Todas as aulas do mês.', kind: 'period', classCredits: null, durationDays: 30, priceCents: 39990, promoPriceCents: null },
   ],
   nextClasses: [

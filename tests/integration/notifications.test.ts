@@ -57,7 +57,7 @@ describe('cancellation notices', () => {
   test('cancelling a class queues one notice per confirmed reservation, in the same transaction, with the charge used', async () => {
     await drain();
     const credit = await db.actor(); const period = await db.actor(); const none = await db.actor(); const left = await db.actor();
-    await buy(credit, 'Pacote 5 aulas'); await buy(period, 'Mensal ilimitado');
+    await buy(credit, 'Pacote de 5 aulas'); await buy(period, 'Mensal ilimitado');
     const session = await createClass(2 * day, 4);
     const ids = { credit: await reserve(credit, session), period: await reserve(period, session), none: await reserve(none, session), left: await reserve(left, session) };
     expect((await billing(credit, 'me.read')).membership).toMatchObject({ credits: 4 });

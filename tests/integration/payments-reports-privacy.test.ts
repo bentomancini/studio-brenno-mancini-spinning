@@ -255,7 +255,7 @@ describe('public info', () => {
     expect(classes.find(c => c.id === session.id)).toEqual({ id: session.id, startsAt: expect.any(String), endsAt: expect.any(String), timezone: 'America/Sao_Paulo', title: 'TEST Pública', instructorName: 'TEST report instructor', capacity: 3, available: 2 });
     expect(classes.some(c => c.id === draft.id || c.id === far.id)).toBe(false);
     const plans = info.plans as Json[];
-    expect(plans.find(p => p.name === 'Pacote 5 aulas')).toEqual({ id: expect.any(String), name: 'Pacote 5 aulas', description: expect.any(String), kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: null });
+    expect(plans.find(p => p.name === 'Pacote de 5 aulas')).toEqual({ id: expect.any(String), name: 'Pacote de 5 aulas', description: expect.any(String), kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 28000, promoPriceCents: null });
     expect(plans.some(p => p.id === hidden.id)).toBe(false);
     const text = JSON.stringify(info);
     for (const secret of ['TEST Pessoa Secreta', 'segredo@example.invalid', '90000-1111', studentId, '@example.invalid']) expect(text).not.toContain(secret);

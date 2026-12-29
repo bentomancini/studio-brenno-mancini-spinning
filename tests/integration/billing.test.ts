@@ -38,39 +38,40 @@ beforeAll(async () => {
 });
 afterAll(async () => { await db.stop(); });
 
-test('seeds the Speed Club plans and keeps the plan requirement off', async () => {
+test('the plans follow the price table of 29/12/2026 and the plan requirement stays off', async () => {
   const state = await adminState();
   expect(state.billing).toMatchObject({ requirePlan: false, pixKey: null });
   expect((state.plans as Json[]).map(p => [p.name, p.kind, p.classCredits, p.priceCents, p.durationDays, p.bookUntilPreviousDay, p.active])).toEqual([
-    ['Mensal ilimitado', 'period', null, 34990, 30, true, true],
-    ['Pacote 5 aulas', 'credits', 5, 27990, 30, false, true],
-    ['Pacote 10 aulas', 'credits', 10, 44990, 45, false, true],
-    ['Pacote 20 aulas', 'credits', 20, 69990, 60, false, true],
+    ['Aula avulsa', 'credits', 1, 6500, 15, false, true],
+    ['Pacote de 5 aulas', 'credits', 5, 28000, 30, false, true],
+    ['Pacote de 10 aulas', 'credits', 10, 45000, 45, false, true],
+    ['Pacote de 20 aulas', 'credits', 20, 70000, 90, false, true],
+    ['Mensal ilimitado', 'period', null, 38990, 30, true, true],
   ]);
   const student = await db.actor('student');
   expect(await billing(student, 'me.read')).toMatchObject({ requirePlan: false, membership: { status: 'none', credits: 0, pending: null }, pix: { available: false } });
-  expect(((await billing(student, 'me.read')).plans as Json[])).toHaveLength(4);
+  expect(((await billing(student, 'me.read')).plans as Json[])).toHaveLength(5);
   expect((await reserve(student, await createClass())).outcome).toBe('applied');
 });
 
 test('checkout uses a time-limited launch price and snapshots it', async () => {
   const student = await db.actor('student');
-  const pack = ((await adminState()).plans as Json[]).find(p => p.name === 'Pacote 5 aulas')!;
+  const pack = ((await adminState()).plans as Json[]).find(p => p.name === 'Pacote de 5 aulas')!;
   // Without a manual Pix key the order is still possible: the server decides if there is a way to pay (automatic Pix).
   await billing(student, 'me.payment.cancel', (await billing(student, 'me.checkout', null, { planId: pack.id })).id as string);
   await setBilling(pix);
   await expect(billing(admin, 'admin.plans.update', pack.id as string, { promoPriceCents: 30000 }, pack.version as number)).rejects.toMatchObject({ code: '23514' });
   const promo = await billing(admin, 'admin.plans.update', pack.id as string, { promoPriceCents: 13995, promoEndsAt: new Date(Date.now() + 10 * day).toISOString() }, pack.version as number);
-  expect(promo).toMatchObject({ priceCents: 27990, effectivePriceCents: 13995, onPromo: true });
+  expect(promo).toMatchObject({ priceCents: 28000, effectivePriceCents: 13995, onPromo: true });
   const order = await billing(student, 'me.checkout', null, { planId: pack.id });
-  expect(order).toMatchObject({ amountCents: 13995, listPriceCents: 27990, kind: 'credits', classCredits: 5 });
+  expect(order).toMatchObject({ amountCents: 13995, listPriceCents: 28000, kind: 'credits', classCredits: 5 });
   // When the campaign ends, the official price returns by itself; the open order keeps its price.
   const ended = await billing(admin, 'admin.plans.update', pack.id as string, { promoEndsAt: new Date(Date.now() - 1000).toISOString() }, promo.version as number);
-  expect(ended).toMatchObject({ effectivePriceCents: 27990, onPromo: false });
+  expect(ended).toMatchObject({ effectivePriceCents: 28000, onPromo: false });
   expect((await membership(student)).pending).toMatchObject({ amountCents: 13995 });
   // Checking out again at the new price replaces the stale pending order.
   const repriced = await billing(student, 'me.checkout', null, { planId: pack.id });
-  expect(repriced).toMatchObject({ amountCents: 27990 });
+  expect(repriced).toMatchObject({ amountCents: 28000 });
   expect(repriced.reference).not.toBe(order.reference);
   await billing(admin, 'admin.plans.update', pack.id as string, { promoPriceCents: null, promoEndsAt: null }, ended.version as number);
   await billing(student, 'me.payment.cancel', repriced.id as string);

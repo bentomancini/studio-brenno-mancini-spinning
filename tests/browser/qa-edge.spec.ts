@@ -65,7 +65,7 @@ test('duplo clique em "Escolher plano" gera um único pedido Pix', async ({ brow
     await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
     const page = student.page; await page.goto('/aluno/planos');
     const posts: string[] = []; page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/me/billing/checkout')) posts.push(request.url()); });
-    await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 10 aulas', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).dblclick();
+    await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote de 10 aulas', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).dblclick();
     await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
     const pending = (await json(await admin.page.request.get('/api/v1/admin/payments?status=pending'))).data;
     expect(posts.length).toBe(1);

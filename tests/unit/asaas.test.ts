@@ -22,7 +22,7 @@ describe('configuration', () => {
 });
 
 describe('payment link', () => {
-  const base = { amountCents: 27990, planName: 'Pacote 5 aulas', reference: 'SBMABC123456DEF', successUrl: 'https://studio.example/aluno/planos?pagamento=asaas' };
+  const base = { amountCents: 27990, planName: 'Pacote de 5 aulas', reference: 'SBMABC123456DEF', successUrl: 'https://studio.example/aluno/planos?pagamento=asaas' };
   test('boleto is always single payment, even if the admin allows installments', () => {
     expect(paymentLinkBody({ ...base, method: 'boleto', maxInstallments: 6 })).toMatchObject({ billingType: 'BOLETO', chargeType: 'DETACHED', value: 279.9, externalReference: base.reference, notificationEnabled: false, dueDateLimitDays: 3 });
     expect(paymentLinkBody({ ...base, method: 'boleto', maxInstallments: 6 })).not.toHaveProperty('maxInstallmentCount');
@@ -31,6 +31,10 @@ describe('payment link', () => {
     expect(paymentLinkBody({ ...base, method: 'card', maxInstallments: 1 })).toMatchObject({ billingType: 'CREDIT_CARD', chargeType: 'DETACHED' });
     expect(paymentLinkBody({ ...base, method: 'card', maxInstallments: 3 })).toMatchObject({ chargeType: 'INSTALLMENT', maxInstallmentCount: 3 });
     expect(paymentLinkBody({ ...base, method: 'card', maxInstallments: 40 })).toMatchObject({ maxInstallmentCount: 12 });
+    // Asaas refuses installments under R$ 5,00: R$ 32,50 goes up to 6x, R$ 65,00 up to 12x.
+    expect(paymentLinkBody({ ...base, amountCents: 3250, method: 'card', maxInstallments: 12 })).toMatchObject({ maxInstallmentCount: 6, value: 32.5 });
+    expect(paymentLinkBody({ ...base, amountCents: 6500, method: 'card', maxInstallments: 12 })).toMatchObject({ maxInstallmentCount: 12 });
+    expect(paymentLinkBody({ ...base, amountCents: 900, method: 'card', maxInstallments: 12 })).toMatchObject({ chargeType: 'DETACHED' });
   });
   test('create sends the key in access_token, returns id/url; provider errors become a safe 502', async () => {
     const fetcher = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => Response.json({ id: 'lnk_9', url: 'https://sandbox.asaas.com/c/lnk_9', active: true }));

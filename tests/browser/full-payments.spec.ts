@@ -19,7 +19,7 @@ test('Pix automático: só o valor certo, pago de verdade, libera o plano; sem o
     await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
     await admin.page.goto('/admin/pagamentos'); await admin.page.getByRole('tab', { name: 'Planos e Pix' }).click(); await expect(admin.page.getByText('Pix automático ligado.')).toBeVisible();
 
-    await page.goto('/aluno/planos'); await choose(page, 'Pacote 5 aulas');
+    await page.goto('/aluno/planos'); await choose(page, 'Pacote de 5 aulas');
     const panel = page.getByRole('region', { name: 'Pague com Pix' }); await expect(panel.getByText('liberado sozinho')).toBeVisible();
     await panel.getByRole('button', { name: 'Copiar código Pix' }).click();
     const code = (await providers()).asaas.pix.at(-1)!; expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(code.id);
@@ -33,7 +33,7 @@ test('Pix automático: só o valor certo, pago de verdade, libera o plano; sem o
     // The right value: the open screen finds out by itself.
     expect((await asaasEvent({ ...pay, value: code.value }, 'PAYMENT_RECEIVED', { id: 'evt_repeated' })).status).toBe(200);
     await expect(page.getByText('Pagamento confirmado!')).toBeVisible({ timeout: 15000 }); await expect(current(page)).toContainText('Plano ativo'); await expect(current(page)).toContainText('5');
-    expect((await mailTo(student.email, 'payment_confirmed')).subject).toContain('Pacote 5 aulas');
+    expect((await mailTo(student.email, 'payment_confirmed')).subject).toContain('Pacote de 5 aulas');
     expect((await providers()).asaas.pix.find(item => item.id === code.id)!.active).toBe(false);
 
     // Asaas repeats notices: no second plan, no second e-mail.
@@ -55,7 +55,7 @@ test('boleto e cartão: página do Asaas, volta ao app e plano liberado pelo avi
 
     // The Asaas page itself is theirs: here a stand-in with the way back to the app.
     await page.route('https://sandbox.asaas.com/**', route => route.fulfill({ contentType: 'text/html', body: `<h1>Asaas de teste</h1><a href="${APP}/aluno/planos?pagamento=asaas">Voltar</a>` }));
-    await page.goto('/aluno/planos'); await choose(page, 'Pacote 5 aulas');
+    await page.goto('/aluno/planos'); await choose(page, 'Pacote de 5 aulas');
     await page.getByRole('button', { name: 'Pagar com boleto' }).click(); await expect(page.getByRole('heading', { name: 'Asaas de teste' })).toBeVisible(); await page.getByRole('link', { name: 'Voltar' }).click();
     await expect(page.getByText('Pagamento enviado ao Asaas.')).toBeVisible();
     await page.getByRole('button', { name: 'Pagar com cartão (até 3x)' }).click(); await expect(page.getByRole('heading', { name: 'Asaas de teste' })).toBeVisible();
@@ -68,7 +68,7 @@ test('boleto e cartão: página do Asaas, volta ao app e plano liberado pelo avi
     const after = (await providers()).asaas; expect([...after.links, ...after.pix].filter(item => item.reference === card.reference && item.active)).toEqual([]);
 
     // Now a boleto from the beginning.
-    await choose(page, 'Pacote 10 aulas'); await page.getByRole('button', { name: 'Pagar com boleto' }).click(); await expect(page.getByRole('heading', { name: 'Asaas de teste' })).toBeVisible();
+    await choose(page, 'Pacote de 10 aulas'); await page.getByRole('button', { name: 'Pagar com boleto' }).click(); await expect(page.getByRole('heading', { name: 'Asaas de teste' })).toBeVisible();
     const boleto = (await providers()).asaas.links.at(-1)!; expect((await asaasEvent({ billingType: 'BOLETO', paymentLink: boleto.id, value: boleto.value })).status).toBe(200);
     await page.goto('/aluno/planos'); await expect(current(page)).toContainText('15'); expect(await mailsTo(student.email, 'payment_confirmed')).toHaveLength(2);
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
@@ -79,7 +79,7 @@ test('Asaas fora do ar: Pix manual assume e o professor confirma', async ({ brow
   const admin = await signedIn(browser, 'admin', DESKTOP); const student = await newStudent(browser, 'Fabio Manual', MOBILE); const { page } = student;
   try {
     await admin.page.goto('/admin'); await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
-    await control('asaas-down', 1); await page.goto('/aluno/planos'); await choose(page, 'Pacote 5 aulas');
+    await control('asaas-down', 1); await page.goto('/aluno/planos'); await choose(page, 'Pacote de 5 aulas');
     await expect(page.getByText('O Studio confere o Pix e libera seu plano.')).toBeVisible(); await expect(page.getByRole('link', { name: 'Enviar comprovante pelo WhatsApp' })).toBeVisible();
     await admin.page.goto('/admin/pagamentos'); await admin.page.getByRole('article').filter({ hasText: 'Fabio Manual' }).getByRole('button', { name: 'Conferir pagamento' }).click();
     await admin.page.getByRole('button', { name: 'Confirmar pagamento' }).click(); await expect(admin.page.getByText('Pagamento de Fabio Manual confirmado.')).toBeVisible();

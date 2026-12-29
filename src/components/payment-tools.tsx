@@ -2,7 +2,7 @@
 // Admin: register a payment made outside the app (cash, card, Pix, courtesy)
 // and undo a paid one. Contracts: POST admin/payments, POST admin/payments/:id/void.
 import { useMemo, useState, type FormEvent } from 'react';
-import type { AdminBillingDTO } from '@/contracts';
+import type { AdminBillingDTO, StudentMembershipDTO } from '@/contracts';
 import { formatCents } from '@/lib/pix';
 import { RequestError } from '@/lib/ui/api';
 import { allPages, useResource } from '@/lib/ui/hooks';
@@ -39,18 +39,24 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
   const plans = useMemo(() => (billing.data?.plans ?? []).filter(plan => plan.priceCents != null).sort((a, b) => Number(b.active) - Number(a.active) || a.sortOrder - b.sortOrder), [billing.data]);
   const [student, setStudent] = useState<{ id: string; fullName: string } | null>(initialStudent ?? null);
   const [search, setSearch] = useState(''); const [planId, setPlanId] = useState(''); const [method, setMethod] = useState<PaymentMethod>('pix');
-  const [amount, setAmount] = useState(''); const [note, setNote] = useState('');
+  const [typed, setTyped] = useState<string | null>(null); const [note, setNote] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>();
   // One key per dialog: retrying after an uncertain answer cannot create a second payment.
   const [key] = useState(newKey);
   const plan = plans.find(item => item.id === planId);
   const courtesy = method === 'courtesy';
+  // A student who never paid has the first-purchase price: the amount follows the plan and the student until someone types another one.
+  const hasFirst = plan?.firstPurchasePriceCents != null;
+  const memberships = useResource<StudentMembershipDTO[]>(hasFirst ? 'admin/memberships' : null);
+  const checking = hasFirst && !!student && !memberships.data && memberships.error === undefined;
+  const first = hasFirst && !!student && !!memberships.data?.find(row => row.studentId === student.id)?.firstPurchase;
+  const amount = courtesy ? '0,00' : typed ?? (plan ? toReais(first ? plan.firstPurchasePriceCents! : plan.effectivePriceCents ?? plan.priceCents) : '');
   const term = plainText(search);
   const options = (students.data ?? []).filter(item => !item.archivedAt && plainText(item.fullName).includes(term)).slice(0, 30);
-  function choosePlan(id: string) { setPlanId(id); const chosen = plans.find(item => item.id === id); if (chosen && !courtesy) setAmount(toReais(chosen.effectivePriceCents ?? chosen.priceCents)); setErrors({ ...errors, planId: '' }); }
-  function chooseMethod(value: PaymentMethod) { setMethod(value); if (value === 'courtesy') setAmount('0,00'); else if (method === 'courtesy') setAmount(plan ? toReais(plan.effectivePriceCents ?? plan.priceCents) : ''); }
+  function choosePlan(id: string) { setPlanId(id); setTyped(null); setErrors({ ...errors, planId: '' }); }
+  function chooseMethod(value: PaymentMethod) { setMethod(value); if (value === 'courtesy' || courtesy) setTyped(null); }
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy) return;
+    event.preventDefault(); if (busy || checking) return;
     const cents = courtesy ? 0 : parseReais(amount); const failures: Record<string, string> = {};
     if (!student) failures.student = 'Escolha o aluno.';
     if (!plan) failures.planId = 'Escolha o plano.';
@@ -75,11 +81,11 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
       <select id="manual-plan" value={planId} onChange={event => choosePlan(event.target.value)} aria-invalid={!!errors.planId || undefined} aria-describedby={errors.planId ? 'manual-plan-error' : undefined}><option value="">Selecione</option>{plans.map(item => <option key={item.id} value={item.id}>{item.name} · {formatCents(item.effectivePriceCents ?? item.priceCents)}{item.active ? '' : ' (oculto)'}</option>)}</select>}
       {errors.planId && <p id="manual-plan-error" className="field-error">{errors.planId}</p>}</div>
     <fieldset><legend>Forma de pagamento</legend><div className="actions" style={{ marginTop: 8 }}>{manualPaymentMethods.map(value => <label key={value} className="check-label"><input type="radio" name="manual-method" value={value} checked={method === value} onChange={() => chooseMethod(value)} />{methodLabels[value]}</label>)}</div></fieldset>
-    <Field label="Valor (R$)" inputMode="decimal" value={amount} readOnly={courtesy} aria-readonly={courtesy || undefined} onChange={event => { setAmount(event.target.value); setErrors({ ...errors, amount: '' }); }} error={errors.amount} hint={courtesy ? 'Cortesia é sempre R$ 0,00.' : 'Preenchido com o preço do plano. Ajuste se cobrou outro valor.'} />
+    <Field label="Valor (R$)" inputMode="decimal" value={amount} readOnly={courtesy} aria-readonly={courtesy || undefined} onChange={event => { setTyped(event.target.value); setErrors({ ...errors, amount: '' }); }} error={errors.amount} hint={courtesy ? 'Cortesia é sempre R$ 0,00.' : checking ? 'Conferindo se é a primeira compra do aluno…' : first ? `Primeira compra deste aluno: ${plan!.firstPurchasePercent}% de desconto (preço normal ${formatCents(plan!.priceCents)}). Ajuste se cobrou outro valor.` : 'Preenchido com o preço do plano. Ajuste se cobrou outro valor.'} />
     <div className="field"><label htmlFor="manual-note">Observação (opcional)</label><textarea id="manual-note" rows={2} maxLength={200} value={note} onChange={event => setNote(event.target.value)} aria-invalid={!!errors.note || undefined} /><p className="hint">{note.length}/200</p></div>
     {error !== undefined && <ErrorState error={error} />}
     {uncertain && <Notice tone="warning">Não sabemos se o pagamento foi registrado. Tocar em “Registrar pagamento” de novo é seguro: não duplica.</Notice>}
-    <div className="actions"><Button type="submit" busy={busy}><Icon name="check" />Registrar pagamento</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
+    <div className="actions"><Button type="submit" busy={busy || checking}><Icon name="check" />Registrar pagamento</Button><Button className="secondary" disabled={busy} onClick={onClose}>Cancelar</Button></div>
   </form></Modal>;
 }
 

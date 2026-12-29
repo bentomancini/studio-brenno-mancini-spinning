@@ -41,3 +41,8 @@ export function pixPayload({ key, name, city, amountCents, txid }: PixInput) {
 export function formatCents(cents: number | null | undefined) {
   return cents == null ? 'A definir' : (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
+
+// Card (Asaas): each installment must be at least R$ 5,00, so a cheap class has fewer of them.
+export function cardInstallments(amountCents: number, max: number) {
+  return Math.min(Math.max(Math.trunc(max), 1), 12, Math.max(Math.floor(amountCents / 500), 1));
+}

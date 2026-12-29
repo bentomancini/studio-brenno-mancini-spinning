@@ -33,10 +33,10 @@ test('admin: "Exigir plano ativo" fica como foi salvo; trocar de plano com erro 
 
     const own = student.page; await own.goto('/aluno/planos');
     const plans = (await json(await own.request.get('/api/v1/me/billing'))).data.plans as { id: string; name: string }[];
-    const order = (await json(await own.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(own), data: { planId: plans.find(plan => plan.name === 'Pacote 5 aulas')!.id } }))).data as { id: string };
+    const order = (await json(await own.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(own), data: { planId: plans.find(plan => plan.name === 'Pacote de 5 aulas')!.id } }))).data as { id: string };
     await own.reload(); await own.route('**/api/v1/me/billing/checkout', route => route.fulfill({ status: 409, json: { error: { code: 'PLAN_UNAVAILABLE' } } }));
     await own.getByRole('button', { name: 'Quero trocar de plano' }).click();
-    await own.getByRole('article').filter({ has: own.getByRole('heading', { name: 'Pacote 10 aulas', exact: true }) }).getByRole('button').click();
+    await own.getByRole('article').filter({ has: own.getByRole('heading', { name: 'Pacote de 10 aulas', exact: true }) }).getByRole('button').click();
     const dialog = own.getByRole('dialog'); await dialog.getByRole('button', { name: 'Trocar de plano' }).click();
     await expect(dialog.getByRole('alert')).toContainText('Este plano não está disponível'); await own.screenshot({ path: evidencePath(info, 'troca-com-erro.png') });
     await dialog.getByRole('button', { name: 'Manter pedido atual' }).click(); await expect(own.getByRole('alert').filter({ hasText: 'plano' })).toHaveCount(0);
@@ -48,8 +48,8 @@ test('admin: pagamentos para conferir, convite cancelado e exclusão por conclui
   const admin = await signedIn(browser, 'admin', MOBILE);
   try {
     const { page } = admin; const state = await harnessState();
-    let items = [{ id: 'evt_1', outcome: 'paid_twice', event: 'PAYMENT_RECEIVED', paidCents: 27990, amountCents: 27990, reference: 'SBMTESTE00000001', paymentStatus: 'paid', planName: 'Pacote 5 aulas', studentId: state.studentId, studentName: 'Maria Teste', receivedAt: new Date().toISOString() },
-      { id: 'evt_2', outcome: 'amount_mismatch', event: 'PAYMENT_RECEIVED', paidCents: 100, amountCents: 27990, reference: 'SBMTESTE00000002', paymentStatus: 'pending', planName: 'Pacote 5 aulas', studentId: state.studentId, studentName: 'João Teste', receivedAt: new Date().toISOString() }];
+    let items = [{ id: 'evt_1', outcome: 'paid_twice', event: 'PAYMENT_RECEIVED', paidCents: 27990, amountCents: 27990, reference: 'SBMTESTE00000001', paymentStatus: 'paid', planName: 'Pacote de 5 aulas', studentId: state.studentId, studentName: 'Maria Teste', receivedAt: new Date().toISOString() },
+      { id: 'evt_2', outcome: 'amount_mismatch', event: 'PAYMENT_RECEIVED', paidCents: 100, amountCents: 27990, reference: 'SBMTESTE00000002', paymentStatus: 'pending', planName: 'Pacote de 5 aulas', studentId: state.studentId, studentName: 'João Teste', receivedAt: new Date().toISOString() }];
     await page.route('**/api/v1/admin/payments/reviews', route => route.fulfill({ json: { data: { items } } }));
     await page.route('**/api/v1/admin/payments/reviews/evt_1/resolve', route => { items = items.slice(1); return route.fulfill({ json: { data: { resolved: true } } }); });
     await page.goto('/admin/pagamentos'); const panel = page.getByRole('region', { name: '2 pagamentos para conferir' });

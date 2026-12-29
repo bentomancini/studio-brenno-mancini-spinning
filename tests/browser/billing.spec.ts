@@ -33,13 +33,13 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await callout.click();
     await expect(student.page).toHaveURL(/\/aluno\/planos$/);
 
-    // The Speed Club plans are listed, but checkout waits for the Pix receiver.
+    // The plans are listed, but checkout waits for the Pix receiver.
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByRole('heading', { name: 'Nenhum plano ativo' })).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Mensal ilimitado' })).toBeVisible();
     await expect(student.page.getByText('Aulas ilimitadas por 1 mês · reserve até o dia anterior')).toBeVisible();
-    await expect(student.page.getByText('20 aulas · validade de 60 dias')).toBeVisible();
-    await expect(student.page.getByRole('article').filter({ hasText: 'Pacote 10 aulas' }).getByText(money('44,99') )).toBeVisible();
+    await expect(student.page.getByText('20 aulas · validade de 90 dias')).toBeVisible();
+    await expect(student.page.getByRole('article').filter({ hasText: 'Pacote de 10 aulas' }).getByText(money('45,00'))).toBeVisible();
     await expect(student.page.getByRole('button', { name: 'Escolher plano' }).first()).toBeDisabled();
     await expect(student.page.getByRole('navigation', { name: 'Navegação rápida do aluno' }).getByRole('link', { name: 'Planos' })).toHaveAttribute('aria-current', 'page');
     await noOverflow(student.page);
@@ -55,7 +55,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await admin.page.getByLabel('Chave Pix').fill('pix-teste@example.invalid');
     await admin.page.getByRole('button', { name: 'Salvar configurações' }).click();
     await expect(admin.page.getByRole('status').filter({ hasText: 'Configurações de pagamento salvas.' })).toBeVisible();
-    const pack = admin.page.locator('article').filter({ has: admin.page.getByRole('heading', { name: 'Pacote 5 aulas', exact: true }) });
+    const pack = admin.page.locator('article').filter({ has: admin.page.getByRole('heading', { name: 'Pacote de 5 aulas', exact: true }) });
     await pack.getByRole('button', { name: 'Editar' }).click();
     const editor = admin.page.getByRole('dialog');
     await expect(editor.getByLabel('Quantidade de aulas')).toHaveValue('5');
@@ -70,9 +70,9 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
 
     // Student sees the launch price and pays it by Pix.
     await student.page.reload();
-    const offer = student.page.getByRole('article').filter({ hasText: 'Pacote 5 aulas' });
+    const offer = student.page.getByRole('article').filter({ hasText: 'Pacote de 5 aulas' });
     await expect(offer.getByText(/Lançamento · até 31\/12\/2099/)).toBeVisible();
-    await expect(offer.locator('s')).toHaveText(money('279,90'));
+    await expect(offer.locator('s')).toHaveText(money('280,00'));
     await expect(offer.getByText(money('27,99'))).toBeVisible();
     await offer.getByRole('button', { name: 'Escolher plano' }).click();
     await expect(student.page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
@@ -84,7 +84,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     expect((await copyButton.boundingBox())!.y).toBeLessThan((await showQr.boundingBox())!.y);
     expect((await copyButton.boundingBox())!.width).toBeGreaterThan(300);
     await expect(student.page.getByText(/O código SBM[A-Z0-9]+ aparece na descrição do Pix/)).toBeVisible();
-    await expect(student.page.getByRole('link', { name: 'Enviar comprovante pelo WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519998381528\?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM[A-Z0-9]+%20do%20plano%20Pacote%205%20aulas\.$/);
+    await expect(student.page.getByRole('link', { name: 'Enviar comprovante pelo WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519998381528\?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM[A-Z0-9]+%20do%20plano%20Pacote%20de%205%20aulas\.$/);
     await showQr.click();
     await expect(student.page.getByRole('img', { name: /QR Code Pix de R\$\s139,95 para Recebedor Teste/ })).toBeVisible();
     const code = await student.page.getByLabel('Pix copia e cola').inputValue();
@@ -95,7 +95,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await noOverflow(student.page);
     const reference = /0515(SBM[A-Z0-9]{12})/.exec(code)![1];
     await student.page.reload();
-    await expect(student.page.getByRole('heading', { name: /Falta pagar: Pacote 5 aulas, R\$\s139,95/ })).toBeVisible();
+    await expect(student.page.getByRole('heading', { name: /Falta pagar: Pacote de 5 aulas, R\$\s139,95/ })).toBeVisible();
     await student.page.goto('/aluno');
     await expect(student.page.getByRole('link', { name: /Falta pagar o seu plano/ })).toContainText('Pagar com Pix');
 
@@ -111,7 +111,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await admin.page.getByRole('tab', { name: 'Alunos' }).click();
     await expect(admin.page.getByRole('button', { name: /Aguardando/ })).toHaveAttribute('aria-pressed', 'true');
     const row = admin.page.locator('article').filter({ hasText: reference });
-    await expect(row.getByText(/Aguardando pagamento · Pacote 5 aulas/)).toBeVisible();
+    await expect(row.getByText(/Aguardando pagamento · Pacote de 5 aulas/)).toBeVisible();
     await row.getByRole('button', { name: 'Conferir pagamento' }).click();
     const decision = admin.page.getByRole('dialog');
     await expect(decision.getByText(reference)).toBeVisible();
@@ -125,7 +125,7 @@ test('student buys a class pack on launch price by Pix, admin confirms it and th
     await student.page.goto('/aluno');
     await expect(student.page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(student.page.getByRole('link', { name: /Escolha seu plano|pedido de plano está aberto/ })).toHaveCount(0);
-    await expect(student.page.getByRole('link', { name: /Pacote 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toHaveAttribute('href', '/aluno/planos');
+    await expect(student.page.getByRole('link', { name: /Pacote de 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toHaveAttribute('href', '/aluno/planos');
     await student.page.goto('/aluno/planos');
     await expect(student.page.getByText(/aulas restantes no pacote, para usar até/)).toBeVisible();
     await expect(student.page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();

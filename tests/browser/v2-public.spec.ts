@@ -59,7 +59,7 @@ test('home pública não mostra planos nem próximas aulas', async ({ browser })
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Planos e preços', exact: true })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Próximas aulas', exact: true })).toHaveCount(0);
-    await expect(page.getByText('Pacote 5 aulas')).toHaveCount(0);
+    await expect(page.getByText('Pacote de 5 aulas')).toHaveCount(0);
     await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Privacidade' })).toBeVisible();
     await noOverflow(page);
     await snap(page, '03-home');

@@ -86,6 +86,7 @@ const planFields = {
   priceCents: priceCents.nullable().optional(), promoPriceCents: priceCents.nullable().optional(), promoEndsAt: z.iso.datetime({ offset: true }).nullable().optional(),
   durationDays: z.number().int().min(1).max(730), bookUntilPreviousDay: z.boolean().optional(),
   active: z.boolean().optional(), sortOrder: z.number().int().min(0).max(1000).optional(),
+  firstPurchasePercent: z.number().int().min(1).max(90).nullable().optional(),
 };
 type PlanInput = { kind?: 'period' | 'credits'; classCredits?: number | null; priceCents?: number | null; promoPriceCents?: number | null; promoEndsAt?: string | null; active?: boolean };
 const planRules = <T extends z.ZodType<PlanInput>>(schema: T) => schema
@@ -105,14 +106,14 @@ export const paymentsQuery = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(), offset: z.coerce.number().int().min(0).max(100000).optional(),
 });
 export type PlanKind = 'period' | 'credits';
-export type PlanDTO = { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; priceCents: number | null; promoPriceCents: number | null; promoEndsAt: string | null; effectivePriceCents: number | null; onPromo: boolean; durationDays: number; bookUntilPreviousDay: boolean; active: boolean; sortOrder: number; version: number };
+export type PlanDTO = { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; priceCents: number | null; promoPriceCents: number | null; promoEndsAt: string | null; effectivePriceCents: number | null; onPromo: boolean; /** Discount for a student who never paid; absent before 202612290001. */ firstPurchasePercent?: number | null; firstPurchasePriceCents?: number | null; /** GET /me/billing: this student pays the first-purchase price (already in effectivePriceCents). */ firstPurchase?: boolean; durationDays: number; bookUntilPreviousDay: boolean; active: boolean; sortOrder: number; version: number };
 export type PaymentDTO = { id: string; studentId: string; planId: string; planName: string; kind: PlanKind; classCredits: number | null; creditsLeft: number | null; bookUntilPreviousDay: boolean; amountCents: number; listPriceCents: number; durationDays: number; reference: string; status: PaymentStatus; startsAt: string | null; expiresAt: string | null; decidedAt: string | null; createdAt: string; version: number; method: PaymentMethod; note: string | null; voidedAt: string | null; voidReason: string | null; checkoutLinks?: { boleto?: string; card?: string; pix?: string } | null; /** The student was already shown the manual Pix of this order. */ manualPix?: boolean };
 export type MembershipDTO = { status: 'active' | 'expired' | 'none'; validUntil: string | null; planName: string | null; bookUntilPreviousDay: boolean; credits: number; creditsExpireAt: string | null; lastExpiredAt: string | null; /** A pack still in date, but with no classes left. */ creditsUsedUp?: boolean; pending: PaymentDTO | null };
 export type PixDTO = { available: boolean; key: string | null; name: string | null; city: string | null };
 export type StudentBillingDTO = { requirePlan: boolean; pix: PixDTO; membership: MembershipDTO; plans: PlanDTO[]; payments: PaymentDTO[] };
 export type AdminBillingDTO = { billing: { pixKey: string | null; pixName: string | null; pixCity: string | null; requirePlan: boolean; version: number }; plans: PlanDTO[] };
 export type AdminPaymentDTO = PaymentDTO & { studentName: string };
-export type StudentMembershipDTO = { studentId: string; fullName: string; archivedAt: string | null; membership: MembershipDTO };
+export type StudentMembershipDTO = { studentId: string; fullName: string; archivedAt: string | null; /** Never paid: still has the first-purchase discount. */ firstPurchase?: boolean; membership: MembershipDTO };
 
 export type SessionIdentity = { userId: string; role: 'student' | 'admin'; studentId: string | null };
 export type ReservationDTO = { id: string; sessionId: string; studentId: string; bikeId: string | null; bikeLabel: string | null; status: 'confirmed' | 'cancelled'; createdAt: string; cancelledAt: string | null; version: number; attendance: 'unmarked' | 'present' | 'absent' };

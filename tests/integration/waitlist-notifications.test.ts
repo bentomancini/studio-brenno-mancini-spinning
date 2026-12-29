@@ -216,7 +216,7 @@ describe('payment_confirmed', () => {
   test('queued once when an admin confirms a payment; not for rejected ones', async () => {
     await drain();
     const student = await db.actor(); const other = await db.actor();
-    const pack = await plan('Pacote 5 aulas');
+    const pack = await plan('Pacote de 5 aulas');
     const pending = await billing(student, 'me.checkout', null, { planId: pack.id });
     expect(await byPayment(pending.id as string)).toEqual([]);
     const confirmed = await billing(admin, 'admin.payments.confirm', pending.id as string, {}, pending.version as number);
@@ -226,7 +226,7 @@ describe('payment_confirmed', () => {
     expect(await byPayment(pending.id as string)).toHaveLength(1);
     const [item] = (await claim()).filter(i => i.kind === 'payment_confirmed' && (i.payment as Json).id === pending.id);
     expect(item).toMatchObject({ session: null, recipient: { email: `test-${student.userId}@example.invalid` },
-      payment: { planName: 'Pacote 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5, expiresAt: confirmed.expiresAt } });
+      payment: { planName: 'Pacote de 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5, expiresAt: confirmed.expiresAt } });
     // No method column on this branch; 202612110001 (applied first in production) defaults it to 'pix'.
     expect([null, 'pix']).toContain((item.payment as Json).method);
     await ack([{ id: item.id, email: 'sent', push: 'skipped' }]);
@@ -251,8 +251,8 @@ describe('plan_expiring', () => {
   test('once per payment, only within 3 days and only without a later valid plan', async () => {
     await drain();
     const soon = await db.actor(); const later = await db.actor(); const renewed = await db.actor(); const short = await db.actor();
-    const soonId = await paid(soon, 'Pacote 5 aulas', -28, 2);
-    const laterId = await paid(later, 'Pacote 5 aulas', -25, 5);
+    const soonId = await paid(soon, 'Pacote de 5 aulas', -28, 2);
+    const laterId = await paid(later, 'Pacote de 5 aulas', -25, 5);
     const renewedOld = await paid(renewed, 'Mensal ilimitado', -28, 2);
     const renewedNew = await paid(renewed, 'Mensal ilimitado', 2, 32);
     const shortId = await paid(short, 'Mensal ilimitado', -1, 2, 3);
@@ -263,7 +263,7 @@ describe('plan_expiring', () => {
     for (const id of [laterId, renewedOld, renewedNew, shortId]) expect((await byPayment(id)).filter(r => r.kind === 'plan_expiring')).toEqual([]);
     const [item] = (await claim()).filter(i => i.kind === 'plan_expiring' && (i.payment as Json).id === soonId);
     expect(item).toMatchObject({ session: null, recipient: { email: `test-${soon.userId}@example.invalid`, emailOptOut: false },
-      payment: { planName: 'Pacote 5 aulas', kind: 'credits', creditsLeft: 5 } });
+      payment: { planName: 'Pacote de 5 aulas', kind: 'credits', creditsLeft: 5 } });
     await ack([{ id: item.id, email: 'sent', push: 'skipped' }]);
     await enqueueExpiring();
     expect((await byPayment(soonId)).filter(r => r.kind === 'plan_expiring')).toHaveLength(1); // still once
@@ -289,7 +289,7 @@ describe('dispatcher compatibility', () => {
   test('a dispatcher deployed before this migration (no kinds) only gets the original kinds; kinds is validated', async () => {
     await drain();
     const student = await db.actor(); const holder = await db.actor();
-    const id = await paid(student, 'Pacote 5 aulas', 0, 30); // payment_confirmed
+    const id = await paid(student, 'Pacote de 5 aulas', 0, 30); // payment_confirmed
     const session = await createClass(2 * day, 1); const rid = await reserve(holder, session);
     await db.command(admin, 'admin.sessions.archive', {}, session.id, null, session.version); // session_cancelled
     const old = (await dispatch('claim', { limit: 50 })).items as Item[];
@@ -310,7 +310,7 @@ describe('dispatcher compatibility', () => {
 test('re-applying the migration keeps pending notices, waitlists and grants', async () => {
   await drain();
   const student = await db.actor(); const holder = await db.actor(); const waiting = await db.actor();
-  const paymentId = await paid(student, 'Pacote 10 aulas', 0, 45);
+  const paymentId = await paid(student, 'Pacote de 10 aulas', 0, 45);
   const session = await createClass(2 * day, 1); await reserve(holder, session); await waitlist(waiting, 'join', session.id);
   const before = await db.rows<Json>('select id, kind, email_state from app_private.notification_outbox where done_at is null order by id');
   expect(before.length).toBeGreaterThan(0);

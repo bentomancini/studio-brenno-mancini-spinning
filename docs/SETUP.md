@@ -146,6 +146,8 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202612260001_class_save_pg17.sql` | Salvar aula no PostgreSQL 17 (produção). Já está incluída na próxima. |
 | `202612260002_review_fixes.sql` | Revisão geral: pedido que mostrou o Pix manual não troca de código; último dia do plano vale até 23:59:59 (São Paulo); desfazer pagamento não encurta plano em uso; bike indisponível não vira vaga; lembrete sai de novo se o horário muda; pagamentos do Asaas para conferir no admin; exclusão de dados pode ser concluída; convite pode ser cancelado; admin não arquiva admin. Antes ou depois do deploy. |
 | `202612260003_payment_notice_order.sql` | Muita gente ao mesmo tempo: avisos do Asaas e confirmação do admin não travam mais um ao outro; salvar uma aula ficou mais rápido. |
+| `202612280001_search_without_accents.sql` | Busca de alunos, professores e bikes sem precisar de acento. |
+| `202612290001_prices_first_class.sql` | Preços e prazos de 29/12/2026, aula avulsa (R$ 65,00, 15 dias) e 50% de desconto na primeira compra, só na avulsa e uma vez por aluno. Compras e pedidos já feitos não mudam. Também corrige a trava entre cancelar uma reserva e reservar a mesma aula pela lista de espera. Antes ou depois do deploy; rodar de novo não desfaz preços mudados no painel. |
 
 ### Pix automático (Asaas)
 

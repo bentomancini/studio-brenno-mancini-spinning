@@ -60,7 +60,7 @@ export async function prepare(browser: Browser, device: Parameters<typeof signed
   for (const [i, id] of students.entries()) await reserve(running.id, id, bikeIds[i]);
   await reserve(running.id, state.studentId, bikeIds[8]); await reserve(mine.id, state.studentId, bikeIds[1]); await reserve(full.id, students[0], bikeIds[0]); await reserve(open.id, students[1], bikeIds[4]);
   const plans: { id: string }[] = [];
-  for (const plan of [{ name: 'Pacote 20 aulas para usar quando quiser', kind: 'credits', classCredits: 20, priceCents: 69990, durationDays: 60, active: true, description: 'Ideal para quem pedala duas vezes por semana e quer liberdade de horário.' }, { name: 'Mensal ilimitado', kind: 'period', classCredits: null, priceCents: 1034990, durationDays: 30, active: true }]) plans.push(await post('admin/plans', plan));
+  for (const plan of [{ name: 'Pacote de 20 aulas para usar quando quiser', kind: 'credits', classCredits: 20, priceCents: 69990, durationDays: 60, active: true, description: 'Ideal para quem pedala duas vezes por semana e quer liberdade de horário.' }, { name: 'Mensal ilimitado', kind: 'period', classCredits: null, priceCents: 1034990, durationDays: 30, active: true }]) plans.push(await post('admin/plans', plan));
   await a.request.post('/api/v1/admin/payments', { headers: await actorHeaders(a, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: students[0], planId: plans[0].id, method: 'cash' } });
 
   const student = await signedIn(browser, 'student', start, device); await student.page.goto('/aluno');

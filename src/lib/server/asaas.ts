@@ -5,6 +5,7 @@ import 'server-only';
 // Optional integration: everything returns null/false while unconfigured.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { cardInstallments } from '@/lib/pix';
 import { ApiError } from './errors';
 import { rpc } from './rpc';
 import { authAdminClient } from './supabase';
@@ -53,7 +54,7 @@ async function call<T>(config: AsaasConfig, path: string, init: { method: string
 export type LinkInput = { method: 'boleto' | 'card'; amountCents: number; planName: string; reference: string; maxInstallments: number; successUrl: string };
 /** Payment link of ONE method: boleto always single payment; card up to maxInstallments. */
 export function paymentLinkBody(input: LinkInput) {
-  const installments = input.method === 'card' ? Math.min(Math.max(Math.trunc(input.maxInstallments), 1), 12) : 1;
+  const installments = input.method === 'card' ? cardInstallments(input.amountCents, input.maxInstallments) : 1;
   return {
     name: `Sprint Club Holambra · ${input.planName}`.slice(0, 120),
     description: `Plano ${input.planName} (pedido ${input.reference})`.slice(0, 500),
@@ -177,7 +178,7 @@ export async function asaasWebhookResponse(request: Request, deps: WebhookDeps =
     // Close every link of the order and send the "pagamento confirmado" notice now (both best effort).
     await Promise.allSettled([(deps.closeLinks ?? (c => closeStaleLinks(c)))(config!), deps.afterPaid?.()]);
   }
-  if (['paid_twice', 'needs_review', 'unknown_payment', 'not_pending', 'amount_mismatch'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
+  if (['paid_twice', 'needs_review', 'unknown_payment', 'not_pending', 'amount_mismatch', 'discount_used'].includes(result.outcome)) console.warn(JSON.stringify({ code: 'ASAAS_EVENT_REVIEW', outcome: result.outcome, event: event.event }));
   return Response.json({ ok: true }, { status: 200, headers: noStore });
 }
 

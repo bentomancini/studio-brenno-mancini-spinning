@@ -54,7 +54,7 @@ export type PaymentExtraFields = { method: PaymentMethod; note: string | null; v
 export type ManualPaymentResultDTO = PaymentDTO & { studentName: string; membership: MembershipDTO };
 
 // GET /admin/payments/reviews: Asaas payments that did not simply free a plan and need a decision.
-export type PaymentReviewDTO = { id: string; outcome: 'paid_twice' | 'amount_mismatch' | 'not_pending' | 'needs_review'; event: string; paidCents: number | null; amountCents: number;
+export type PaymentReviewDTO = { id: string; outcome: 'paid_twice' | 'amount_mismatch' | 'not_pending' | 'needs_review' | 'discount_used'; event: string; paidCents: number | null; amountCents: number;
   reference: string; paymentStatus: PaymentStatus; planName: string; studentId: string; studentName: string; receivedAt: string };
 export type PaymentReviewsDTO = { items: PaymentReviewDTO[] };
 

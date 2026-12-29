@@ -151,7 +151,8 @@ p.hint + .actions {
 
 .form-stack { display: grid; gap: 20px; }
 .form-stack > .actions { margin-top: 0; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+/* Cada campo com a sua altura: a dica de um não estica o campo do lado. */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 20px; }
 .form-grid .span { grid-column: 1 / -1; }
 .session-dates > .hint { margin: 12px 0 0; }
 .session-time-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

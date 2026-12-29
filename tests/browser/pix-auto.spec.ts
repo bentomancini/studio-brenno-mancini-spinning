@@ -22,7 +22,7 @@ test('Pix automático: código do pedido, plano ativo sem recarregar a página e
     await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra' });
     const page = student.page; await page.goto('/aluno');
     const plans = (await json(await page.request.get('/api/v1/me/billing'))).data.plans as { id: string; name: string }[];
-    const order = async () => (await json(await page.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(page), data: { planId: plans.find(plan => plan.name === 'Pacote 5 aulas')!.id } }))).data as { id: string; version: number; reference: string };
+    const order = async () => (await json(await page.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(page), data: { planId: plans.find(plan => plan.name === 'Pacote de 5 aulas')!.id } }))).data as { id: string; version: number; reference: string };
 
     // An order that showed the manual Pix keeps it, even with Asaas on: no second code to pay.
     let payment = await order(); const before = await simulateAsaas(page, 'ok'); await page.unroute('**/api/v1/me/billing'); await page.goto('/aluno/planos');

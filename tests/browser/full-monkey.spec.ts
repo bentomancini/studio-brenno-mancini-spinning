@@ -2,7 +2,7 @@
 // Whatever they do, no screen may break, go blank or answer with an internal error.
 // The number ("sorteio") is in the failure message: MONKEY_SEED repeats a run; MONKEY_STEPS makes it longer.
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, OPEN_POLICIES, SAFARI, actorHeaders, createSession, daysFromNow, harnessState, setBilling, setPolicies, signedIn, type Role } from './qa-helpers';
+import { DESKTOP, MOBILE, OPEN_POLICIES, SAFARI, actorHeaders, createSession, daysFromNow, forgetLogins, harnessState, json, setBilling, setPolicies, signedIn, type Role } from './qa-helpers';
 import { APP, secrets } from './full-helpers';
 
 const seed = Number(process.env.MONKEY_SEED ?? Math.floor(Math.random() * 1e9)); const STEPS = Number(process.env.MONKEY_STEPS ?? 160);
@@ -87,7 +87,11 @@ for (const [role, name, viewport] of [['student', 'aluno no celular', MOBILE], [
 
 test('pedidos malformados em todas as rotas: nunca um erro interno', async ({ browser }) => {
   test.setTimeout(300000); const random = dice(seed); const state = await harnessState();
-  const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', MOBILE); await admin.page.goto('/admin'); await student.page.goto('/aluno');
+  // The random taps above may have archived the student, which (rightly) ends every session: restore and sign in again.
+  await forgetLogins(); const admin = await signedIn(browser, 'admin', DESKTOP); await admin.page.goto('/admin');
+  const { data: person } = await json(await admin.page.request.get(`/api/v1/admin/students/${state.studentId}`));
+  if (person.archivedAt) await json(await admin.page.request.patch(`/api/v1/admin/students/${state.studentId}`, { headers: await actorHeaders(admin.page, { 'If-Match': `"${person.version}"` }), data: { restore: true } }));
+  const student = await signedIn(browser, 'student', MOBILE); await student.page.goto('/aluno');
   const ID = state.sessionId; const ids = [ID, 'x', '00000000-0000-0000-0000-000000000000', '%27', '..%2f..', '1e999'];
   const paths = ['me', 'me/billing', 'me/billing/checkout', 'me/billing/asaas', 'me/billing/asaas-pix', 'me/billing/asaas-checkout', 'me/billing/payments/ID/cancel', 'me/reservations', 'me/operations/ID', 'me/export', 'me/terms', 'me/notifications', 'me/notifications/push', 'me/notifications/push/remove',
     'session', 'sessions', 'sessions/ID', 'sessions/ID/bikes', 'sessions/ID/waitlist', 'sessions/ID/waitlist/leave', 'reservations', 'reservations/ID', 'reservations/ID/cancel', 'auth/login', 'auth/signup', 'auth/recovery', 'public/info', 'nada/disso',

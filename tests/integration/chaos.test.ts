@@ -33,7 +33,7 @@ test(`${STEPS} random operations by ${WORKERS} people at once keep every rule (s
   const sessions: string[] = [];
   for (let i = 0; i < 8; i++) { const startsAt = new Date(Date.now() + (24 + i * 3) * hour).toISOString(); sessions.push((await db.command(admin, 'admin.sessions.create', { title: `TEST chaos ${i}`, instructorId: teacher, startsAt, endsAt: new Date(Date.parse(startsAt) + hour).toISOString(), timezone: 'America/Sao_Paulo', capacity: 3 + i % 3, bikeMode: 'required', bikeIds, status: 'published' })).id as string); }
   const plan = await billing(admin, 'admin.plans.create', null, { name: 'Chaos 3', kind: 'credits', classCredits: 3, priceCents: 3000, durationDays: 30, active: true });
-  const monthly = ((await billing(admin, 'admin.read')).plans as Json[]).find(item => item.name === 'Mensal ilimitado')!;
+  const all = (await billing(admin, 'admin.read')).plans as Json[]; const monthly = all.find(item => item.name === 'Mensal ilimitado')!; const single = all.find(item => item.name === 'Aula avulsa')!;
 
   const refused = new Map<string, number>(); const broken: string[] = []; const done = new Map<string, number>(); const events: Json[] = [];
   const confirmed = (who?: Actor) => db.rows<{ id: string; user_id: string; session_id: string }>("select r.id,s.user_id,r.session_id from app_private.reservations r join app_private.students s on s.id=r.student_id where r.status='confirmed' and ($1::uuid is null or s.user_id=$1) order by random() limit 1", [who?.userId ?? null]);
@@ -44,13 +44,20 @@ test(`${STEPS} random operations by ${WORKERS} people at once keep every rule (s
     cancel: async who => { const [mine] = await confirmed(who); return mine && db.command(who, 'cancel', {}, mine.id, key()); },
     adminCancel: async () => { const [any] = await confirmed(); return any && db.command(admin, 'admin.cancel', {}, any.id, key()); },
     buyAndPay: async who => {
-      const order = await billing(who, 'me.checkout', null, { planId: pick([plan, plan, monthly]).id }); const linkId = `pix_${key().slice(0, 16)}`;
+      const order = await billing(who, 'me.checkout', null, { planId: pick([plan, plan, monthly, single]).id }); const linkId = `pix_${key().slice(0, 16)}`;
       await asaas('checkout.attach', { paymentId: order.id, linkId, payload: `000201${linkId}`, method: 'pix' });
       const event = { id: `evt_${key()}`, event: 'PAYMENT_RECEIVED', payment: { id: `pay_${key().slice(0, 12)}`, pixQrCodeId: linkId, billingType: 'PIX', value: Number(order.amountCents) / 100 } };
       const confirmation = { ...event, id: `evt_${key()}`, event: 'PAYMENT_CONFIRMED' }; events.push(event);
       // Asaas repeats notices, sometimes together.
       const answers = await Promise.all([event, event, confirmation, event].map(item => asaas('event', item)));
       if (answers.filter(answer => answer.outcome === 'paid').length > 1) broken.push('one payment freed two plans');
+    },
+    // Several half-price codes saved, then paid together: one class only.
+    halfPriceTwice: async who => {
+      const codes: { linkId: string; value: number }[] = [];
+      for (let i = 0; i < 3; i++) { const order = await billing(who, 'me.checkout', null, { planId: single.id }); const linkId = `pix_${key().slice(0, 16)}`; await asaas('checkout.attach', { paymentId: order.id, linkId, payload: `000201${linkId}`, method: 'pix' }); codes.push({ linkId, value: Number(order.amountCents) / 100 }); if (i < 2) await billing(who, 'me.payment.cancel', order.id as string); }
+      const answers = await Promise.all(codes.map(({ linkId, value }) => asaas('event', { id: `evt_${key()}`, event: 'PAYMENT_RECEIVED', payment: { id: `pay_${key().slice(0, 12)}`, pixQrCodeId: linkId, billingType: 'PIX', value } }).then(answer => ({ value, outcome: answer.outcome }))));
+      if (answers.filter(answer => answer.value === 32.5 && answer.outcome === 'paid').length > 1) broken.push('two classes at half price');
     },
     smallerValue: async who => {
       const order = await billing(who, 'me.checkout', null, { planId: plan.id }); const linkId = `pix_${key().slice(0, 16)}`; await asaas('checkout.attach', { paymentId: order.id, linkId, payload: `000201${linkId}`, method: 'pix' });
@@ -89,6 +96,20 @@ test(`${STEPS} random operations by ${WORKERS} people at once keep every rule (s
   await none('one class spends one credit', 'select reservation_id from app_private.credit_uses group by 1 having count(*)>1');
   await none('one open order per person', "select student_id from app_private.plan_payments where status='pending' group by 1 having count(*)>1");
   await none('one Asaas payment frees one plan', "select provider_payment_id from app_private.plan_payments where provider_payment_id is not null group by 1 having count(*)>1");
+  await none('one class at half price per person', "select student_id from app_private.plan_payments where status='paid' and first_purchase group by 1 having count(*)>1");
   await none('every paid order has its dates', "select id from app_private.plan_payments where status='paid' and (starts_at is null or expires_at is null or expires_at<=starts_at)");
   await none('every real payment was handled', "select id from app_private.asaas_events where outcome is null");
 }, 300000);
+
+test('somebody cancels while a person of the waiting list books the same class: both work', async () => {
+  const bike = (await db.command(admin, 'admin.bikes.create', { label: `W-${key()}`.slice(0, 40) })).id; const startsAt = new Date(Date.now() + 48 * hour).toISOString();
+  const session = await db.command(admin, 'admin.sessions.create', { title: 'TEST chaos list', instructorId: teacher, startsAt, endsAt: new Date(Date.parse(startsAt) + hour).toISOString(), timezone: 'America/Sao_Paulo', capacity: 1, bikeMode: 'none', bikeIds: [bike], status: 'published' });
+  const [first, next] = await Promise.all([db.actor(), db.actor()]); const single = ((await billing(admin, 'admin.read')).plans as Json[]).find(item => item.name === 'Aula avulsa')!;
+  for (const person of [first, next]) { const order = await billing(person, 'me.checkout', null, { planId: single.id }); await billing(admin, 'admin.payments.confirm', order.id as string, {}, order.version as number); }
+  const reservation = (await db.command(first, 'reserve', { sessionId: session.id }, null, key())).reference as Json; await waitlist(next, 'join', session.id as string);
+  // The cancellation holds the class and stops at its own reservation; meanwhile the other person books and waits for the class.
+  const pause = () => new Promise(resolve => setTimeout(resolve, 400)); let both!: Promise<Json[]>;
+  await db.dba(async c => { await c.query('begin'); await c.query('select 1 from app_private.reservations where id=$1 for update', [reservation.reservationId]);
+    const cancelled = db.command(admin, 'admin.cancel', {}, reservation.reservationId as string, key()); await pause(); both = Promise.all([cancelled, db.command(next, 'reserve', { sessionId: session.id }, null, key())]); both.catch(() => {}); await pause(); await c.query('commit'); });
+  expect((await both).map(answer => answer.outcome)).toEqual(['applied', 'applied']);
+}, 60000);

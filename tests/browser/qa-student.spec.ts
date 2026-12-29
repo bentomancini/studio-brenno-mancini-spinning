@@ -229,7 +229,7 @@ test.describe('aluno · Pix e plano', () => {
       await admin.page.goto('/admin');
       await setBilling(admin.page, { pixKey: 'pix-qa@example.invalid', pixName: 'Recebedor QA', pixCity: 'Holambra', requirePlan: false });
       const page = student.page; await page.goto('/aluno/planos');
-      const pack10 = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 10 aulas', exact: true }) });
+      const pack10 = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote de 10 aulas', exact: true }) });
       await pack10.getByRole('button', { name: 'Escolher plano' }).click();
       await expect(page.getByRole('heading', { name: 'Pague com Pix' })).toBeVisible();
       await page.getByRole('button', { name: 'Copiar código Pix' }).click();
@@ -244,23 +244,23 @@ test.describe('aluno · Pix e plano', () => {
       await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Mensal ilimitado', exact: true }) }).getByRole('button', { name: 'Escolher plano' }).click();
       await expect(page.getByRole('heading', { name: /Falta pagar: Mensal ilimitado/ })).toBeVisible();
       await page.getByRole('button', { name: 'Quero trocar de plano' }).click();
-      await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 5 aulas', exact: true }) }).getByRole('button', { name: 'Trocar para este' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Trocar para Pacote 5 aulas?' });
+      await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote de 5 aulas', exact: true }) }).getByRole('button', { name: 'Trocar para este' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Trocar para Pacote de 5 aulas?' });
       await expect(dialog).toContainText('Se você já pagou o pedido anterior, não troque');
       await dialog.getByRole('button', { name: 'Trocar de plano' }).click();
-      await expect(page.getByRole('heading', { name: /Falta pagar: Pacote 5 aulas/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Falta pagar: Pacote de 5 aulas/ })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Histórico de pagamentos' })).toBeVisible();
       expect(await noHorizontalOverflow(page)).toBe(true);
       // Admin confirms through the API (the admin UI is covered in qa-admin).
       const pending = (await json(await admin.page.request.get('/api/v1/admin/payments?status=pending'))).data;
-      const order = (pending.items ?? pending).find((item: { planName: string }) => item.planName === 'Pacote 5 aulas');
+      const order = (pending.items ?? pending).find((item: { planName: string }) => item.planName === 'Pacote de 5 aulas');
       await json(await admin.page.request.post(`/api/v1/admin/payments/${order.id}/confirm`, { headers: await actorHeaders(admin.page, { 'If-Match': `"${order.version}"` }), data: {} }));
       await page.reload();
       await expect(page.getByText('Plano ativo')).toBeVisible();
       await expect(page.getByText(/aulas restantes no pacote, para usar até \d{2}\/\d{2}/)).toBeVisible();
       await expect(page.getByText('5 de 5 aulas restantes')).toBeVisible();
       await page.goto('/aluno');
-      await expect(page.getByRole('link', { name: /Pacote 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toBeVisible();
+      await expect(page.getByRole('link', { name: /Pacote de 5 aulas · 5 aulas restantes · até \d{2}\/\d{2}/ })).toBeVisible();
       // Using a credit and cancelling within the deadline gives it back.
       const session = await createSession(admin.page, state, { title: 'TEST · QA crédito', startsAt: daysFromNow(8, 7) });
       await json(await reserveApi(page, session.id));
@@ -278,7 +278,7 @@ test.describe('aluno · Pix e plano', () => {
     const student = await signedIn(browser, 'student', MOBILE); const page = student.page;
     try {
       await page.goto('/aluno/planos');
-      const pack = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote 20 aulas', exact: true }) });
+      const pack = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Pacote de 20 aulas', exact: true }) });
       await expect(page.getByRole('heading', { level: 1, name: 'Planos' })).toBeVisible(); await expect(page.locator('.loading')).toHaveCount(0);
       const change = page.getByRole('button', { name: 'Quero trocar de plano' }); if (await change.isVisible()) await change.click();
       await pack.getByRole('button', { name: /Escolher plano|Trocar para este/ }).click();

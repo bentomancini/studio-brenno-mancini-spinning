@@ -39,14 +39,14 @@ afterAll(async () => { await db.stop(); });
 
 describe('1. one Pix code per order', () => {
   test('manualPix is remembered, only by the owner and only while pending', async () => {
-    const student = await db.actor(); const plan = await planNamed('Pacote 5 aulas');
+    const student = await db.actor(); const plan = await planNamed('Pacote de 5 aulas');
     const order = await billing(student, 'me.checkout', null, { planId: plan.id });
     expect(order.manualPix).toBe(false);
     await expect(billing(await db.actor(), 'me.payment.manual', order.id as string)).rejects.toMatchObject(error('PT409', 'PAYMENT_NOT_PENDING'));
     expect(await billing(student, 'me.payment.manual', order.id as string)).toMatchObject({ manualPix: true, version: order.version });
     expect(((await billing(student, 'me.read')).membership as Json).pending).toMatchObject({ manualPix: true });
     // A new order starts clean.
-    const other = await planNamed('Pacote 10 aulas');
+    const other = await planNamed('Pacote de 10 aulas');
     expect((await billing(student, 'me.checkout', null, { planId: other.id })).manualPix).toBe(false);
   });
 });
@@ -124,7 +124,7 @@ describe('5. a class that changed time gets a new reminder', () => {
 
 describe('6. Asaas payments that need a decision', () => {
   test('listed once per payment with the amount, only for admins, until marked as solved', async () => {
-    const student = await db.actor(); const plan = await planNamed('Pacote 5 aulas');
+    const student = await db.actor(); const plan = await planNamed('Pacote de 5 aulas');
     const order = await billing(student, 'me.checkout', null, { planId: plan.id }); const linkId = `pix_${key().slice(0, 12)}`;
     await asaas('checkout.attach', { paymentId: order.id, linkId, payload: '000201TEST', method: 'pix' });
     const ap = { id: `pay_${key().slice(0, 10)}`, pixQrCodeId: linkId, billingType: 'PIX', value: 1.5 };
@@ -133,7 +133,7 @@ describe('6. Asaas payments that need a decision', () => {
     const mine = async () => ((await reviews(admin, 'list')).items as Json[]).filter(item => item.studentId === student.studentId);
     const [item, ...rest] = await mine();
     expect(rest).toEqual([]);
-    expect(item).toMatchObject({ outcome: 'amount_mismatch', paidCents: 150, amountCents: order.amountCents, reference: order.reference, planName: 'Pacote 5 aulas' });
+    expect(item).toMatchObject({ outcome: 'amount_mismatch', paidCents: 150, amountCents: order.amountCents, reference: order.reference, planName: 'Pacote de 5 aulas' });
     expect(await reviews(admin, 'resolve', item.id as string)).toEqual({ resolved: true });
     expect(await mine()).toEqual([]);
     await expect(reviews(admin, 'resolve', 'evt_missing')).rejects.toMatchObject(error('PT404', 'NOT_FOUND'));

@@ -52,7 +52,7 @@ test('avisos automáticos: lembrete 2 horas antes e plano vencendo, uma vez só,
     await admin.page.goto('/admin'); await setPolicies(admin.page, OPEN_POLICIES);
     await joao.page.goto('/aluno/perfil'); await joao.page.getByRole('switch', { name: /Lembretes por e-mail/ }).click(); await expect(joao.page.getByText('Lembretes por e-mail desligados.')).toBeVisible();
     const session = await createSession(admin.page, state, { title: 'TEST Aula do lembrete', startsAt: minutesFromNow(100), capacity: 3, bikeIds: state.bikeIds });
-    const plans = (await json(await admin.page.request.get('/api/v1/admin/billing'))).data.plans as { id: string; name: string; priceCents: number | null }[]; const plan = plans.find(item => item.name === 'Pacote 5 aulas')!;
+    const plans = (await json(await admin.page.request.get('/api/v1/admin/billing'))).data.plans as { id: string; name: string; priceCents: number | null }[]; const plan = plans.find(item => item.name === 'Pacote de 5 aulas')!;
     for (const person of [iris, joao]) {
       await json(await reserveApi(person.page, session.id));
       const student = (await json(await admin.page.request.get(`/api/v1/admin/students?q=${person.name.split(' ')[0]}`))).data.items[0] as { id: string };

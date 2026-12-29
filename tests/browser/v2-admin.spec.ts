@@ -7,7 +7,7 @@ import { apiPath, noOverflow, patchJson, reply, signedIn, snap, testState } from
 const STUDENT = 'TEST · Aluno UI';
 const isoDaysAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString();
 const payment = (patch: Record<string, unknown>) => ({
-  id: '00000000-0000-4000-8000-0000000000a1', studentId: '00000000-0000-4000-8000-0000000000b1', planId: '00000000-0000-4000-8000-0000000000c1', planName: 'Pacote 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5,
+  id: '00000000-0000-4000-8000-0000000000a1', studentId: '00000000-0000-4000-8000-0000000000b1', planId: '00000000-0000-4000-8000-0000000000c1', planName: 'Pacote de 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5,
   bookUntilPreviousDay: false, amountCents: 27990, listPriceCents: 27990, durationDays: 30, reference: 'SBMTESTE00000001', status: 'paid', startsAt: isoDaysAgo(1), expiresAt: isoDaysAgo(-29), decidedAt: isoDaysAgo(1),
   createdAt: isoDaysAgo(1), version: 1, studentName: STUDENT, method: 'pix', note: 'Pagou na recepção', voidedAt: null, voidReason: null, ...patch,
 });
@@ -40,21 +40,21 @@ test('lançar pagamento (só Pix ou cortesia; cortesia trava valor) e desfazer c
     await expect(dialog.getByText(STUDENT, { exact: true })).toBeVisible();
     await dialog.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(dialog.getByText('Escolha o plano.')).toBeVisible();
-    const planId = await optionValue(page, '#manual-plan', 'Pacote 5 aulas');
+    const planId = await optionValue(page, '#manual-plan', 'Pacote de 5 aulas');
     await dialog.getByLabel('Plano').selectOption(planId!);
     const amount = dialog.getByLabel('Valor (R$)');
-    await expect(amount).toHaveValue('279,90');
+    await expect(amount).toHaveValue('280,00');
     await dialog.getByRole('radio', { name: 'Cortesia' }).check();
     await expect(amount).toHaveValue('0,00'); await expect(amount).toHaveAttribute('readonly', '');
     await expect(dialog.getByRole('radio', { name: 'Dinheiro' })).toHaveCount(0); await expect(dialog.getByRole('radio', { name: 'Cartão' })).toHaveCount(0);
     await dialog.getByRole('radio', { name: 'Pix' }).check();
-    await expect(amount).toHaveValue('279,90'); await expect(amount).not.toHaveAttribute('readonly', '');
+    await expect(amount).toHaveValue('280,00'); await expect(amount).not.toHaveAttribute('readonly', '');
     await dialog.getByLabel('Observação (opcional)').fill('Pagou na recepção');
     await noOverflow(page);
     await snap(page, '10-admin-lancar-pagamento', false);
     await dialog.getByRole('button', { name: 'Registrar pagamento' }).click();
-    await expect(page.getByRole('status').filter({ hasText: `Pagamento de ${STUDENT} lançado (Pix, R$` })).toContainText('O plano Pacote 5 aulas já está ativo.');
-    expect(created!.body).toEqual({ studentId: state.studentId, planId, method: 'pix', amountCents: 27990, note: 'Pagou na recepção' });
+    await expect(page.getByRole('status').filter({ hasText: `Pagamento de ${STUDENT} lançado (Pix, R$` })).toContainText('O plano Pacote de 5 aulas já está ativo.');
+    expect(created!.body).toEqual({ studentId: state.studentId, planId, method: 'pix', amountCents: 28000, note: 'Pagou na recepção' });
     expect(created!.key).toMatch(/^[0-9a-f-]{36}$/); expect(created!.actor).toMatch(/^[0-9a-f-]{36}$/);
 
     // Lista: forma, observação e “desfeito”.
@@ -105,7 +105,7 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     await page.route(apiPath('admin/reports/month'), route => {
       const requested = new URL(route.request().url()).searchParams.get('month')!; asked.push(requested);
       return reply(route, { month: requested, revenueCents: 123450, revenueByMethod: { pix: 113450 }, paymentsCount: 5, courtesyCount: 1, activeStudents: 11, newStudents: 2, classesHeld: 4, reservationsConfirmed: 19, attendancePresent: 17, attendanceAbsent: 2, occupancyPct: 76.4,
-        expiringNext7Days: [{ studentId: state.studentId, studentName: STUDENT, planName: 'Pacote 5 aulas', expiresAt: isoDaysAgo(-3), creditsLeft: 2 }, { studentId: '00000000-0000-4000-8000-0000000000d1', studentName: 'Maria Sem Telefone', planName: 'Mensal ilimitado', expiresAt: isoDaysAgo(-5), creditsLeft: null }] });
+        expiringNext7Days: [{ studentId: state.studentId, studentName: STUDENT, planName: 'Pacote de 5 aulas', expiresAt: isoDaysAgo(-3), creditsLeft: 2 }, { studentId: '00000000-0000-4000-8000-0000000000d1', studentName: 'Maria Sem Telefone', planName: 'Mensal ilimitado', expiresAt: isoDaysAgo(-5), creditsLeft: null }] });
     });
     await page.route(apiPath('admin/students'), route => patchJson<{ items: { id: string; phone: string | null }[] }>(route, data => ({ ...data, items: data.items.map(item => item.id === state.studentId ? { ...item, phone: '(19) 99999-0000' } : item) })));
     let exported = '';
@@ -122,7 +122,7 @@ test('relatórios do mês no menu Mais, vencendo em 7 dias com WhatsApp e export
     const table = page.getByRole('table');
     const row = table.getByRole('row').filter({ hasText: STUDENT });
     await expect(row.getByRole('link', { name: STUDENT })).toHaveAttribute('href', `/admin/alunos/${state.studentId}`);
-    await expect(row.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519999990000\?text=Ol%C3%A1%20TEST!%20Seu%20plano%20Pacote%205%20aulas%20vence%20em/);
+    await expect(row.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/5519999990000\?text=Ol%C3%A1%20TEST!%20Seu%20plano%20Pacote%20de%205%20aulas%20vence%20em/);
     await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('sem telefone', { exact: true })).toBeVisible();
     await expect(table.getByRole('row').filter({ hasText: 'Maria Sem Telefone' }).getByText('Ilimitado', { exact: true })).toBeVisible();
     await noOverflow(page);

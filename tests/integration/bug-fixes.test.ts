@@ -88,7 +88,7 @@ describe('2/3. a started class cannot be booked or cancelled by the student (Stu
 });
 
 describe('4. Asaas edge cases', () => {
-  async function pendingWithLink(student: Actor, planName = 'Pacote 5 aulas') {
+  async function pendingWithLink(student: Actor, planName = 'Pacote de 5 aulas') {
     const plan = (await plans()).find(p => p.name === planName)!;
     const pending = await billing(student, 'me.checkout', null, { planId: plan.id });
     const linkId = `lnk_${key().slice(0, 12)}`;

@@ -11,7 +11,7 @@ const origin = 'https://studio.example.invalid';
 const now = new Date('2026-12-12T19:00:00Z');
 const classId = randomUUID();
 const session = { id: classId, title: 'Spin <b>&</b> Co', startsAt: '2026-12-12T21:00:00Z', timezone: 'America/Sao_Paulo', cancelUntil: null };
-const pack: ClaimedPayment = { id: randomUUID(), planName: 'Pacote 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5, startsAt: '2026-12-11T12:00:00Z', expiresAt: '2027-01-10T12:00:00Z', method: 'pix' };
+const pack: ClaimedPayment = { id: randomUUID(), planName: 'Pacote de 5 aulas', kind: 'credits', classCredits: 5, creditsLeft: 5, startsAt: '2026-12-11T12:00:00Z', expiresAt: '2027-01-10T12:00:00Z', method: 'pix' };
 const monthly: ClaimedPayment = { ...pack, planName: 'Mensal ilimitado', kind: 'period', classCredits: null, creditsLeft: null };
 const endpoint = 'https://fcm.googleapis.com/fcm/send/test-device';
 function item(overrides: Partial<ClaimedItem>): ClaimedItem {
@@ -32,8 +32,8 @@ describe('payment notices', () => {
   });
   test('payment_confirmed: plan and validity, classes for packs, "Plano liberado" for courtesy', () => {
     const paid = buildMessage(item({ kind: 'payment_confirmed', payment: pack }), origin, now);
-    expect(paid.push).toEqual({ title: 'Pagamento confirmado', body: 'Pagamento confirmado! Seu plano Pacote 5 aulas está ativo até 10/01. Você tem 5 aulas.', url: '/aluno/planos' });
-    expect(paid.subject).toBe('Pagamento confirmado: Pacote 5 aulas');
+    expect(paid.push).toEqual({ title: 'Pagamento confirmado', body: 'Pagamento confirmado! Seu plano Pacote de 5 aulas está ativo até 10/01. Você tem 5 aulas.', url: '/aluno/planos' });
+    expect(paid.subject).toBe('Pagamento confirmado: Pacote de 5 aulas');
     expect(paid.text).toContain(`${origin}/aluno/planos`);
     expect(paid.html).toContain('Olá, Maria!');
     expect(buildMessage(item({ kind: 'payment_confirmed', payment: { ...pack, creditsLeft: 1 } }), origin, now).push.body).toContain('Você tem 1 aula.');
@@ -47,8 +47,8 @@ describe('payment notices', () => {
   test('plan_expiring: due date, classes left for packs, opt-out note', () => {
     const due = { ...pack, expiresAt: '2026-12-14T15:00:00Z', creditsLeft: 3 };
     const message = buildMessage(item({ kind: 'plan_expiring', payment: due }), origin, now);
-    expect(message.push).toEqual({ title: 'Plano vencendo', body: 'Seu plano Pacote 5 aulas vence em 14/12 (3 aulas restantes). Renove pelo app para não ficar sem aulas.', url: '/aluno/planos' });
-    expect(message.subject).toBe('Seu plano Pacote 5 aulas vence em 14/12');
+    expect(message.push).toEqual({ title: 'Plano vencendo', body: 'Seu plano Pacote de 5 aulas vence em 14/12 (3 aulas restantes). Renove pelo app para não ficar sem aulas.', url: '/aluno/planos' });
+    expect(message.subject).toBe('Seu plano Pacote de 5 aulas vence em 14/12');
     expect(message.html).toContain('desative-os no seu perfil');
     expect(buildMessage(item({ kind: 'plan_expiring', payment: { ...due, creditsLeft: 1 } }), origin, now).push.body).toContain('(1 aula restante)');
     expect(buildMessage(item({ kind: 'plan_expiring', payment: { ...monthly, expiresAt: due.expiresAt } }), origin, now).push.body)

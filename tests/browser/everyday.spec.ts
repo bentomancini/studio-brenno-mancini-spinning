@@ -95,7 +95,7 @@ test('computador: um escorregão do mouse não apaga o que foi digitado', async 
   await page.mouse.click(40, 300); await expect(name).toHaveValue('Maria Aparecida'); expect(asked).toEqual([]);
   // Esc asks. Refusing keeps the window, also the second time in a row, when Chrome closes it by force.
   for (let time = 1; time <= 3; time++) { await page.keyboard.press('Escape'); await expect.poll(() => asked.length).toBe(time); await expect(dialog).toBeVisible(); await expect(name).toHaveValue('Maria Aparecida'); }
-  answer = true; await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); expect(asked).toHaveLength(4);
+  answer = true; await page.keyboard.press('Escape'); await expect.poll(() => asked.length).toBe(4); await expect(dialog).toHaveCount(0);
   await open.click(); await expect(name).toHaveValue(''); await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); expect(asked).toHaveLength(4); // Nothing typed, nothing asked.
   // The wheel over a number field scrolls the page, it does not change the number.
   await page.goto('/admin/aulas/nova'); const seats = page.getByLabel('Quantas vagas?'); await expect(seats).not.toHaveValue(''); const before = await seats.inputValue();
