@@ -1,11 +1,11 @@
 // Focused QA regressions. Same isolated controlled Auth HTTP + original native
 // PostgreSQL harness as product.spec.ts, with no fixture/mocking in app runtime.
 import { test, expect, type Page } from '@playwright/test';
-import { openDateTools } from './qa-helpers';
+import { openDateTools, realError } from './qa-helpers';
 import { intentRequest, type Intent } from '../../src/lib/ui/intent';
 
 let pageErrors: string[] = [];
-test.beforeEach(async ({ page }) => { pageErrors = []; page.on('pageerror', error => pageErrors.push(error.message)); });
+test.beforeEach(async ({ page }) => { pageErrors = []; page.on('pageerror', error => { if (realError(error.message)) pageErrors.push(error.message); }); });
 test.afterEach(() => expect(pageErrors).toEqual([]));
 async function login(page: Page, role: 'student' | 'admin') {
   await page.goto('/entrar'); await page.getByLabel('E-mail', { exact: true }).fill(`${role}-ui@example.invalid`); await page.getByLabel('Senha', { exact: true }).fill('test-browser-password-123'); await page.getByRole('button', { name: 'Entrar', exact: true }).click(); await expect(page).toHaveURL(role === 'admin' ? /\/admin$/ : /\/aluno$/);

@@ -2,8 +2,8 @@
 // Admin → Alunos → ficha: contact, plan/credits, payments, recent reservations,
 // quick actions and "Anonimizar (LGPD)" with a typed confirmation.
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import type { SessionDTO, StudentMembershipDTO } from '@/contracts';
+import { useState } from 'react';
+import type { StudentMembershipDTO } from '@/contracts';
 import { formatCents } from '@/lib/pix';
 import { RequestError } from '@/lib/ui/api';
 import { allPages, revalidateStudio, useResource, useSettled } from '@/lib/ui/hooks';
@@ -15,7 +15,7 @@ import { Badge, Button, Empty, ErrorState, Field, Icon, Loading, Modal, Notice, 
 import { usePrivateApi } from './private-actor';
 import { MembershipBadge } from './billing-screens';
 import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, VoidPaymentDialog } from './payment-tools';
-import { AdminReserveDialog } from './admin-screens';
+import { AdminReserveDialog, useAdminSessionRange } from './admin-screens';
 import product from './product.module.css';
 import styles from './v2.module.css';
 
@@ -27,10 +27,7 @@ export function StudentFile({ id }: { id: string }) {
   const memberships = useResource<StudentMembershipDTO[]>('admin/memberships');
   const payments = useResource<AdminPaymentV2[]>('admin/payments', allPages);
   const reservations = useResource<PageResult<Reservation>>(`admin/reservations?studentId=${id}&limit=10`);
-  const [now, setNow] = useState('');
-  useEffect(() => { setNow(new Date().toISOString()); }, []);
-  const upcoming = useResource<PageResult<SessionDTO>>(now ? `admin/sessions?from=${encodeURIComponent(now)}` : null);
-  const [dialog, setDialog] = useState<'payment' | 'reserve' | 'anonymize' | null>(null); const [voiding, setVoiding] = useState<AdminPaymentV2 | null>(null);
+  const [dialog, setDialog] = useState<'payment' | 'reserve' | 'anonymize' | null>(null); const [voiding, setVoiding] = useState<AdminPaymentV2 | null>(null); const upcoming = useAdminSessionRange(dialog === 'reserve');
   const [success, setSuccess] = useState('');
   const student = resource.data; const ready = useSettled(resource, memberships, payments, reservations);
   if (!student || !ready) return resource.error !== undefined ? <><Link className="back-link" href="/admin/alunos">← Alunos</Link><ErrorState error={resource.error} retry={resource.reload} /></> : <Loading label="Carregando ficha…" />;
@@ -68,7 +65,7 @@ export function StudentFile({ id }: { id: string }) {
     </section>
     {student.erasurePending ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Falta concluir a exclusão</h2><p>O nome, o e-mail e o telefone já foram apagados do Studio e o acesso está bloqueado. Falta apagar o e-mail de login.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Concluir exclusão</Button></section> : !student.archivedAt || student.fullName !== 'Aluno removido' ? <section className={styles.danger} aria-labelledby="file-lgpd"><h2 id="file-lgpd">Apagar os dados do aluno</h2><p>Use só se o aluno pediu para apagar a conta. O nome vira “Aluno removido”, e-mail e telefone são apagados e o acesso é bloqueado. Pagamentos e reservas ficam guardados sem o nome, por obrigação fiscal. Não dá para desfazer.</p><Button className="danger" onClick={() => { setSuccess(''); setDialog('anonymize'); }}>Apagar os dados</Button></section> : null}
     {dialog === 'payment' && <ManualPaymentDialog initialStudent={{ id: student.id, fullName: student.fullName }} onClose={() => setDialog(null)} onDone={done} />}
-    {dialog === 'reserve' && <AdminReserveDialog sessions={upcoming.data?.items ?? []} students={[student]} initialSession="" initialStudent={student.id} loading={!upcoming.data && upcoming.error === undefined} error={upcoming.error} onClose={() => { setDialog(null); reservations.reload(); }} />}
+    {dialog === 'reserve' && <AdminReserveDialog sessions={upcoming.data ?? []} students={[student]} initialSession="" initialStudent={student.id} loading={!upcoming.data && upcoming.error === undefined} error={upcoming.error} onClose={() => { setDialog(null); reservations.reload(); }} />}
     {dialog === 'anonymize' && <AnonymizeDialog student={student} onClose={() => setDialog(null)} onDone={() => { done('Dados do aluno apagados. Ele não consegue mais entrar no app.'); resource.reload(); }} />}
     {voiding && <VoidPaymentDialog payment={voiding} onClose={() => setVoiding(null)} onDone={done} />}
   </>;

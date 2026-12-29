@@ -86,8 +86,8 @@ export function NotificationSettings() {
   let pushBody;
   if (push.configured === false) pushBody = <p className="hint">{push.unavailable ? 'Não foi possível consultar agora. Tente mais tarde.' : 'Em breve.'}</p>;
   else if (checking) pushBody = null;
-  else if (state === 'ios-install') pushBody = <p className="hint">No iPhone, primeiro adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e volte aqui.</p>;
-  else if (state === 'unsupported') pushBody = <p className="hint">Este navegador não recebe notificações. No Android, use o Chrome; no iPhone, instale o app na Tela de Início.</p>;
+  else if (state === 'ios-install') pushBody = <p className="hint">No iPhone e no iPad, primeiro adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e volte aqui.</p>;
+  else if (state === 'unsupported') pushBody = <p className="hint">Este navegador não recebe notificações. No Android e no computador, use o Chrome; no iPhone e no iPad, instale o app na Tela de Início.</p>;
   else if (state === 'denied') pushBody = <p className="hint">Notificações bloqueadas. Libere nas configurações do navegador.</p>;
   else if (subscription) pushBody = <div className={styles.notifyRow}><span className={styles.notifyOn}><Icon name="check" size={18} />Ativadas neste aparelho</span><Button className="secondary" busy={busy === 'push'} disabled={!!busy} onClick={deactivate}>Desativar</Button></div>;
   else pushBody = <Button busy={busy === 'push'} disabled={!!busy} onClick={activate}>Ativar notificações</Button>;
@@ -154,7 +154,7 @@ export function PushGate() {
   }
   return <Modal title="Ative as notificações" onClose={later} busy={busy}>
     {state === 'ios-install'
-      ? <p>Para receber os avisos do Studio no iPhone, adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e ative as notificações.</p>
+      ? <p>Para receber os avisos do Studio no iPhone ou iPad, adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e ative as notificações.</p>
       : state === 'denied'
         ? <p>As notificações estão bloqueadas neste navegador. Para receber os avisos, libere nas configurações do navegador.</p>
         : <><p>O Studio usa as notificações para avisar você de aula cancelada, lembrete 2h antes da aula, pagamento confirmado, plano vencendo e vaga na lista de espera.</p><p className="hint">Você pode desativar quando quiser em Perfil → Notificações.</p></>}

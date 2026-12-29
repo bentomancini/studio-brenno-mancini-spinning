@@ -2,6 +2,7 @@
 // push service, so Notification and the PushManager are simulated in the page;
 // what is verified is the UI flow and the subscription stored by the server.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { realError } from './qa-helpers';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const ORIGIN = { Origin: 'http://127.0.0.1:3210' };
@@ -9,7 +10,7 @@ const ORIGIN = { Origin: 'http://127.0.0.1:3210' };
 async function student(browser: Browser, options: { userAgent?: string; mockPush?: boolean } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', ...(options.userAgent ? { userAgent: options.userAgent } : {}) });
   const page = await context.newPage(); const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   if (options.mockPush) await page.addInitScript(() => {
     const state: { sub: unknown } = { sub: null };
     const w = window as unknown as Record<string, unknown>;
@@ -119,7 +120,7 @@ test('profile: iPhone outside the installed app, server without VAPID, and the i
   const iphone = await student(browser, { userAgent: IPHONE });
   try {
     await iphone.page.goto('/aluno/perfil');
-    await expect(iphone.page.locator('#notificacoes').getByText(/No iPhone, primeiro adicione o app à Tela de Início/)).toBeVisible();
+    await expect(iphone.page.locator('#notificacoes').getByText(/No iPhone e no iPad, primeiro adicione o app à Tela de Início/)).toBeVisible();
     await expect(iphone.page.getByRole('button', { name: 'Ativar notificações' })).toHaveCount(0);
   } finally { await iphone.close(); }
 

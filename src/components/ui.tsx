@@ -1,8 +1,9 @@
 'use client';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type InputHTMLAttributes, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { PrivateActorContext } from '@/lib/ui/actor-context';
+import { actorUsable } from '@/lib/ui/private-api';
 import { errorMessage } from '@/lib/ui/api';
 import { statusLabels } from '@/lib/ui/format';
 
@@ -26,7 +27,7 @@ const noSubscription = () => () => {};
 export function Button({ busy, actorExempt = false, children, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean; actorExempt?: boolean }) {
   const actor = useContext(PrivateActorContext);
   const status = useSyncExternalStore(actor?.subscribe ?? noSubscription, actor?.getStatus ?? publicStatus, actor ? checkingStatus : publicStatus);
-  return <button {...props} disabled={props.disabled || busy || (!actorExempt && !!actor && status !== 'verified')} className={`button ${className}`} aria-busy={busy || undefined}>{busy && <span className="spinner" aria-hidden="true" />}{children}</button>;
+  return <button {...props} disabled={props.disabled || busy || (!actorExempt && !!actor && !actorUsable(status))} className={`button ${className}`} aria-busy={busy || undefined}>{busy && <span className="spinner" aria-hidden="true" />}{children}</button>;
 }
 export function Notice({ children, tone = 'info', alert = false }: { children: ReactNode; tone?: 'info' | 'success' | 'danger' | 'warning'; alert?: boolean }) { return <div className={`notice ${tone}`} role={alert ? 'alert' : 'status'}><Icon name={tone === 'success' ? 'check' : 'alert'} /><div>{children}</div></div>; }
 export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) { return <div className="error-state"><Notice tone="danger" alert>{errorMessage(error)}</Notice>{retry && <Button className="secondary" onClick={retry}><Icon name="refresh" />Tentar novamente</Button>}</div>; }
@@ -68,7 +69,8 @@ export function SkeletonScreen() {
 export function Badge({ status }: { status: string }) { return <span className={`badge ${['confirmed', 'present', 'published'].includes(status) ? 'positive' : ['cancelled', 'absent'].includes(status) ? 'negative' : ''}`}><span aria-hidden="true">{['confirmed', 'present'].includes(status) ? '✓' : '•'}</span>{statusLabels[status] ?? status}</span>; }
 export function Field({ label, hint, error, id: suppliedId, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: string }) {
   const autoId = useId(); const id = suppliedId ?? autoId;
-  const input = <input {...props} id={id} aria-invalid={!!error || undefined} aria-describedby={error || hint ? `${id}-help` : undefined} />;
+  // On a computer, scrolling the page with the pointer over a number field would change the number.
+  const input = <input onWheel={props.type === 'number' ? event => event.currentTarget.blur() : undefined} {...props} id={id} aria-invalid={!!error || undefined} aria-describedby={error || hint ? `${id}-help` : undefined} />;
   return <div className="field"><label htmlFor={id}>{label}</label>{props.type === 'date' ? <div className="date-input-shell">{input}</div> : input}{(error || hint) && <p id={`${id}-help`} className={error ? 'field-error' : 'hint'}>{error ?? hint}</p>}</div>;
 }
 export function Password({ label = 'Senha', error, hint, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label?: string; error?: string; hint?: string }) {
@@ -84,8 +86,16 @@ function restoreFocus(element: HTMLElement | null, attempt = 0) {
 }
 export function Modal({ title, children, onClose, busy = false, drawer = false }: { title: string; children: ReactNode; onClose: () => void; busy?: boolean; drawer?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
-  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const dialog = ref.current; dialog?.showModal(); return () => { dialog?.close(); restoreFocus(previous); }; }, []);
-  return <dialog ref={ref} aria-labelledby={titleId} className={`modal${drawer ? ' drawer' : ''}`} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => { if (event.target === event.currentTarget && !busy) { const box = event.currentTarget.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose(); } }}><div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label="Fechar"><Icon name="close" /></button></div>{children}</dialog>;
+  // A click outside closes only when it also started outside (selecting text with the mouse may
+  // end there) and no form was filled in: a slip must not throw away what the person wrote.
+  const outside = useRef(false); const edited = useRef(false);
+  const isOutside = (event: PointerEvent<HTMLDialogElement> | MouseEvent<HTMLDialogElement>) => { if (event.target !== event.currentTarget) return false; const box = event.currentTarget.getBoundingClientRect(); return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom; };
+  // Esc, and the "back" gesture of Android phones. Chrome lets a page refuse only once in a row; the next one closes
+  // the window by force, without React knowing: then it is reopened, or closed for real, in onClose below.
+  const mayLeave = () => !busy && (!edited.current || window.confirm('Fechar sem salvar? O que você escreveu aqui se perde.'));
+  const alive = useRef(false); useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useEffect(() => { const previous = document.activeElement as HTMLElement | null; const dialog = ref.current; const root = document.documentElement; root.toggleAttribute('data-scrollbar', window.innerWidth > root.clientWidth); dialog?.showModal(); return () => { dialog?.close(); restoreFocus(previous); }; }, []);
+  return <dialog ref={ref} aria-labelledby={titleId} className={`modal${drawer ? ' drawer' : ''}`} onCancel={event => { if (!event.cancelable) return; event.preventDefault(); if (mayLeave()) onClose(); }} onClose={() => { if (!alive.current || ref.current?.open) return; if (mayLeave()) onClose(); else ref.current?.showModal(); }} onInput={event => { if ((event.target as Element).closest('form')) edited.current = true; }} onPointerDown={event => { outside.current = isOutside(event); }} onClick={event => { if (!busy && !edited.current && outside.current && isOutside(event)) onClose(); }}><div className="modal-head"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} disabled={busy} aria-label="Fechar"><Icon name="close" /></button></div>{children}</dialog>;
 }
 // Hidden when everything fits on the first page (two disabled buttons only add noise).
 export function Pager({ offset, count, limit, onChange }: { offset: number; count: number; limit: number; onChange: (value: number) => void }) { if (offset === 0 && count < limit) return null; return <nav className="pager" aria-label="Paginação"><Button className="secondary" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - limit))}><Icon name="chevron-left" />Anterior</Button><span>Página {Math.floor(offset / limit) + 1}</span><Button className="secondary" disabled={count < limit} onClick={() => onChange(offset + limit)}>Próxima<Icon name="chevron-right" /></Button></nav>; }

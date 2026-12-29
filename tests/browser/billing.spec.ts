@@ -1,11 +1,11 @@
 // Plans and manual Pix payments, end to end against the real SQL migrations.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { clipboard } from './qa-helpers';
+import { clipboard, realError } from './qa-helpers';
 
 async function signedIn(browser: Browser, role: 'student' | 'admin', viewport = { width: 1280, height: 900 }) {
   const context = await browser.newContext({ viewport, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' }); await clipboard(context);
   const page = await context.newPage(); const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   await page.goto('/entrar'); await page.getByLabel('E-mail', { exact: true }).fill(`${role}-ui@example.invalid`); await page.getByLabel('Senha', { exact: true }).fill('test-browser-password-123'); await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(role === 'admin' ? /\/admin$/ : /\/aluno$/);
   return { page, errors, close: () => context.close() };

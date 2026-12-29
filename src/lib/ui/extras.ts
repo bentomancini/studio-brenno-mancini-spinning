@@ -15,6 +15,9 @@ export function parseReais(value: string): number | null | undefined {
 }
 export const toReais = (cents: number | null | undefined) => cents == null ? '' : (cents / 100).toFixed(2).replace('.', ',');
 
+/** "João Conceição" → "joao conceicao": on a phone people search without accents (the server does the same). */
+export const plainText = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
 // Months as "YYYY-MM" (local calendar of the browser, Studio is in São Paulo).
 export function monthOf(date = new Date()) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`; }
 export function shiftMonth(month: string, delta: number) {

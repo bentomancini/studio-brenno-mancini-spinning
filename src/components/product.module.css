@@ -42,6 +42,9 @@
   .day:hover, .day:active, .day[aria-pressed=true], .day[aria-pressed=true]:active { transform: none; }
 }
 
+/* Aulas que já passaram: guardadas atrás deste botão, para a próxima aula aparecer primeiro. */
+.overToggle:global(.button) { color: var(--secondary); background: var(--surface); border-color: var(--border); margin-bottom: 4px; }
+.overToggle + section > .dayHeading { margin-top: 20px; }
 .dayHeading { font-size: 20px; font-weight: 700; margin-top: 36px; margin-bottom: 16px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
 
 /* Card da sessão de aula */
@@ -128,7 +131,7 @@
 .policyRow h2 { font-size: 22px; margin-bottom: 8px; }
 
 .catalogToolbar { display: flex; gap: 16px; justify-content: space-between; align-items: end; margin-bottom: 24px; flex-wrap: wrap; }
-.catalogToolbar :global(.field) { min-width: 220px; }
+.catalogToolbar :global(.field) { flex: 0 1 380px; min-width: 220px; }
 .catalogRows { display: grid; gap: 12px; }
 .catalogRow + .catalogRow { margin-top: 12px; }
 .catalogRows > .catalogRow + .catalogRow { margin-top: 0; }
@@ -208,7 +211,7 @@
 .seatTaken small { color: var(--text, #fff); font-weight: 600; }
 .seatUnavailable { border-style: dashed; }
 .seatUnavailable strong { text-decoration: line-through; }
-.attendancePicker { max-width: 420px; margin-bottom: 24px; }
+.attendancePicker { max-width: 420px; margin: 0 0 24px; }
 
 /* Cartões: cantos mais suaves e um leve brilho no topo, iguais em todo o app. */
 .nextReservation, .sessionRow, .reservationRow, .catalogRow, .bookingPanel, .nextClass {

@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import type { SessionIdentity } from '@/contracts';
 import { api } from '@/lib/ui/api';
-import { createPrivateApi } from '@/lib/ui/private-api';
+import { actorUsable, createPrivateApi } from '@/lib/ui/private-api';
 import { invalidateIntentScopes, openIntentScope, ownsIntentScope } from '@/lib/ui/intent-store';
 
 const identity: SessionIdentity = { userId: randomUUID(), studentId: randomUUID(), role: 'student' };
@@ -63,6 +63,42 @@ test('late positive verification cannot replace a newer mismatch or resurrect a 
   expect(bound.getStatus()).toBe('changed');
   const late = deferred(); fetcher.mockReturnValueOnce(late.promise); const retired = createPrivateApi(identity); const verifying = retired.verify(); retired.dispose(); late.resolve(ok(identity)); await verifying;
   await expect(retired.request('me', { method: 'PATCH', body: { phone: null } })).rejects.toMatchObject({ code: 'ACTOR_UNVERIFIED' });
+});
+
+test('going to another window: the page stays usable and what is sent waits for the account to be confirmed again', async () => {
+  const check = deferred(); const fetcher = vi.fn().mockResolvedValueOnce(ok(identity)).mockReturnValueOnce(check.promise).mockImplementation(async () => ok({ saved: true })); vi.stubGlobal('fetch', fetcher);
+  const bound = createPrivateApi(identity); const seen: string[] = []; bound.subscribe(() => seen.push(bound.getStatus())); await bound.verify();
+  bound.suspend(); expect(bound.getStatus()).toBe('rechecking'); expect(actorUsable(bound.getStatus())).toBe(true); expect(fetcher).toHaveBeenCalledTimes(1);
+  const verifying = bound.verify(); const saving = bound.request('me', { method: 'PATCH', body: { phone: null } });
+  await new Promise(resolve => setTimeout(resolve, 20)); expect(fetcher).toHaveBeenCalledTimes(2); // Only the check went out.
+  check.resolve(ok(identity)); await verifying; await expect(saving).resolves.toEqual({ saved: true }); expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(fetcher.mock.calls[2][1].headers['X-Expected-Actor']).toBe(identity.userId); expect(seen).not.toContain('unverified');
+});
+
+test('a request made while the window has no focus asks for the check by itself, once, and follows a newer one', async () => {
+  const first = deferred(); const fetcher = vi.fn().mockResolvedValueOnce(ok(identity)).mockReturnValueOnce(first.promise).mockResolvedValueOnce(ok(identity)).mockImplementation(async () => ok({})); vi.stubGlobal('fetch', fetcher);
+  const bound = createPrivateApi(identity); await bound.verify(); bound.suspend();
+  const saving = bound.request('me', { method: 'PATCH', body: { phone: null } }); expect(fetcher).toHaveBeenCalledTimes(2);
+  bound.suspend(); first.resolve(ok(identity)); await saving; // The first answer is old: the window lost the focus again.
+  expect(fetcher.mock.calls.map(([url]) => String(url).split('/').pop())).toEqual(['session', 'session', 'session', 'me']); expect(bound.getStatus()).toBe('verified');
+});
+
+test('coming back with another account, without an answer or to a page already left: nothing is sent', async () => {
+  const lease = openIntentScope(identity.userId); const write = { method: 'PATCH', body: { phone: null } };
+  const swapped = vi.fn().mockResolvedValueOnce(ok(identity)).mockResolvedValueOnce(ok(other)); vi.stubGlobal('fetch', swapped);
+  const changed = createPrivateApi(identity); await changed.verify(); changed.suspend(); await expect(changed.request('me', write)).rejects.toMatchObject({ code: 'ACTOR_CHANGED' });
+  expect(swapped).toHaveBeenCalledTimes(2); expect(ownsIntentScope(lease)).toBe(false); changed.suspend(); expect(changed.getStatus()).toBe('changed');
+  const down = vi.fn().mockResolvedValueOnce(ok(identity)).mockResolvedValue(new Response('{}', { status: 503 })); vi.stubGlobal('fetch', down);
+  const failed = createPrivateApi(identity); await failed.verify(); failed.suspend(); await expect(failed.request('me', write)).rejects.toMatchObject({ code: 'ACTOR_UNVERIFIED' });
+  expect(down).toHaveBeenCalledTimes(2); failed.suspend(); expect(failed.getStatus()).toBe('unverified');
+  const late = deferred(); const left = vi.fn().mockResolvedValueOnce(ok(identity)).mockReturnValueOnce(late.promise); vi.stubGlobal('fetch', left);
+  const retired = createPrivateApi(identity); await retired.verify(); retired.suspend(); const saving = retired.request('me', write); retired.dispose(); late.resolve(ok(identity));
+  await expect(saving).rejects.toMatchObject({ code: 'ACTOR_UNVERIFIED' }); expect(left).toHaveBeenCalledTimes(2);
+});
+
+test('losing the focus before the first check does not make the page usable', async () => {
+  const check = deferred(); vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(check.promise)); const bound = createPrivateApi(identity); const verifying = bound.verify();
+  bound.suspend(); expect(bound.getStatus()).toBe('checking'); expect(actorUsable('checking')).toBe(false); check.resolve(ok(identity)); await verifying; expect(bound.getStatus()).toBe('verified');
 });
 
 test('a stale actor check does not invalidate an already active lease for another actor', async () => {

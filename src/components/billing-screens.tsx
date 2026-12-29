@@ -2,14 +2,15 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
-import { calendarDaysUntil, isStudioDay, localDate, STUDIO_TIMEZONE } from '@/lib/ui/format';
+import { calendarDaysUntil, dateInZone, isStudioDay, STUDIO_TIMEZONE, studioRange } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
+import { plainText } from '@/lib/ui/extras';
 import { revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
 import { formatCents, pixPayload } from '@/lib/pix';
 import { studioWhatsappLink } from '@/lib/ui/studio-info';
 import type { PageResult } from '@/lib/ui/types';
 import { Button, Empty, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice, PageHeading, Pager } from './ui';
-import { useActorStatus, usePrivateApi } from './private-actor';
+import { useActorUsable, usePrivateApi } from './private-actor';
 import product from './product.module.css';
 import v2 from './v2.module.css';
 import styles from './billing.module.css';
@@ -94,7 +95,7 @@ function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
 // decided by the server and kept for the whole order; 'failed' = no answer: try again.
 type AutoPix = { code: string | 'loading' | 'failed' | null; retry: () => void };
 function useAutoPix(pending: PaymentDTO | null | undefined, manualAvailable: boolean, config: { data?: AsaasConfigDTO; error?: unknown; reload: () => void }): AutoPix {
-  const privateApi = usePrivateApi(); const verified = useActorStatus() === 'verified';
+  const privateApi = usePrivateApi(); const verified = useActorUsable();
   const [result, setResult] = useState<{ id: string; payload: string | 'failed' | null } | null>(null); const asked = useRef<string | null>(null);
   const manual = !!pending?.manualPix && manualAvailable; const enabled = !manual && (config.data?.pixAuto ?? false); const id = pending?.id; const known = pending?.checkoutLinks?.pix;
   useEffect(() => {
@@ -310,8 +311,8 @@ function MembershipsPanel({ onDecide }: { onDecide: (payment: PaymentDTO, name: 
   const [filter, setFilter] = useState<Filter>('pending'); const [search, setSearch] = useState('');
   const list = (rows.data ?? []).filter(row => !row.archivedAt);
   const counts = Object.fromEntries(filters.map(([key]) => [key, list.filter(row => matches(row, key)).length])) as Record<Filter, number>;
-  const term = search.trim().toLowerCase();
-  const visible = list.filter(row => matches(row, filter) && (!term || row.fullName.toLowerCase().includes(term)));
+  const term = plainText(search);
+  const visible = list.filter(row => matches(row, filter) && plainText(row.fullName).includes(term));
   if (!rows.data) return rows.error !== undefined ? <ErrorState error={rows.error} retry={rows.reload} /> : <Loading label="Carregando alunos…" />;
   return <>
     <div className={`${product.summaryStrip} ${styles.desktopOnly}`}><div><strong>{counts.active}</strong><span>Alunos em dia</span></div><div><strong>{counts.pending}</strong><span>Aguardando confirmação</span></div><div><strong>{counts.expired + counts.none}</strong><span>Vencidos ou sem plano</span></div></div>
@@ -346,7 +347,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanDTO | 'new'; onClose
   const privateApi = usePrivateApi(); const current = plan === 'new' ? null : plan;
   const [values, setValues] = useState({
     name: current?.name ?? '', description: current?.description ?? '', kind: current?.kind ?? 'credits' as PlanKind, classCredits: String(current?.classCredits ?? 5),
-    price: toReais(current?.priceCents ?? null), promoPrice: toReais(current?.promoPriceCents ?? null), promoEnds: current?.promoEndsAt ? localDate(new Date(current.promoEndsAt)) : '',
+    price: toReais(current?.priceCents ?? null), promoPrice: toReais(current?.promoPriceCents ?? null), promoEnds: current?.promoEndsAt ? dateInZone(current.promoEndsAt, STUDIO_TIMEZONE) : '',
     durationDays: String(current?.durationDays ?? 30), bookUntilPreviousDay: current?.bookUntilPreviousDay ?? false, active: current?.active ?? false,
   });
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>();
@@ -359,7 +360,7 @@ function PlanEditor({ plan, onClose, onSaved }: { plan: PlanDTO | 'new'; onClose
     const input = {
       name: values.name, description: values.description.trim() || null, kind: values.kind,
       classCredits: credits ? Number(values.classCredits) : null, priceCents: priceCents ?? null,
-      promoPriceCents: promoPriceCents ?? null, promoEndsAt: promoEnds && promoPriceCents ? new Date(`${promoEnds}T23:59:59`).toISOString() : null,
+      promoPriceCents: promoPriceCents ?? null, promoEndsAt: promoEnds && promoPriceCents ? new Date(Date.parse(studioRange(promoEnds).to) - 1000).toISOString() : null,
       durationDays: Number(values.durationDays), bookUntilPreviousDay: !credits && values.bookUntilPreviousDay, active: values.active,
     };
     const parsed = (current ? planUpdate : planCreate).safeParse(input);

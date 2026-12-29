@@ -29,7 +29,7 @@ export function AdminHome() {
   const autoPix = useResource<AsaasConfigDTO>('me/billing/asaas').data?.pixAuto ?? false;
   const settings = useResource<Settings>('admin/settings');
   const [reserve, setReserve] = useState(false);
-  const students = useResource<Student[]>(reserve ? 'admin/students' : null, allPages);
+  const students = useResource<Student[]>(reserve ? 'admin/students' : null, allPages); const bookable = useAdminSessionRange(reserve);
   const unconfigured = settings.data ? Object.values(settings.data.policies).filter(policy => policy.mode === 'unconfigured').length : null;
   const classes = (upcoming.data?.items ?? []).filter(session => session.sessionStatus !== 'cancelled' && session.sessionStatus !== 'completed' && Date.parse(session.endsAt) > Date.now());
   const next = classes.find(session => session.sessionStatus === 'published') ?? classes[0];
@@ -52,7 +52,7 @@ export function AdminHome() {
     </section>
     <nav className={styles.quickActions} aria-label="Atalhos">{quickActions.map(([href, label, icon]) => <Link key={href} href={href} prefetch={true}><Icon name={icon} size={26} />{label}</Link>)}</nav>
     {later.length > 0 && <section style={{ marginTop: 32 }}><div className={styles.sectionHeading}><h2>Próximas aulas</h2><Link href="/admin/agenda">Agenda completa<Icon name="arrow" /></Link></div><div className={styles.catalogRows}>{later.map(session => <article key={session.id} className={`${styles.catalogRow} ${styles.catalogRowInline}`}><div><h2>{shortDateTime(session.startsAt, session.timezone)} · {session.title}</h2><p>{session.instructor.name} · {session.sessionStatus === 'published' ? `${session.capacity - session.availability} de ${session.capacity} vagas ocupadas` : statusLabels[session.sessionStatus]}</p></div><div className="actions"><Link className="button secondary" href={`/admin/aulas/${session.id}`}>Ver aula</Link></div></article>)}</div></section>}
-    {reserve && next && <AdminReserveDialog sessions={classes} students={students.data ?? []} initialSession={next.id} loading={students.loading} error={students.error} onClose={() => setReserve(false)} />}
+    {reserve && next && <AdminReserveDialog sessions={bookable.data ?? classes} students={students.data ?? []} initialSession={next.id} loading={students.loading} error={students.error} onClose={() => setReserve(false)} />}
   </>;
 }
 
@@ -414,11 +414,12 @@ function SessionStudents({ session, bikes: classBikes, students, manage = true, 
   </section>{ready && after?.(list.data ? confirmed.length : null)}</>;
 }
 
-// Sessions shown in admin pickers: two weeks back and two weeks ahead.
-function useAdminSessionRange() {
+// Sessions shown in admin pickers: two weeks back and two weeks ahead (the first page of the
+// API has 30 classes, less than one week of the Studio).
+export function useAdminSessionRange(enabled = true) {
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   useEffect(() => { const today = studioToday(); setRange({ from: studioRange(shiftDate(today, -14)).from, to: studioRange(shiftDate(today, 14)).from }); }, []);
-  return useResource<SessionDTO[]>(range ? `admin/sessions?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : null, allPages);
+  return useResource<SessionDTO[]>(enabled && range ? `admin/sessions?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : null, allPages);
 }
 
 export function AdminReservations() {
@@ -441,12 +442,14 @@ export function AdminAttendance() {
   const [sessionId, setSessionId] = useState(''); const touched = useRef(false);
   const sessions = useAdminSessionRange(); const students = useResource<Student[]>('admin/students', allPages);
   const options = (sessions.data ?? []).filter(item => item.sessionStatus === 'published' || item.sessionStatus === 'completed');
-  // Today's class, or else the last one that already started.
+  // There are several classes a day: the one going on now (or the last one that started today);
+  // before the first class of the day, that one; without classes today, the last one that started.
   useEffect(() => {
     if (touched.current || sessionId || !sessions.data) return;
     const eligible = sessions.data.filter(item => item.sessionStatus === 'published' || item.sessionStatus === 'completed');
-    const today = studioToday(); const now = Date.now();
-    const pick = eligible.find(item => dateInZone(item.startsAt, STUDIO_TIMEZONE) === today) ?? [...eligible].reverse().find(item => Date.parse(item.startsAt) <= now);
+    const now = Date.now(); const today = eligible.filter(item => dateInZone(item.startsAt, STUDIO_TIMEZONE) === studioToday());
+    const lastStarted = (items: SessionDTO[]) => [...items].reverse().find(item => Date.parse(item.startsAt) <= now);
+    const pick = lastStarted(today) ?? today[0] ?? lastStarted(eligible);
     if (pick) setSessionId(pick.id);
   }, [sessions.data, sessionId]);
   const selected = options.find(item => item.id === sessionId);

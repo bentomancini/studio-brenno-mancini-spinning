@@ -34,8 +34,9 @@
 .amountBox { display: grid; justify-items: end; gap: 2px; }
 .kindChoice { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .plan > :global(.button), .plan > :global(.badge) { margin-top: auto; align-self: stretch; justify-content: center; }
-.plan > :global(.button) { margin-top: 16px; }
-.plan > :global(.badge) { margin-top: 16px; padding-block: 10px; }
+.plan > :global(.badge) { padding-block: 10px; }
+/* O respiro fica no texto: assim os botões de uma mesma linha terminam na mesma altura. */
+.plan > p:last-of-type { margin-bottom: 10px; }
 
 /* Pagamento Pix */
 .checkout { scroll-margin-top: 96px; margin-top: 24px; padding: 28px; border: 1px solid var(--accent); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 32px rgba(0,0,0,0.4); }

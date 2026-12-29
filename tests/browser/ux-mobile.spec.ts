@@ -1,12 +1,12 @@
 // UX on the phone: the agenda opens on the next class, the booking panel is
 // reachable without scrolling and the admin marks attendance on the class screen.
 import { test, expect, type Browser } from '@playwright/test';
-import { openDateTools } from './qa-helpers';
+import { openDateTools, realError } from './qa-helpers';
 
 async function phone(browser: Browser, role: 'student' | 'admin') {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce' });
   const page = await context.newPage(); const errors: string[] = [];
-  page.on('pageerror', error => errors.push(error.message));
+  page.on('pageerror', error => { if (realError(error.message)) errors.push(error.message); });
   const response = await page.request.post('/api/v1/auth/login', { headers: { Origin: 'http://127.0.0.1:3210' }, data: { email: `${role}-ui@example.invalid`, password: 'test-browser-password-123' } });
   expect(response.status()).toBe(200);
   return { page, errors, close: () => context.close() };

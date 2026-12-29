@@ -9,7 +9,8 @@ import { clearResourceCache, revalidateStudio, scopeResourceCache, useResource }
 import { shortDateTime } from '@/lib/ui/format';
 import { Button, Notice } from './ui';
 import { TalkToStudio } from './studio-contact';
-import { useActorStatus, usePrivateApi } from './private-actor';
+import { actorUsable } from '@/lib/ui/private-api';
+import { useActorUsable, usePrivateApi } from './private-actor';
 
 // Names the class of a pending operation; shows nothing while unknown.
 function IntentSession({ id }: { id: string }) {
@@ -23,7 +24,7 @@ export function useOperations() { const value = useContext(Context); if (!value)
 export function clearIntents() { invalidateIntentScopes(); clearResourceCache(); scopeResourceCache(null); try { sessionStorage.removeItem(INTENT_STORAGE); } catch { /* Retired callbacks cannot recreate storage after logout. */ } }
 
 export function OperationsProvider({ identity, children }: { identity: SessionIdentity; children: ReactNode }) {
-  const privateApi = usePrivateApi(); const actorStatus = useActorStatus();
+  const privateApi = usePrivateApi(); const usable = useActorUsable();
   const [intents, setIntents] = useState<Intent[]>([]); const scope = useRef<IntentScope | null>(null);
   const [ready, setReady] = useState(false); const [busy, setBusy] = useState<string | null>(null); const active = useRef(false);
   const [notice, setNotice] = useState<{ message: string; danger?: boolean; informational?: boolean; contact?: boolean } | null>(null);
@@ -50,13 +51,17 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
     setNotice(result.outcome === 'rejected' ? { message: errorMessage(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true, contact: result.error?.code === 'CANCELLATION_WINDOW' } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
     revalidateStudio();
   }, [persist]);
-  const send = useCallback(async (intent: Intent, lease = scope.current) => {
-    if (!lease || lease.actor !== privateApi.actor || privateApi.getStatus() !== 'verified' || !ownsIntentScope(lease) || scope.current !== lease || active.current) return;
+  const send = useCallback(async (intent: Intent, lease = scope.current, first = false) => {
+    if (!lease || lease.actor !== privateApi.actor || !actorUsable(privateApi.getStatus()) || !ownsIntentScope(lease) || scope.current !== lease || active.current) return;
     active.current = true; setBusy(intent.key); setNotice(null);
     try { const { path, body } = intentRequest(intent); const result = await privateApi.request<OperationResult>(path, { method: 'POST', body, key: intent.key }); resolve(lease, intent, result); }
     catch (error) {
       if (scope.current !== lease || !ownsIntentScope(lease)) return;
-      if (error instanceof RequestError && ['ACTOR_CHANGED', 'ACTOR_UNVERIFIED'].includes(error.code)) { setNotice({ message: errorMessage(error), danger: true }); return; }
+      if (error instanceof RequestError && ['ACTOR_CHANGED', 'ACTOR_UNVERIFIED'].includes(error.code)) {
+        // The account could not be confirmed, so this new request never left the page: there is nothing to check later.
+        if (first && error.code === 'ACTOR_UNVERIFIED') persist(lease, items => items.filter(item => item.key !== intent.key));
+        setNotice({ message: errorMessage(error), danger: true }); return;
+      }
       if (error instanceof RequestError && error.operation) resolve(lease, intent, error.operation);
       else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: errorMessage(error), danger: true, contact: error.code === 'CANCELLATION_WINDOW' }); revalidateStudio(); }
       else setNotice({ message: 'A conexão falhou e ainda não sabemos se deu certo. Toque em “Verificar situação” antes de tentar de novo.', danger: true });
@@ -64,22 +69,22 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
   }, [persist, resolve, privateApi]);
   const run = useCallback(async (input: Omit<Intent, 'key'>) => {
     const lease = scope.current;
-    if (!lease || lease.actor !== privateApi.actor || privateApi.getStatus() !== 'verified' || !ownsIntentScope(lease) || active.current || !ready) return;
+    if (!lease || lease.actor !== privateApi.actor || !actorUsable(privateApi.getStatus()) || !ownsIntentScope(lease) || active.current || !ready) return;
     if (!navigator.onLine) { setNotice({ message: 'Você está sem internet. Nada foi reservado. Conecte e tente de novo.', danger: true }); return; }
     const intent: Intent = { ...input, key: crypto.randomUUID() };
     try { const items = persist(lease, items => items.some(item => item.sessionId === input.sessionId) ? items : [...items, intent]); if (!items?.some(item => item.key === intent.key)) return; }
     catch { setNotice({ message: 'Este navegador está bloqueando o app. Abra o site em uma aba normal (não anônima) para reservar.', danger: true }); return; }
-    await send(intent, lease);
+    await send(intent, lease, true);
   }, [persist, ready, send, privateApi]);
   async function check(intent: Intent) {
     const lease = scope.current;
-    if (!lease || lease.actor !== privateApi.actor || privateApi.getStatus() !== 'verified' || !ownsIntentScope(lease) || active.current) return;
+    if (!lease || lease.actor !== privateApi.actor || !actorUsable(privateApi.getStatus()) || !ownsIntentScope(lease) || active.current) return;
     active.current = true; setBusy(intent.key);
     try { const observation = await privateApi.request<OperationObservation>(`me/operations/${intent.key}`); if (scope.current !== lease || !ownsIntentScope(lease)) return; if (observation.state === 'observed') resolve(lease, intent, observation.operation, observation); else setNotice({ message: 'Ainda não temos a resposta. Aguarde alguns segundos e verifique de novo.', informational: true }); }
     catch (error) { if (scope.current === lease && ownsIntentScope(lease)) setNotice({ message: errorMessage(error), danger: true }); }
     finally { if (scope.current === lease && ownsIntentScope(lease)) { active.current = false; setBusy(null); } }
   }
-  return <Context.Provider value={{ intents, busy, ready: ready && actorStatus === 'verified', run }}>
+  return <Context.Provider value={{ intents, busy, ready: ready && usable, run }}>
     <div className="operation-feedback">
       {notice && <Notice tone={notice.danger ? 'warning' : notice.informational ? 'info' : 'success'}>
         {notice.message}{notice.contact && <p><TalkToStudio>Abrir WhatsApp do Studio</TalkToStudio></p>}<button className="text-button" onClick={() => setNotice(null)}>Fechar mensagem</button>
@@ -89,8 +94,8 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
         <p>{busy === intent.key ? 'Aguardando a resposta. Não toque de novo.' : `A conexão falhou e não sabemos se ${intent.action.endsWith('cancel') ? 'o cancelamento foi feito' : 'a reserva foi feita'}. Só esta aula fica em espera até você verificar.`}</p>
         <IntentSession id={intent.sessionId} />
         <div className="actions">
-          <Button className="secondary" busy={busy === intent.key} disabled={!!busy || actorStatus !== 'verified'} onClick={() => check(intent)}>Verificar situação</Button>
-          <Button className="quiet" disabled={!!busy || actorStatus !== 'verified'} onClick={() => send(intent)}>Tentar de novo</Button>
+          <Button className="secondary" busy={busy === intent.key} disabled={!!busy || !usable} onClick={() => check(intent)}>Verificar situação</Button>
+          <Button className="quiet" disabled={!!busy || !usable} onClick={() => send(intent)}>Tentar de novo</Button>
         </div>
       </section>)}
     </div>{children}

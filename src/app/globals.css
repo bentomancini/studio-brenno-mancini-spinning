@@ -240,6 +240,10 @@ a:not(.button) > svg { margin-inline-start: 6px; }
 .pager .button { padding-inline: 14px; }
 
 /* Modais e Dialogs */
+/* A página de trás não rola enquanto uma janela está aberta. No computador, o lugar da barra de rolagem
+   fica guardado só se ela existia (data-scrollbar, em ui.tsx): assim nenhuma página pula para o lado. */
+html:has(dialog[open]) { overflow: hidden; }
+html[data-scrollbar]:has(dialog[open]) { scrollbar-gutter: stable; }
 .modal { border: 1px solid var(--border); border-radius: 16px; padding: 28px; width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); color: var(--text); background: var(--surface); overscroll-behavior: contain; box-shadow: 0 24px 70px rgba(0,0,0,0.6); }
 .modal[open] { animation: panel-in var(--popover) var(--ease); }
 .modal::backdrop { background: rgba(10, 12, 11, 0.75); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }

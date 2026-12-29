@@ -6,7 +6,7 @@ import type { AdminBillingDTO } from '@/contracts';
 import { formatCents } from '@/lib/pix';
 import { RequestError } from '@/lib/ui/api';
 import { allPages, useResource } from '@/lib/ui/hooks';
-import { methodLabel, methodLabels, parseReais, toReais } from '@/lib/ui/extras';
+import { methodLabel, methodLabels, parseReais, plainText, toReais } from '@/lib/ui/extras';
 import type { Student } from '@/lib/ui/types';
 import { manualPaymentMethods, type AdminPaymentV2, type PaymentMethod, type PaymentStatusV2 } from '@/lib/ui/types-v2';
 import { Button, ErrorState, Field, focusInvalid, Icon, Loading, Modal, Notice } from './ui';
@@ -45,8 +45,8 @@ export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initi
   const [key] = useState(newKey);
   const plan = plans.find(item => item.id === planId);
   const courtesy = method === 'courtesy';
-  const term = search.trim().toLowerCase();
-  const options = (students.data ?? []).filter(item => !item.archivedAt && (!term || item.fullName.toLowerCase().includes(term))).slice(0, 30);
+  const term = plainText(search);
+  const options = (students.data ?? []).filter(item => !item.archivedAt && plainText(item.fullName).includes(term)).slice(0, 30);
   function choosePlan(id: string) { setPlanId(id); const chosen = plans.find(item => item.id === id); if (chosen && !courtesy) setAmount(toReais(chosen.effectivePriceCents ?? chosen.priceCents)); setErrors({ ...errors, planId: '' }); }
   function chooseMethod(value: PaymentMethod) { setMethod(value); if (value === 'courtesy') setAmount('0,00'); else if (method === 'courtesy') setAmount(plan ? toReais(plan.effectivePriceCents ?? plan.priceCents) : ''); }
   async function submit(event: FormEvent<HTMLFormElement>) {
