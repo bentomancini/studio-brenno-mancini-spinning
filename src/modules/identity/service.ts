@@ -67,14 +67,22 @@ export async function logout() {
   await clearAuthCookies('normal'); await clearAuthCookies('recovery');
   return { revoked: true };
 }
+// Vercel writes this header itself, so a visitor cannot send another address in it.
+function clientIp(request: Request) {
+  const header = process.env.TRUSTED_CLIENT_IP_HEADER || (process.env.VERCEL ? 'x-vercel-forwarded-for' : '');
+  return (header && request.headers.get(header)?.trim().slice(0, 128)) || null;
+}
+// Per minute. One address may be a whole class on the Wi-Fi of the Studio. Without the address everybody
+// counts as one, and the day the Studio sends the link to the group must fit. What stops somebody from
+// guessing a password is the limit per e-mail.
+const IP_LIMIT = 60, SHARED_LIMIT = 300, EMAIL_LIMIT = 6;
 export async function authRateLimit(request: Request, action: string, email?: string) {
   env(); const secret = process.env.RATE_LIMIT_SECRET;
   if (!secret || secret.length < 32) throw new ApiError(503, 'RATE_LIMIT_NOT_CONFIGURED');
-  const header = process.env.TRUSTED_CLIENT_IP_HEADER;
-  const ip = header ? request.headers.get(header)?.slice(0, 128) ?? 'unknown' : 'unknown';
+  const ip = clientIp(request);
   const admin = authAdminClient();
   // Per-IP and per-address buckets are separate, preventing address rotation bypass.
-  for (const [kind, identifier, limit] of [['ip', ip, 30], ...(email ? [['email', email.toLowerCase(), 6]] : [])] as [string, string, number][]) {
+  for (const [kind, identifier, limit] of [['ip', ip ?? 'unknown', ip ? IP_LIMIT : SHARED_LIMIT], ...(email ? [['email', email.toLowerCase(), EMAIL_LIMIT]] : [])] as [string, string, number][]) {
     const bucket = createHmac('sha256', secret).update(`${action}:${kind}:${identifier}`).digest('hex');
     const result = await rpc<{ allowed: boolean }>(admin, 'studio_auth_bridge', { p_action: 'rate_limit', p_body: { bucket, limit, seconds: 60 } });
     if (!result.allowed) throw new ApiError(429, 'RATE_LIMITED');

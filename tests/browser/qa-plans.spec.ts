@@ -37,9 +37,10 @@ test('pacote de 5 aulas: créditos acabam, aula fora da validade é recusada, ca
     const late = await createSession(admin.page, state, { title: 'TEST · QA depois da validade', startsAt: daysFromNow(35, 6), bikeIds: [state.bikeIds[2]] });
     expect((await json(await reserveApi(page, late.id), 409)).error.code).toBe('PLAN_REQUIRED');
     await page.goto(`/aluno/aulas/${late.id}`);
-    await expect(page.getByText('Para reservar, escolha um plano na aba Planos.')).toBeVisible();
-    // Use the last credit (the monthly test below needs no credits left).
-    await json(await reserveApi(page, sessions[5].id));
+    await expect(page.getByText('Você ainda tem 1 aula, mas ela vence antes desta data.')).toBeVisible();
+    // Use the last credit (the monthly test below needs no credits left): the oldest class, booked last, comes first in the list.
+    await json(await reserveApi(page, sessions[0].id));
+    await page.goto('/aluno/reservas'); await expect(page.locator('main article h2')).toHaveText([1, 2, 3, 4, 5].map(day => `TEST · QA crédito ${day}`));
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
 });
 

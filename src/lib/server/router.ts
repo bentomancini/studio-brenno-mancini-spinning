@@ -44,6 +44,8 @@ async function authRoute(request: Request, action: string) {
     const client = await serverClient();
     // terms_version is recorded with the server time by the studio_auth_user_terms trigger.
     const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.fullName, terms_version: input.termsVersion }, emailRedirectTo: `${env().APP_ORIGIN}/auth/callback` } });
+    // The provider has its own limits, and for it all the students are one server: never blame the data or the password.
+    if (error?.status === 429) throw new ApiError(429, 'SIGNUP_BUSY');
     if (error && !['user_already_exists', 'email_exists'].includes(error.code ?? '')) throw new ApiError(error.status && error.status < 500 ? 422 : 503, 'SIGNUP_FAILED');
     if (data.session) await establish(client);
     return { accepted: true, message: 'Se necessário, confira seu e-mail para confirmar o cadastro.' };
@@ -55,6 +57,7 @@ async function authRoute(request: Request, action: string) {
     const { error } = await client.auth.signInWithPassword(input);
     // The provider only says so after checking the password, so this reveals nothing to a stranger.
     if (error?.code === 'email_not_confirmed') throw new ApiError(401, 'EMAIL_NOT_CONFIRMED');
+    if (error?.status === 429) throw new ApiError(429, 'RATE_LIMITED');
     if (error) throw new ApiError(error.status && error.status >= 500 ? 503 : 401, 'INVALID_CREDENTIALS');
     return establish(client);
   }
@@ -65,6 +68,7 @@ async function authRoute(request: Request, action: string) {
     const client = await serverClient('recovery');
     const { error } = await client.auth.resetPasswordForEmail(input.email, { redirectTo: `${env().APP_ORIGIN}/auth/callback?flow=recovery` });
     if (error && (!error.status || error.status >= 500)) throw new ApiError(503, 'RECOVERY_UNAVAILABLE');
+    if (error?.code === 'over_request_rate_limit') throw new ApiError(429, 'RATE_LIMITED'); // Refused before looking at the address: it says nothing about the account.
     // Uniform response for nonexistent, disabled and valid addresses/provider anti-abuse errors.
     return { accepted: true, message: 'Se a conta puder receber recuperação, enviaremos as instruções.' };
   }
@@ -78,6 +82,7 @@ async function authRoute(request: Request, action: string) {
     const scope = input.type === 'signup' ? 'normal' : 'recovery';
     const client = await serverClient(scope);
     const { error } = await client.auth.verifyOtp({ token_hash: input.tokenHash, type: input.type });
+    if (error?.status === 429) throw new ApiError(429, 'RATE_LIMITED'); // The link was not used: it still works.
     if (error) { await clearAuthCookies(scope); throw new ApiError(401, 'CONFIRMATION_INVALID'); }
     if (scope === 'recovery') { await grantRecovery(client); return { recoveryVerified: true }; }
     return establish(client);

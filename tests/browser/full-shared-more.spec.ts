@@ -43,7 +43,7 @@ test('dois pacotes de 20, saldo que muda com a janela aberta e muitos envios seg
   await test.step('muitos envios seguidos: a tela pede para esperar e nada se perde', async () => {
     const before = (await membership(page)).credits; const packs = (await json(await page.request.get('/api/v1/me/billing'))).data.payments as { id: string; creditsLeft: number }[]; const pack = packs.find(item => item.creditsLeft > 5)!; const codes: number[] = [];
     for (let i = 0; i < 8; i++) codes.push((await send(page, pack.id, guest.email, 1)).status()); const done = codes.filter(code => code === 200).length; expect(codes.at(-1)).toBe(429); expect((await membership(page)).credits).toBe(before - done);
-    await page.reload(); await share(page).getByRole('button', { name: 'Enviar aulas' }).click(); await fill('1'); await expect(dialog.getByRole('alert')).toContainText('Aguarde um minuto'); await expect(dialog.getByLabel('E-mail da pessoa')).toHaveValue(guest.email); expect((await membership(page)).credits).toBe(before - done);
+    await page.reload(); await share(page).getByRole('button', { name: 'Enviar aulas' }).click(); await fill('1'); await expect(dialog.getByRole('alert')).toContainText('Espere um minuto'); await expect(dialog.getByLabel('E-mail da pessoa')).toHaveValue(guest.email); expect((await membership(page)).credits).toBe(before - done);
   });
   expect(owner.issues.filter(issue => !/409|429|Failed to load resource/.test(issue))).toEqual([]); expect(guest.issues).toEqual([]); for (const person of [owner, guest, admin]) await person.close();
 });

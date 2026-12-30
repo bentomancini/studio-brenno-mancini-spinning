@@ -39,7 +39,7 @@ Criar `.env.local` manualmente a partir dos nomes de `.env.example`, sem commita
 | `SUPABASE_PUBLISHABLE_KEY` | publishable ou anon key do ambiente |
 | `SUPABASE_SERVICE_ROLE_KEY` | somente bridge Auth/rate limit/convites; nunca fluxo normal de reservas |
 | `RATE_LIMIT_SECRET` | aleatório independente, mínimo 32 caracteres; HMAC dos buckets, não senha/JWT |
-| `TRUSTED_CLIENT_IP_HEADER` | opcional; somente se ingress confiável remover/substituir esse header |
+| `TRUSTED_CLIENT_IP_HEADER` | opcional; somente se ingress confiável remover/substituir esse header. Na Vercel pode ficar vazio: o app usa `x-vercel-forwarded-for`, que ela mesma escreve |
 | `BREVO_API_KEY` | opcional; chave da **API** transacional da Brevo (não a senha SMTP). Sem ela, e-mails de notificação são pulados |
 | `NOTIFY_SENDER_EMAIL` | opcional; remetente verificado na Brevo (padrão `studiobrennomancini@gmail.com`) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | opcional; par Web Push (`npx web-push generate-vapid-keys`). Sem ele, push é pulado e `GET /api/v1/notifications/vapid-public-key` responde 503 |
@@ -48,7 +48,7 @@ Criar `.env.local` manualmente a partir dos nomes de `.env.example`, sem commita
 
 Desenvolvimento exige origem de aplicação loopback; teste exige também Supabase loopback. Produção exige HTTPS para ambas as URLs, cookies `Secure`. Isso não substitui isolamento de projetos/chaves/bancos por ambiente. Um build otimizado pode ser testado localmente com `APP_ENV=test`; `NODE_ENV=production` não autoriza uso de dados de produção. Configuração é lida sob demanda, não durante importação/build.
 
-Sem header de IP confiável, usuários compartilham o bucket `unknown` de IP, de forma conservadora. Limites técnicos de segurança: por ação 30 tentativas/IP/minuto e 6/endereço/minuto; reset/confirm sem endereço usam IP. Configurar também rate limits/CAPTCHA do Supabase e proteção do ingress, pois a API pública Auth do provedor não passa pelo BFF.
+Limites por ação e por minuto: 60 tentativas por IP e 6 por e-mail (reset/confirm só têm IP). Sem header de IP confiável, todos compartilham o bucket `unknown`, com 300. O Supabase tem limites próprios **por IP** e, como o app chama o Auth pelo servidor, todos os alunos contam como um só: em *Authentication → Rate Limits*, deixar cadastros/entradas e verificações de link em 300 por 5 minutos e renovações de sessão em 1000 (os padrões são 30, 30 e 150). Quando ele recusa (429), o app pede para esperar; não diz que a senha ou o link estão errados.
 
 ## Supabase local real (Docker disponível)
 

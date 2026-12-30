@@ -1,4 +1,4 @@
-import type { OperationResult } from '@/contracts';
+import type { MembershipDTO, OperationResult } from '@/contracts';
 
 export class RequestError extends Error {
   constructor(public code: string, public status = 0, public fieldErrors?: Record<string, string[]>, public operation?: OperationResult) { super(code); }
@@ -34,7 +34,8 @@ const messages: Record<string, string> = {
   ACCOUNT_DISABLED: 'Esta conta está desativada. Fale com o Studio.', FORBIDDEN: 'Sua conta não tem permissão para esta área.',
   EMAIL_NOT_CONFIRMED: 'Falta confirmar seu e-mail. Abra o e-mail que enviamos (veja também Spam e Promoções) e toque em “Confirmar”. Não achou? Toque em “Esqueci minha senha” e enviamos outro link.',
   INVITATION_UNCONFIRMED: 'Confirme seu convite por e-mail antes de entrar.',
-  RATE_LIMITED: 'Muitas tentativas. Aguarde um minuto antes de tentar novamente.',
+  RATE_LIMITED: 'Muitas tentativas agora. Espere um minuto e tente de novo.',
+  SIGNUP_BUSY: 'Não deu para criar a conta agora. Se você acabou de se cadastrar, veja seu e-mail (e também o Spam). Se não, espere alguns minutos e tente de novo.',
   POLICY_UNCONFIGURED: 'O Studio ainda não terminou de configurar as reservas. Fale com o Studio.',
   SESSION_NOT_BOOKABLE: 'Esta aula não está disponível para reserva.', SESSION_FULL: 'Esta aula está lotada. Veja outros horários na agenda.',
   ALREADY_RESERVED: 'Você já tem uma reserva nesta aula. Confira suas reservas.', BOOKING_WINDOW: 'As reservas para esta aula ainda não abriram ou já fecharam.',
@@ -97,3 +98,9 @@ const behalf: Record<string, string> = {
 };
 export function behalfMessage(error: unknown) { return (error instanceof RequestError && behalf[error.code]) || errorMessage(error); }
 export function reasonMessage(code: string | null) { return code ? messages[code] ?? 'A reserva não está disponível para esta aula.' : ''; }
+// PLAN_REQUIRED with a plan still in date: it ends before this class. "Escolha um plano" would read as if the classes were gone.
+export function studentReason(code: string | null, membership?: Pick<MembershipDTO, 'credits' | 'validUntil'>) {
+  if (code !== 'PLAN_REQUIRED' || !membership || !(membership.credits > 0 || membership.validUntil)) return reasonMessage(code);
+  const what = membership.credits > 0 ? `Você ainda tem ${membership.credits} ${membership.credits === 1 ? 'aula, mas ela vence' : 'aulas, mas elas vencem'}` : 'Seu plano termina';
+  return `${what} antes desta data. Escolha um dia mais próximo ou compre outro plano na aba Planos.`;
+}

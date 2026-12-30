@@ -289,6 +289,37 @@ describe('BFF auth/authorization and no token disclosure',()=> {
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/private provider detail|private grant detail|controlled-test-token-hash/);
     } finally { log.mockRestore(); }
   });
+  test('a refusal for excess from the provider asks to wait; it never says that the data, the password or the link are wrong',async()=> {
+    const busy={status:429,code:'over_request_rate_limit',message:'private provider detail'};
+    fakes.normal.auth.signUp.mockResolvedValueOnce({data:{session:null},error:busy});
+    const signup=await api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste',acceptTerms:true,termsVersion:TERMS_VERSION});
+    expect(signup.status).toBe(429); expect((await signup.json()).error.code).toBe('SIGNUP_BUSY');
+    fakes.normal.auth.signInWithPassword.mockResolvedValueOnce({error:busy}); fakes.recovery.auth.resetPasswordForEmail.mockResolvedValueOnce({error:busy}); fakes.normal.auth.verifyOtp.mockResolvedValueOnce({error:busy});
+    for(const [path,input] of [['auth/login',{email:user.email,password:'right'}],['auth/recovery',{email:user.email}],['auth/confirm',{type:'signup',tokenHash:'controlled-test-token-hash'}]] as const) {
+      const response=await api(path,'POST',input); expect(response.status,path).toBe(429); expect((await response.json()).error.code,path).toBe('RATE_LIMITED');
+    }
+    // The limit of one address (an e-mail every 60 s) would tell that the account exists: same answer as always.
+    fakes.recovery.auth.resetPasswordForEmail.mockResolvedValueOnce({error:{status:429,code:'over_email_send_rate_limit'}});
+    expect((await api('auth/recovery','POST',{email:user.email})).status).toBe(200);
+  });
+  test('HTML confirmation with too many people at once keeps the link: it offers the same button again',async()=> {
+    const confirm = () => confirmForm(new Request('http://localhost:3000/auth/confirm', { method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/x-www-form-urlencoded' }, body: 'tokenHash=controlled-test-token-hash&type=signup' }));
+    const check = async (response: Response) => { expect(response.status).toBe(429); const html=await response.text(); expect(html).toContain('Seu link continua valendo'); expect(html).toContain('name="tokenHash" value="controlled-test-token-hash"'); expect(html).not.toContain('venceu'); expect(fakes.clear).not.toHaveBeenCalled(); };
+    fakes.admin.rpc.mockResolvedValueOnce({data:{allowed:false},error:null}); await check(await confirm()); expect(fakes.normal.auth.verifyOtp).not.toHaveBeenCalled();
+    fakes.normal.auth.verifyOtp.mockResolvedValueOnce({error:{status:429}}); await check(await confirm());
+    expect((await confirm()).status).toBe(303);
+  });
+  test('rate limit per address: the one Vercel writes, only on Vercel; without it everybody shares a larger limit',async()=> {
+    const buckets = async (headers: Record<string,string>) => { fakes.admin.rpc.mockClear(); await api('auth/login','POST',{email:user.email,password:'x'},headers); return fakes.admin.rpc.mock.calls.map(([,args])=>args.p_body as {bucket:string;limit:number}); };
+    vi.stubEnv('TRUSTED_CLIENT_IP_HEADER',''); vi.stubEnv('VERCEL','');
+    const loose=await buckets({'x-vercel-forwarded-for':'203.0.113.1'}); expect(loose.map(item=>item.limit)).toEqual([300,6]);
+    expect((await buckets({'x-vercel-forwarded-for':'203.0.113.2','x-forwarded-for':'203.0.113.3'}))[0].bucket).toBe(loose[0].bucket);
+    vi.stubEnv('VERCEL','1');
+    const one=await buckets({'x-vercel-forwarded-for':'203.0.113.1'}), other=await buckets({'x-vercel-forwarded-for':'203.0.113.2'});
+    expect(one.map(item=>item.limit)).toEqual([60,6]); expect(other[0].bucket).not.toBe(one[0].bucket); expect(other[1].bucket).toBe(one[1].bucket);
+    vi.stubEnv('TRUSTED_CLIENT_IP_HEADER','x-other'); expect((await buckets({'x-vercel-forwarded-for':'203.0.113.1'}))[0]).toMatchObject({bucket:loose[0].bucket,limit:300});
+    vi.unstubAllEnvs();
+  });
   test('persistent rate limiter denial returns 429 without invoking signIn',async()=> {
     fakes.admin.rpc.mockResolvedValueOnce({data:{allowed:false},error:null});
     const response=await api('auth/login','POST',{email:user.email,password:'x'}); expect(response.status).toBe(429); expect(response.headers.get('retry-after')).toBe('60'); expect(fakes.normal.auth.signInWithPassword).not.toHaveBeenCalled();
