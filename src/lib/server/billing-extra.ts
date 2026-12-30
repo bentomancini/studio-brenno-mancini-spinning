@@ -13,6 +13,8 @@ import { body, endpoint, privateHeaders, version } from './http';
 const extraCodes = new Map<string, number>([
   ['PAYMENT_IN_USE', 409], ['PAYMENT_NOT_PAID', 409], ['STUDENT_INACTIVE', 409],
   ['CANNOT_ANONYMIZE_SELF', 409], ['CANNOT_ANONYMIZE_ADMIN', 409],
+  // 202612290003 (shared-classes.ts).
+  ['PACK_NOT_SHAREABLE', 409], ['RECIPIENT_NOT_FOUND', 404], ['RECIPIENT_IS_SELF', 409], ['NOT_ENOUGH_CLASSES', 409],
 ]);
 export async function extraRpc<T = Record<string, unknown>>(client: SupabaseClient, name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.rpc(name, args);

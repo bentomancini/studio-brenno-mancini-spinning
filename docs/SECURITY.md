@@ -47,6 +47,14 @@ Isso não torna JWT criptograficamente revogado em todos os produtos Supabase: S
 
 Revogar sessão/conta comprometida usando guard/procedimento de operador, girar credenciais do ambiente se necessário, preservar audit trail e requestIds sem coletar dados excessivos. Service-role comprometida tem poder no Auth do provedor: girar chave no projeto, revisar convites/grants, logs e configuração; não resolver expondo uma chave nova no frontend. Restauração envolve Auth + domínio, conforme DATABASE.md. A política de eliminação de dados deve ser definida com responsáveis legais/privacidade; esta documentação não certifica conformidade.
 
+## Aulas divididas (29/12/2026)
+
+- Só quem comprou o pacote envia aulas e pega de volta, com a própria conta; quem recebeu não pode enviar adiante. Tudo é conferido no banco (`studio_credits`), que registra cada movimento em `audit_events`.
+- Uma aula nunca vale duas vezes: enviar, pegar de volta e reservar travam o cadastro de quem age, e a reserva confere o saldo de novo depois de gravar o uso. Se as aulas voltaram para o dono naquele instante, a reserva é recusada.
+- A resposta diz se um e-mail tem conta. Por isso só funciona para quem tem um pacote de 20 pago e no prazo, com limite de 6 tentativas por minuto por conta e 30 por endereço de internet.
+- O aviso para quem recebe mostra quem enviou e quantas aulas, sem saldo nem nome do pacote, e sai no máximo 10 vezes por pacote em 24 horas. o primeiro nome e a inicial do sobrenome (`short_name`), e isso está na Política de Privacidade.
+- Testes: `tests/integration/shared-classes.test.ts`, `tests/unit/shared-classes-routes.test.ts` e `tests/browser/full-shared.spec.ts`.
+
 ## Quem vê dinheiro (29/12/2026)
 
 - **Bento e Brenno** veem tudo. **Professor** é admin de aulas, reservas, presenças, alunos, professores, bikes, políticas e relatório de aulas, sem pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita.

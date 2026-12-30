@@ -114,10 +114,38 @@ describe('sending', () => {
   });
 });
 
+describe('classes received from another student', () => {
+  const theirs: ClaimedPayment = { ...pack, planName: 'Pacote de 20 aulas', classCredits: 20, creditsLeft: 17, expiresAt: '2027-03-29T12:00:00Z' };
+  test('says who sent, how many and until when, and opens the schedule', () => {
+    const message = buildMessage(item({ kind: 'classes_received', payment: theirs, received: { from: 'Ana S.', credits: 3 } }), origin, now);
+    expect(message.subject).toBe('Ana S. enviou 3 aulas para você');
+    expect(message.push).toEqual({ title: 'Você recebeu 3 aulas', body: 'Ana S. enviou 3 aulas de spinning para você. Use até 29/03.', url: '/aluno/agenda' });
+    expect(message.text).toContain('Olá, Maria!'); expect(message.text).toContain(`${origin}/aluno/agenda`); expect(message.html).toContain('Reservar uma aula');
+    // Nothing about the pack of who sent: neither its balance nor its name.
+    for (const text of [message.text, message.html]) { expect(text).not.toContain('17 aulas'); expect(text).not.toContain('Pacote de 20'); }
+    const one = buildMessage(item({ kind: 'classes_received', payment: theirs, received: { from: '<b>Zé</b>', credits: 1 } }), origin, now);
+    expect(one.subject).toBe('<b>Zé</b> enviou 1 aula para você'); expect(one.html).not.toContain('<b>Zé</b>');
+    expect(() => buildMessage(item({ kind: 'classes_received', payment: theirs }), origin, now)).toThrow();
+  });
+  test('a database without 202612290003 refuses the new kind: the other notices keep leaving', async () => {
+    const asked: string[][] = [];
+    const rpc = vi.fn<DispatchRpc>(async (_name, args) => {
+      if (args.p_action === 'ack') return { data: { acked: 1 }, error: null };
+      const { kinds } = args.p_body as { kinds: string[] }; asked.push(kinds);
+      if (kinds.includes('classes_received')) return { data: null, error: { code: 'PT422', message: 'INVALID_INPUT' } };
+      return { data: { items: asked.length === 2 ? [item({ kind: 'payment_confirmed', payment: pack, push: [] })] : [] }, error: null };
+    });
+    expect(await runDispatch({ rpc, origin, budgetMs: 20000 })).toMatchObject({ claimed: 1 });
+    expect(asked[1]).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message']);
+    // Any other failure is still a failure.
+    await expect(runDispatch({ rpc: async () => ({ data: null, error: { code: '57014' } }), origin, budgetMs: 20000 })).rejects.toThrow('dispatch claim failed');
+  });
+});
+
 test('contracts: class message text is trimmed and limited; every notice kind is listed', () => {
   expect(classMessageInput.parse({ text: '  Olá turma  ' })).toEqual({ text: 'Olá turma' });
   expect(classMessageInput.safeParse({ text: '   oi  ' }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'a'.repeat(501) }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'Olá turma', extra: true }).success).toBe(false);
-  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message']);
+  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received']);
 });

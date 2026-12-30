@@ -103,10 +103,11 @@ test('recarregar no meio da reserva e voltar/avançar no navegador mantêm um ú
     await page.waitForTimeout(500);
     await page.unroute('**/api/v1/reservations'); release();
     await page.reload();
-    const settled = page.getByRole('heading', { name: 'Sua reserva está confirmada.' }).or(page.getByRole('heading', { name: 'Verifique sua reserva' }));
-    await expect(settled).toBeVisible();
-    if (await page.getByRole('heading', { name: 'Verifique sua reserva' }).isVisible()) { await page.getByRole('button', { name: 'Verificar situação' }).click(); }
     await expect(page.getByRole('heading', { name: 'Sua reserva está confirmada.' })).toBeVisible();
+    // The answer may have been lost in the reload: then the class waits for "Verificar situação", and leaving
+    // the page before the answer (as a quick test does) keeps it waiting.
+    if (await page.evaluate(() => sessionStorage.getItem('studio:intents:v1')?.includes('"key"'))) await page.getByRole('button', { name: 'Verificar situação' }).click();
+    await expect(page.getByRole('region', { name: 'Operação a verificar' })).toHaveCount(0);
     const mine = (await json(await page.request.get(`/api/v1/me/reservations?sessionId=${session.id}`))).data.items;
     expect(mine.filter((item: { status: string }) => item.status === 'confirmed')).toHaveLength(1);
     await page.getByRole('link', { name: '← Voltar aos horários' }).click(); await expect(page).toHaveURL(/\/aluno\/agenda$/);

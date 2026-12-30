@@ -129,7 +129,7 @@ describe('dispatcher', () => {
   test('stops at maxItems', async () => {
     const { rpc, calls } = fakeRpc([[item(), item()], [item(), item()], [item()]]);
     expect((await runDispatch({ rpc, origin, maxItems: 3, batch: 2, now: () => now })).claimed).toBe(4);
-    const kinds = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message'];
+    const kinds = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received'];
     expect(calls.filter(c => c.action === 'claim').map(c => c.body)).toEqual([{ limit: 2, kinds }, { limit: 1, kinds }]);
   });
   test('dispatchSoon swallows failures', async () => {

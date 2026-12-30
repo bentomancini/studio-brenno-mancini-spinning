@@ -48,6 +48,7 @@ export function studioRules(policies: PublicPolicies = PRODUCTION_POLICIES): Rul
     { id: 'falta', title: 'Falta sem cancelar', text: 'Se você reservou e não veio sem cancelar no prazo, a aula é descontada do seu pacote.' },
     { id: 'studio-cancelou', title: 'Aula cancelada pelo Studio', text: 'Se o Studio cancelar uma aula, avisamos você e a aula volta para o seu pacote.' },
     { id: 'validade', title: 'Validade', text: 'Cada plano vale pelo prazo informado na hora da compra (por exemplo, o pacote tem validade em dias e o mensal vale por 1 mês). Aulas não usadas dentro da validade não ficam para depois.' },
+    { id: 'dividir', title: 'Dividir com a família', text: 'Quem tem o pacote de 20 aulas pode enviar aulas para outras pessoas, na aba Planos. Cada pessoa precisa ter a própria conta e usa as aulas até o vencimento do pacote.' },
     { id: 'lista-de-espera', title: 'Aula lotada', text: 'Se a aula estiver lotada, entre na lista de espera. Avisamos por e-mail e no celular se abrir vaga; a vaga é de quem reservar primeiro.' },
   );
   return rules;
@@ -72,7 +73,7 @@ export function privacySections(): PrivacySection[] {
       'Criar sua conta e deixar você entrar no app.',
       'Reservar aulas, controlar vagas, bikes, presenças e o saldo do seu plano.',
       'Registrar e confirmar pagamentos.',
-      'Enviar avisos sobre suas aulas: cancelamentos, lembretes, pagamento confirmado, plano vencendo, vaga na lista de espera e recados do Studio.',
+      'Enviar avisos sobre suas aulas: cancelamentos, lembretes, pagamento confirmado, plano vencendo, vaga na lista de espera, aulas recebidas de outra pessoa e recados do Studio.',
       'Manter o app seguro e cumprir obrigações legais.',
     ] },
     { id: 'bases', title: 'Bases legais (LGPD)', paragraphs: ['Tratamos seus dados com base na Lei Geral de Proteção de Dados (Lei 13.709/2018):'], items: [
@@ -86,7 +87,7 @@ export function privacySections(): PrivacySection[] {
       'Vercel — hospedagem do site e do app.',
       'Brevo — envio de e-mails.',
       'Asaas — pagamentos por Pix, boleto e cartão (instituição de pagamento autorizada pelo Banco Central).',
-    ].concat(['Esses serviços podem armazenar dados fora do Brasil, com proteção contratual.']) },
+    ].concat(['Outro aluno, só se vocês dividirem um pacote de aulas: um vê do outro o primeiro nome, a inicial do sobrenome e quantas das aulas enviadas já foram usadas.', 'Esses serviços podem armazenar dados fora do Brasil, com proteção contratual.']) },
     { id: 'retencao', title: 'Por quanto tempo guardamos', paragraphs: ['Guardamos seus dados enquanto você for aluno do Studio. Registros financeiros (pagamentos) podem ser guardados por até 5 anos, por obrigação legal. Depois disso, os dados são apagados ou anonimizados.'] },
     { id: 'direitos', title: 'Seus direitos', paragraphs: ['Você pode pedir a qualquer momento:'], items: [
       'Confirmação e acesso aos seus dados — peça ao Studio uma cópia dos seus dados.',

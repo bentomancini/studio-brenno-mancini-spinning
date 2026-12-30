@@ -2,20 +2,24 @@ import 'server-only';
 import { emailHtml, escapeHtml, type EmailTone } from '@/lib/email/layout';
 
 /** Kinds buildMessage can write; sent to claim so the database hands out nothing else. */
-export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message'] as const;
+export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received'] as const;
+/** Unknown to a database without 202612290003, which would then refuse the whole claim (dispatcher.ts). */
+export const NEWEST_KIND: NotificationKind = 'classes_received';
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export type ClaimedSession = { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
-/** Present for payment_confirmed/plan_expiring. method exists after 202612110001 (null before). */
+/** Present for payment_confirmed/plan_expiring/classes_received (there, the pack of who sent). method exists after 202612110001 (null before). */
 export type ClaimedPayment = { id: string; planName: string; kind: 'period' | 'credits'; classCredits: number | null; creditsLeft: number | null; startsAt: string | null; expiresAt: string | null; method?: string | null };
 export type ClaimedItem = {
   id: string; kind: NotificationKind; attempt: number;
   emailPending: boolean; pushPending: boolean;
   recipient: { name: string; email: string | null; emailOptOut: boolean };
-  /** null only for payment notices. */
+  /** null only for payment notices and received classes. */
   session: ClaimedSession | null;
   bikeLabel: string | null; charge: 'credit' | 'period' | 'none' | null;
   payment?: ClaimedPayment | null;
   message?: { text: string } | null;
+  /** classes_received: who sent the classes (first name and initial) and how many. */
+  received?: { from: string; credits: number } | null;
   push: { endpoint: string; p256dh: string; auth: string }[];
 };
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
@@ -95,9 +99,20 @@ function paymentMessage(item: ClaimedItem, origin: string, greeting: string): Me
     { title: 'Seu plano está vencendo', eyebrow: 'Seu plano', tone: 'warning', facts: [['Plano', pay.planName], ['Vence em', until ?? 'breve'], ...(left ? [['Saldo', classes(pay.creditsLeft!, ' restante')] as [string, string]] : [])] });
 }
 
+function receivedMessage(item: ClaimedItem, origin: string, greeting: string): Message {
+  const { received, payment } = item;
+  if (!received || !payment?.expiresAt) throw new Error('received notice without classes');
+  const amount = classes(received.credits); const until = dayMonthLabel(payment.expiresAt, STUDIO.timezone); const url = '/aluno/agenda';
+  const body = `${received.from} enviou ${amount} de spinning para você. Use até ${until}.`;
+  return build(origin, greeting, [body, 'É só entrar na sua conta, escolher o dia e o horário e reservar.'], { label: 'Reservar uma aula', url: `${origin}${url}` },
+    `${received.from} enviou ${amount} para você`, { title: `Você recebeu ${amount}`, body, url }, `Você recebeu este aviso porque ${received.from} dividiu um pacote de aulas com você.`,
+    { title: `Você recebeu ${amount}!`, eyebrow: 'Aulas para você', tone: 'success', facts: [['De', received.from], ['Aulas', String(received.credits)], ['Usar até', until]] });
+}
+
 export function buildMessage(item: ClaimedItem, origin: string, now = new Date()): Message {
   const greeting = `Olá, ${firstName(item.recipient.name)}!`;
   if (item.kind === 'payment_confirmed' || item.kind === 'plan_expiring') return paymentMessage(item, origin, greeting);
+  if (item.kind === 'classes_received') return receivedMessage(item, origin, greeting);
   const s = item.session;
   if (!s) throw new Error('class notice without class');
   if (item.kind === 'waitlist_spot') {

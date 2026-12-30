@@ -1,6 +1,6 @@
 import 'server-only';
 import { env } from '../env';
-import { buildMessage, NOTIFICATION_KINDS, type ClaimedItem } from './messages';
+import { buildMessage, NEWEST_KIND, NOTIFICATION_KINDS, type ClaimedItem, type NotificationKind } from './messages';
 import { emailConfig, pushConfig, sendEmail, sendPush, type Fetch, type PushSend } from './channels';
 
 export type DispatchRpc = (name: 'studio_notifications_dispatch', args: { p_action: 'claim' | 'ack'; p_body: unknown }) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -9,8 +9,17 @@ export type DispatchCounts = { claimed: number; emailSent: number; pushSent: num
 
 async function call(rpc: DispatchRpc, action: 'claim' | 'ack', body: unknown) {
   const { data, error } = await rpc('studio_notifications_dispatch', { p_action: action, p_body: body });
-  if (error) throw new Error(`dispatch ${action} failed`);
+  if (error) throw new Error(`dispatch ${action} failed`, { cause: error });
   return data as { items?: ClaimedItem[]; acked?: number } | null;
+}
+// The code may go live before the migration of the newest notice: the others must keep leaving.
+async function claim(rpc: DispatchRpc, limit: number) {
+  const kinds: readonly NotificationKind[] = NOTIFICATION_KINDS;
+  try { return await call(rpc, 'claim', { limit, kinds }); }
+  catch (error) {
+    if (((error as Error).cause as { code?: string } | undefined)?.code !== 'PT422') throw error;
+    return call(rpc, 'claim', { limit, kinds: kinds.filter(kind => kind !== NEWEST_KIND) });
+  }
 }
 
 /** claim -> send (e-mail and push independently) -> ack, until the budget runs out. */
@@ -22,7 +31,7 @@ export async function runDispatch(options: DispatchOptions): Promise<DispatchCou
   // One batch always runs; further batches only while one more send round
   // (8 s e-mail timeout) and its ack still fit in the budget.
   while (counts.claimed < max && (counts.batches === 0 || Date.now() - started < budget - 9000)) {
-    const claimed = await call(options.rpc, 'claim', { limit: Math.min(batch, max - counts.claimed), kinds: NOTIFICATION_KINDS });
+    const claimed = await claim(options.rpc, Math.min(batch, max - counts.claimed));
     const items = Array.isArray(claimed?.items) ? claimed.items : [];
     if (!items.length) break;
     counts.claimed += items.length; counts.batches++;

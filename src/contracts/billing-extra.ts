@@ -35,6 +35,12 @@ export const manualPaymentCreate = z.strictObject({
 });
 // POST /admin/payments/:id/void (+ If-Match).
 export const paymentVoid = z.strictObject({ reason: z.string().trim().min(3, { error: 'Escreva o motivo (mínimo 3 letras).' }).max(200) });
+// POST /me/credits/share (+ Idempotency-Key): classes of the student's own pack to another account.
+export const creditsShare = z.strictObject({ paymentId: id, email, credits: z.number().int().min(1).max(500) });
+/** Classes sent from one student to another. studentName is always the other person (first name and initial). */
+export type SharedClassesDTO = { id: string; paymentId: string; planName: string; studentName: string; /** Includes the ones already used. */ credits: number; left: number; expiresAt: string };
+/** Result of share and of take-back: how many classes moved and the other person. notified (share): a notice is on its way. */
+export type ClassesMovedDTO = { studentName: string; credits: number; notified?: boolean };
 // POST /admin/students/:id/anonymize (+ If-Match).
 export const anonymizeStudent = z.strictObject({ confirm: z.literal('ANONIMIZAR', { error: 'Digite ANONIMIZAR para confirmar.' }) });
 

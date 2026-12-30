@@ -14,6 +14,7 @@ import { useActorUsable, usePrivateApi } from './private-actor';
 import product from './product.module.css';
 import v2 from './v2.module.css';
 import styles from './billing.module.css';
+import { ReceivedClasses, ShareClasses } from './shared-classes';
 import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, paymentStatusLabels, VoidPaymentDialog } from './payment-tools';
 import type { AdminPaymentV2, PaymentStatusV2, PaymentV2 } from '@/lib/ui/types-v2';
 
@@ -76,11 +77,13 @@ export function planStatus(billing: StudentBillingDTO, now = Date.now()) {
   }
   if (membership.credits > 0) {
     const pack = billing.payments.find(payment => payment.status === 'paid' && payment.kind === 'credits' && (payment.creditsLeft ?? 0) > 0 && (!payment.expiresAt || Date.parse(payment.expiresAt) > now));
-    parts.push(`${pack?.planName ?? 'Pacote'} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
+    // Only classes received from someone else: say whose they are; there is no pack of their own to renew.
+    const from = pack ? undefined : membership.shared?.received.find(item => item.left > 0);
+    parts.push(`${pack?.planName ?? (from ? `Aulas de ${from.studentName}` : 'Pacote')} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
     const days = membership.creditsExpireAt ? calendarDaysUntil(membership.creditsExpireAt, new Date(now)) : Infinity;
     const when = days <= 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`;
     // A single class is always "the last one": only its date matters, and there is nothing to renew yet.
-    if (!membership.validUntil) warning = membership.credits <= 1 && pack?.classCredits === 1 ? (days <= 5 ? `Sua aula vence ${when}` : '')
+    if (!membership.validUntil) warning = from || (membership.credits <= 1 && pack?.classCredits === 1) ? (days <= 5 ? membership.credits === 1 ? `Sua aula vence ${when}` : `Suas aulas vencem ${when}` : '')
       : membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? `Suas aulas vencem ${when} — renovar` : '';
   }
   return { label: parts.join(' + '), warning };
@@ -249,10 +252,11 @@ export function StudentPlans() {
         <p>{waiting ? 'Use o Pix abaixo. Assim que o pagamento cair, seu plano é liberado sozinho.' : asaas.data?.enabled ? 'Use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
       </> : <>
         <h2>{usedUp(membership) ? 'Suas aulas acabaram' : membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
-        <p>{usedUp(membership) ? 'Você já usou todas as suas aulas. Escolha um plano para continuar.' : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
+        <p>{usedUp(membership) ? `Você já usou${membership.shared?.given.length ? ' ou enviou' : ''} todas as suas aulas. Escolha um plano para continuar.` : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
       </> : <>
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até o dia anterior de cada aula.' : ''} Se pagar antes de vencer, você não perde dias.</p></>}
-        {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : 'aulas restantes no pacote'}{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
+        {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : membership.shared?.received.length ? 'aulas restantes' : 'aulas restantes no pacote'}{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
+        <ReceivedClasses shared={membership.shared} />
       </>}
       {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Falta pagar: {pending.planName}, {formatCents(pending.amountCents)}</p>}
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
@@ -260,6 +264,7 @@ export function StudentPlans() {
     {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
     {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} onRetry={retryPix} busy={busy === pending.id} onCancel={() => setConfirmCancel(true)} />}
     {auto !== 'loading' && <>{pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
+    <ShareClasses billing={data} reload={reload} />
     <section style={{ marginTop: 36 }}>
       {pending && !showPlans ? <Button className="secondary full" actorExempt aria-expanded={false} onClick={() => setShowPlans(true)}>Quero trocar de plano</Button> : <>
       <div className={product.sectionHeading}><h2>{pending ? 'Trocar de plano' : 'Planos disponíveis'}</h2></div>
@@ -280,7 +285,7 @@ export function StudentPlans() {
     </section>
     {(data.payments as PaymentV2[]).some(payment => payment.status !== 'pending') && <section style={{ marginTop: 40 }}>
       <div className={product.sectionHeading}><h2>Histórico de pagamentos</h2></div>
-      <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} {payment.classCredits === 1 ? 'aula restante' : 'aulas restantes'}{Date.parse(payment.expiresAt!) <= Date.now() ? payment.classCredits === 1 ? ' · vencida' : ' · pacote vencido' : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
+      <div className={product.catalogRows}>{(data.payments as PaymentV2[]).filter(payment => payment.status !== 'pending').map(payment => <article key={payment.id} className={product.catalogRow}><div><h2>{payment.planName}</h2><p>{formatCents(payment.amountCents)} · pedido em {dateOnly(payment.createdAt)}{payment.status === 'paid' && payment.expiresAt ? ` · válido de ${dateOnly(payment.startsAt!)} a ${dateOnly(payment.expiresAt)}` : ''}</p>{payment.status === 'paid' && payment.kind === 'credits' && <p>{payment.creditsLeft} de {payment.classCredits} {payment.classCredits === 1 ? 'aula restante' : 'aulas restantes'}{Date.parse(payment.expiresAt!) <= Date.now() ? payment.classCredits === 1 ? ' · vencida' : ' · pacote vencido' : ''}{payment.creditsShared ? ` · ${payment.creditsShared} com outras pessoas` : ''}</p>}</div><div className="actions"><PaymentBadge status={payment.status} /></div></article>)}</div>
     </section>}</>}
     {confirmCancel && pending && <Modal title="Cancelar este pedido?" onClose={() => setConfirmCancel(false)} busy={!!busy}><p>{pending.planName}, {formatCents(pending.amountCents)}.</p><Notice tone="warning"><strong>Já pagou este Pix? Não cancele.</strong> Aguarde a confirmação ou fale com o Studio.</Notice><div className="actions"><Button className="danger" busy={busy === pending.id} onClick={() => cancel(pending)}>Sim, cancelar pedido</Button><Button className="secondary" disabled={!!busy} onClick={() => setConfirmCancel(false)}>Não, manter pedido</Button></div></Modal>}
     {confirmPlan && pending && <Modal title={`Trocar para ${confirmPlan.name}?`} onClose={() => { setConfirmPlan(null); setError(undefined); }} busy={!!busy}><p>O pedido em aberto de {pending.planName} ({formatCents(pending.amountCents)}) será cancelado e um novo código Pix de {formatCents(confirmPlan.effectivePriceCents)} será gerado. <strong>Se você já pagou o pedido anterior, não troque:</strong> aguarde a confirmação.</p>{error !== undefined && <ErrorState error={error} />}<div className="actions"><Button busy={busy === confirmPlan.id} onClick={() => checkout(confirmPlan)}>Trocar de plano</Button><Button className="secondary" disabled={!!busy} onClick={() => { setConfirmPlan(null); setError(undefined); }}>Manter pedido atual</Button></div></Modal>}

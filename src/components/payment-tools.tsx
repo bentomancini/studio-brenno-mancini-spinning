@@ -30,7 +30,7 @@ export function PaymentExtraLine({ payment }: { payment: Pick<AdminPaymentV2, 'm
   </div>;
 }
 
-function newKey() { return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`; }
+export function newKey() { return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`; }
 
 export function ManualPaymentDialog({ initialStudent, onClose, onDone }: { initialStudent?: { id: string; fullName: string }; onClose: () => void; onDone: (message: string) => void }) {
   const privateApi = usePrivateApi();
@@ -103,7 +103,7 @@ export function VoidPaymentDialog({ payment, onClose, onDone }: { payment: Admin
   const blocked = error instanceof RequestError && ['PAYMENT_IN_USE', 'VERSION_CONFLICT', 'PAYMENT_NOT_PAID'].includes(error.code);
   return <Modal title={`Desfazer pagamento de ${payment.studentName}?`} onClose={onClose} busy={busy}><form className="form-stack" onSubmit={submit} noValidate>
     <p><strong>{payment.planName}</strong> · {formatCents(payment.amountCents)}{methodLabel(payment.method) ? ` · ${methodLabel(payment.method)}` : ''}<br /><span className="number">{payment.reference}</span></p>
-    <Notice tone="warning">{payment.kind === 'credits' ? 'As aulas deste pacote deixam de contar para o aluno.' : 'O plano deixa de contar. Reservas já feitas continuam valendo.'} Use para corrigir um lançamento errado ou um pagamento devolvido.</Notice>
+    <Notice tone="warning">{payment.kind === 'credits' ? `As aulas deste pacote deixam de contar para o aluno${payment.creditsShared ? ' e para quem recebeu aulas dele' : ''}.` : 'O plano deixa de contar. Reservas já feitas continuam valendo.'} Use para corrigir um lançamento errado ou um pagamento devolvido.</Notice>
     <div className="field"><label htmlFor="void-reason">Motivo (obrigatório)</label><textarea id="void-reason" rows={2} maxLength={200} value={reason} onChange={event => { setReason(event.target.value); setInvalid(false); }} aria-invalid={invalid || undefined} aria-describedby="void-reason-help" placeholder="Ex.: lançado no aluno errado" /><p id="void-reason-help" className={invalid ? 'field-error' : 'hint'}>{invalid ? 'Escreva o motivo (de 3 a 200 caracteres).' : 'Fica registrado no histórico do pagamento.'}</p></div>
     {error !== undefined && <ErrorState error={error} />}
     <div className="actions"><Button type="submit" className="danger" busy={busy} disabled={blocked}>Sim, desfazer pagamento</Button><Button className="secondary" disabled={busy} onClick={onClose}>Não desfazer</Button></div>

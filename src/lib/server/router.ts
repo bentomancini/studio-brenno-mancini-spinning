@@ -14,6 +14,7 @@ import { pushConfig } from './notifications/channels';
 import { afterReservationCancel, NOT_HANDLED as WAITLIST_NOT_HANDLED, waitlistRoutes } from './waitlist';
 import { billingExtraRoute, NOT_HANDLED as BILLING_NOT_HANDLED, reportExportResponse } from './billing-extra';
 import { meExportResponse, privacyRoute, termsOf } from './privacy';
+import { sharedClassesRoute } from './shared-classes';
 
 export function parseQuery(request: Request, allowed: string[]) {
   const search = new URL(request.url).searchParams;
@@ -97,7 +98,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   const boundActor = privateMutation ? expectedActor(request, identity.userId) : null;
   const read = (resource: string, resourceId: string | null = null, query: unknown = {}) => rpc(client, 'studio_read', { p_resource: resource, p_id: resourceId, p_query: query });
   const command = (action: string, input: unknown, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_command', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor }, true);
-  for (const route of [billingExtraRoute, privacyRoute]) {
+  for (const route of [billingExtraRoute, sharedClassesRoute, privacyRoute]) {
     const handled = await route({ request, path, method, client, boundActor, finance: identity.finance });
     if (handled !== BILLING_NOT_HANDLED) return handled;
   }

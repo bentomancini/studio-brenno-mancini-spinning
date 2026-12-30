@@ -14,6 +14,7 @@ import { ANONYMIZE_CONFIRMATION, type AdminPaymentV2 } from '@/lib/ui/types-v2';
 import { Badge, Button, Empty, ErrorState, Field, Icon, Loading, Modal, Notice, PageHeading } from './ui';
 import { usePrivateApi } from './private-actor';
 import { MembershipBadge } from './billing-screens';
+import { SharedSummary } from './shared-classes';
 import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, VoidPaymentDialog } from './payment-tools';
 import { AdminReserveDialog, useAdminSessionRange } from './admin-screens';
 import product from './product.module.css';
@@ -53,12 +54,12 @@ export function StudentFile({ id }: { id: string }) {
         <dl className={product.details}><div><dt>E-mail</dt><dd>{student.contactEmail ?? 'Não informado'}</dd></div><div><dt>Telefone</dt><dd>{student.phone ?? 'Não informado'}</dd></div><div><dt>Situação</dt><dd>{student.archivedAt ? `Arquivado em ${dateOnly(student.archivedAt)}` : 'Ativo'}</dd></div></dl>
       </section>
       {finance && <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e aulas restantes</h2>
-        {membership ? <p><MembershipBadge membership={membership} /></p> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
+        {membership ? <><p><MembershipBadge membership={membership} /></p><SharedSummary shared={membership.shared} /></> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
       </section>}
     </div>
     {finance && <section style={{ marginTop: 32 }} aria-labelledby="file-payments"><div className={product.sectionHeading}><h2 id="file-payments">Pagamentos</h2></div>
       {payments.loading && !payments.data ? <Loading label="Carregando pagamentos…" /> : payments.error !== undefined && !payments.data ? <ErrorState error={payments.error} retry={payments.reload} /> : !own.length ? <p className="muted">Nenhum pagamento ainda.</p> :
-        <div className={product.catalogRows}>{own.map(item => <article key={item.id} className={`${product.catalogRow} ${item.status === 'voided' ? styles.voided : ''}`}><div><PaymentStatusBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.planName}</h2><p>{formatCents(item.amountCents)} · {dateOnly(item.createdAt)}{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}{item.status === 'paid' && item.kind === 'credits' ? ` · ${item.creditsLeft} de ${item.classCredits} aulas` : ''}</p><PaymentExtraLine payment={item} /></div>{item.status === 'paid' && <div className="actions"><Button className="quiet" aria-label={`Desfazer pagamento de ${item.planName}`} onClick={() => { setSuccess(''); setVoiding({ ...item, studentName: student.fullName }); }}>Desfazer</Button></div>}</article>)}</div>}
+        <div className={product.catalogRows}>{own.map(item => <article key={item.id} className={`${product.catalogRow} ${item.status === 'voided' ? styles.voided : ''}`}><div><PaymentStatusBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.planName}</h2><p>{formatCents(item.amountCents)} · {dateOnly(item.createdAt)}{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}{item.status === 'paid' && item.kind === 'credits' ? ` · ${item.creditsLeft} de ${item.classCredits} aulas${item.creditsShared ? `, ${item.creditsShared} com outras pessoas` : ''}` : ''}</p><PaymentExtraLine payment={item} /></div>{item.status === 'paid' && <div className="actions"><Button className="quiet" aria-label={`Desfazer pagamento de ${item.planName}`} onClick={() => { setSuccess(''); setVoiding({ ...item, studentName: student.fullName }); }}>Desfazer</Button></div>}</article>)}</div>}
     </section>}
     <section style={{ marginTop: 32 }} aria-labelledby="file-reservations"><div className={product.sectionHeading}><h2 id="file-reservations">Reservas recentes</h2><Link href="/admin/reservas">Todas as reservas<Icon name="arrow" /></Link></div>
       {reservations.loading && !reservations.data ? <Loading label="Carregando reservas…" /> : reservations.error !== undefined ? <ErrorState error={reservations.error} retry={reservations.reload} /> : !reservations.data?.items.length ? <Empty icon="ticket" title="Nenhuma reserva ainda." /> :

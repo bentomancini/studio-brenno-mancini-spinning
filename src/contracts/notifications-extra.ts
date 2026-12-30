@@ -39,5 +39,6 @@ export const notificationTopics = [
   { kind: 'plan_expiring', label: 'Plano vencendo (3 dias antes)', emailOptional: true },
   { kind: 'waitlist_spot', label: 'Vaga aberta na lista de espera', emailOptional: false },
   { kind: 'class_message', label: 'Recados do Studio sobre a sua aula', emailOptional: false },
+  { kind: 'classes_received', label: 'Aulas recebidas de outra pessoa', emailOptional: false },
 ] as const;
 export type NotificationTopicKind = typeof notificationTopics[number]['kind'];
