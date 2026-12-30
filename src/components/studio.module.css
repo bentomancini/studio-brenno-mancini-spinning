@@ -74,6 +74,7 @@
 .adminBar > button { display: none; }
 .adminBar span { font-size: 14px; color: var(--secondary); }
 .adminBar > a { min-height: 44px; display: inline-flex; align-items: center; }
+.adminBar > span:last-child { margin-right: auto; } /* A teacher has no link on the right. */
 .adminMain { padding: 36px; max-width: 1400px; margin: auto; }
 .offline { background: var(--warning-bg); color: var(--warning); padding: 12px 24px; text-align: center; border-bottom: 1px solid rgba(245, 166, 35, 0.3); }
 .drawerNav { display: grid; gap: 6px; padding: 16px 0; }

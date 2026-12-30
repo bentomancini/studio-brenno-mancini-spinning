@@ -56,5 +56,9 @@ export async function pageIdentity(admin: boolean, path: string): Promise<Sessio
   if (identity.userId !== data.user.id) redirect(loginHref(path));
   const isAllowedAdmin = isAllowedAdminEmail(data.user.email, config.APP_ENV);
   if (admin && (identity.role !== 'admin' || !isAllowedAdmin)) throw new ApiError(403, 'FORBIDDEN');
-  return { ...identity, finance: identity.role === 'admin' && seesFinanceEmail(data.user.email, config.APP_ENV) };
+  const finance = identity.role === 'admin' && seesFinanceEmail(data.user.email, config.APP_ENV);
+  // A teacher only has the panel. The installed app and the sign-up e-mail open on /aluno, so hiding the
+  // link is not enough. Only who /admin accepts goes there, or the two pages would send each other back.
+  if (!admin && identity.role === 'admin' && isAllowedAdmin && !finance) redirect('/admin');
+  return { ...identity, finance };
 }

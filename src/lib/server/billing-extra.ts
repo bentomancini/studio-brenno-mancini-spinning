@@ -125,8 +125,8 @@ export function reservationsCsv(items: ReservationRow[]) {
 export function reportExportResponse(request: Request) {
   return download(request, async () => {
     const { client, identity } = await authenticated(true);
+    if (!identity.finance) throw new ApiError(403, 'FORBIDDEN'); // Reports are only for the owners.
     const query = strictQuery(request, C.reportExportQuery);
-    if (query.kind === 'payments' && !identity.finance) throw new ApiError(403, 'FORBIDDEN');
     const result = await extraRpc<{ items: unknown[] }>(client, 'studio_reports', { p_action: `export.${query.kind}`, p_body: { from: query.from, to: query.to } });
     const csv = query.kind === 'payments' ? paymentsCsv(result.items as PaymentRow[]) : reservationsCsv(result.items as ReservationRow[]);
     return { body: csv, contentType: 'text/csv; charset=utf-8', filename: `studio-${query.kind}-${query.from}-${query.to}.csv` };

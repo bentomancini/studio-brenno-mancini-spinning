@@ -57,10 +57,12 @@ Revogar sessão/conta comprometida usando guard/procedimento de operador, girar 
 
 ## Quem vê dinheiro (29/12/2026)
 
-- **Bento e Brenno** veem tudo. **Professor** é admin de aulas, reservas, presenças, alunos, professores, bikes, políticas e relatório de aulas, sem pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita.
+- **Bento e Brenno** veem tudo. **Professor** é admin de aulas, reservas, presenças, alunos, professores e bikes, sem pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita.
 - A regra que vale é a do banco: `app_private.finance_actor()` em `studio_billing` (ações `admin.*`), `studio_payments_admin`, `studio_payment_reviews`, `studio_asaas_settings` (mudar) e `studio_reports` (exportar pagamentos). O relatório do mês sai sem os campos de dinheiro. O servidor recusa as mesmas rotas (403) e as telas nem fazem o pedido.
 - É uma lista de quem **pode** ver: um admin novo começa sem ver dinheiro.
 - O e-mail do professor não fica no repositório, que é público: só o sha256 do e-mail em minúsculas, em `app_private.staff_admins` e em `src/lib/server/admins.ts` (as duas listas precisam ser iguais; há teste). A conta vem do cadastro normal, com confirmação de e-mail.
 - Para tirar o acesso na hora: `delete from app_private.staff_admins where email_hash = '…';`. A conta perde o painel no pedido seguinte.
+- **Políticas e Relatórios** também são só de Bento e Brenno: fora do menu do professor, página bloqueada e 403 em `/admin/settings` e `/admin/reports/*`. Aqui quem recusa é o servidor do site; a regra do banco continua sendo a de dinheiro.
+- O professor só tem o painel: não aparece "Ver como aluno" e qualquer endereço de `/aluno` leva para `/admin` (`pageIdentity`). Bento e Brenno continuam com as duas áreas.
 - O professor pode reservar para um aluno sem plano ativo, como os outros admins.
 - Testes: `tests/integration/teacher-admin.test.ts` e `tests/browser/full-teacher.spec.ts`.

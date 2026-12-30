@@ -30,7 +30,7 @@ export function AdminHome() {
   const upcoming = useResource<PageResult<SessionDTO>>(range ? `admin/sessions?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : null);
   const pending = useResource<PageResult<AdminPaymentDTO>>(finance ? 'admin/payments?status=pending&limit=100' : null);
   const autoPix = useResource<AsaasConfigDTO>(finance ? 'me/billing/asaas' : null).data?.pixAuto ?? false;
-  const settings = useResource<Settings>('admin/settings');
+  const settings = useResource<Settings>(finance ? 'admin/settings' : null); // Only the owners choose the rules.
   const [reserve, setReserve] = useState(false);
   const students = useResource<Student[]>(reserve ? 'admin/students' : null, allPages); const bookable = useAdminSessionRange(reserve);
   const unconfigured = settings.data ? Object.values(settings.data.policies).filter(policy => policy.mode === 'unconfigured').length : null;
@@ -39,7 +39,7 @@ export function AdminHome() {
   const later = classes.filter(session => session !== next).slice(0, 5);
   const pendingCount = pending.data?.items.length ?? 0;
   // Everything appears together: a late notice would push the shortcuts away from the finger.
-  const ready = useSettled(upcoming, settings, ...(finance ? [pending] : []));
+  const ready = useSettled(upcoming, ...(finance ? [settings, pending] : []));
   if (!ready) return <><PageHeading title="Início" description="Sua próxima aula e o que precisa de você." /><SkeletonScreen /></>;
   return <><PageHeading title="Início" description="Sua próxima aula e o que precisa de você." />
     {pendingCount > 0 && <Link href="/admin/pagamentos" className={styles.attentionCard}><span className={styles.attentionIcon} aria-hidden="true"><Icon name="card" size={24} /></span><span>{autoPix ? <><strong>{pendingCount} {pendingCount === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento</strong><span>O plano é liberado sozinho quando o aluno paga.</span></> : <><strong>{pendingCount} Pix aguardando confirmação</strong><span>Confira no extrato e libere o plano dos alunos.</span></>}</span><span className={styles.attentionCta}>Conferir<Icon name="arrow" /></span></Link>}
