@@ -64,5 +64,6 @@ Revogar sessão/conta comprometida usando guard/procedimento de operador, girar 
 - Para tirar o acesso na hora: `delete from app_private.staff_admins where email_hash = '…';`. A conta perde o painel no pedido seguinte.
 - **Políticas e Relatórios** também são só de Bento e Brenno: fora do menu do professor, página bloqueada e 403 em `/admin/settings` e `/admin/reports/*`. Aqui quem recusa é o servidor do site; a regra do banco continua sendo a de dinheiro.
 - O professor só tem o painel: não aparece "Ver como aluno" e qualquer endereço de `/aluno` leva para `/admin` (`pageIdentity`). Bento e Brenno continuam com as duas áreas.
-- O professor pode reservar para um aluno sem plano ativo, como os outros admins.
+- **Criar aula** (uma ou série semanal) também é só de Bento e Brenno: sem os botões, página `/admin/aulas/nova` bloqueada e 403 em POST `/admin/sessions` e `/admin/session-series`. O professor continua editando e cancelando as aulas que existem.
+- O professor só reserva para aluno com plano válido ou aulas restantes (`202612300001_teacher_needs_plan.sql`, regra do banco: `PLAN_REQUIRED`), sem ver qual é o plano. Bento e Brenno reservam para qualquer aluno.
 - Testes: `tests/integration/teacher-admin.test.ts` e `tests/browser/full-teacher.spec.ts`.

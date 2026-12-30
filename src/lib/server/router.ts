@@ -31,6 +31,8 @@ function key(request: Request) { return C.operationKey.parse(request.headers.get
 
 // Money, the Studio rules and the month report.
 const OWNERS_ONLY = new Set(['billing', 'plans', 'memberships', 'payments', 'settings', 'reports']);
+// Creating classes (one or a weekly series). A teacher still changes and cancels the ones that exist.
+const OWNERS_CREATE = new Set(['sessions', 'session-series']);
 
 async function authRoute(request: Request, action: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED');
@@ -93,7 +95,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   const admin = path[0] === 'admin';
   const { client, identity, user } = await authenticated(admin);
   // Only for the owners (who sees money); a teacher is an administrator of everything else.
-  if (admin && OWNERS_ONLY.has(path[1]) && !identity.finance) throw new ApiError(403, 'FORBIDDEN');
+  if (admin && !identity.finance && (OWNERS_ONLY.has(path[1]) || method === 'POST' && path.length === 2 && OWNERS_CREATE.has(path[1]))) throw new ApiError(403, 'FORBIDDEN');
   const privateMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && ['me', 'reservations', 'admin'].includes(path[0]);
   // Check the form/intent owner before parsing its body, consuming a key, or external effects.
   const boundActor = privateMutation ? expectedActor(request, identity.userId) : null;

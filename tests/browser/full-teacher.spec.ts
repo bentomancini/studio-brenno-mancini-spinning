@@ -7,7 +7,7 @@ import { asaasEvent, freshBrowser, login, mailTo, newStudent, openMailLink, prov
 import { settle, walk } from './layout-walk';
 
 const TEACHER = { name: 'Professor Teste', email: 'professor-teste@example.invalid', password: 'senha-de-teste-123' }; // Listed by harness.mts.
-const OWNER_API = /\/api\/v1\/admin\/(billing|plans|memberships|payments|settings|reports)/; const OWNER_LINKS = 'a[href="/admin/pagamentos"], a[href="/admin/configuracoes"], a[href="/admin/relatorios"], a[href^="/aluno"]';
+const OWNER_API = /\/api\/v1\/admin\/(billing|plans|memberships|payments|settings|reports)/; const OWNER_LINKS = 'a[href="/admin/pagamentos"], a[href="/admin/configuracoes"], a[href="/admin/relatorios"], a[href="/admin/aulas/nova"], a[href^="/aluno"]';
 const MONEY_TEXT = /R\$|receita|\bpix\b|pagamento de|registrar pagamento|ver pagamentos|exportar pagamentos|planos vencendo|plano e aulas restantes|aguardando pagamento/i;
 const IPAD = { width: 820, height: 1180 };
 
@@ -31,13 +31,13 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
   page.on('request', request => { if (OWNER_API.test(request.url())) asked.push(request.url()); }); page.on('response', response => { if (response.status() === 403) refused.push(response.url()); });
 
   await test.step('nenhuma tela do painel mostra dinheiro, no celular, no iPad e no computador', async () => {
-    const screens = ['/admin', '/admin/agenda', '/admin/reservas', '/admin/presencas', '/admin/alunos', `/admin/alunos/${studentId}`, '/admin/instrutores', '/admin/bicicletas', `/admin/aulas/${lesson.id}`, '/admin/aulas/nova'];
+    const screens = ['/admin', '/admin/agenda', '/admin/reservas', '/admin/presencas', '/admin/alunos', `/admin/alunos/${studentId}`, '/admin/instrutores', '/admin/bicicletas', `/admin/aulas/${lesson.id}`];
     for (const viewport of [MOBILE, IPAD, DESKTOP]) {
       await page.setViewportSize(viewport);
       for (const path of screens) {
         await page.goto(path); await settle(page); await expect(page.locator('main h1').first(), path).toBeVisible();
         expect(MONEY_TEXT.exec(await page.locator('body').innerText())?.[0] ?? null, `${path} em ${viewport.width}`).toBeNull();
-        await expect(page.locator(OWNER_LINKS), path).toHaveCount(0);
+        await expect(page.locator(OWNER_LINKS), path).toHaveCount(0); await expect(page.getByText(/criar aula/i), path).toHaveCount(0);
       }
     }
     // The whole menu, on the phone.
@@ -47,7 +47,7 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
   });
 
   await test.step('pelo endereço direto e pela API também não', async () => {
-    for (const path of ['/admin/pagamentos', '/admin/configuracoes', '/admin/relatorios']) {
+    for (const path of ['/admin/pagamentos', '/admin/configuracoes', '/admin/relatorios', '/admin/aulas/nova']) {
       await page.goto(path); await expect(page.getByRole('heading', { name: 'Acesso não permitido' }), path).toBeVisible(); await expect(page.locator('body')).toContainText('só com os responsáveis pelo Studio');
       await page.getByRole('link', { name: 'Voltar ao painel' }).click(); await expect(page).toHaveURL(/\/admin$/);
     }
@@ -60,6 +60,18 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
     const rules = async () => (await json(await owner.page.request.get('/api/v1/admin/settings'))).data; const before = await rules();
     const change = await page.request.patch('/api/v1/admin/settings', { headers: { ...await actorHeaders(page), 'If-Match': `"${before.version}"` }, data: { policies: { ...before.policies, adminOnBehalf: { mode: 'restricted', allowed: false } } } });
     expect(change.status()).toBe(403); expect(await rules()).toEqual(before);
+  });
+
+  await test.step('não cria aula, nem uma nem em série, mas edita e cancela as que existem', async () => {
+    const start = daysFromNow(3, 13); const end = new Date(start.getTime() + 45 * 60000); const base = { title: 'TEST aula que não pode nascer', instructorId: state.instructorId, timezone: 'America/Sao_Paulo', capacity: 1, bikeMode: 'none', bikeIds: [state.bikeIds[1]], status: 'published' }; const day = start.toISOString().slice(0, 10);
+    const bodies = [['sessions', { ...base, startsAt: start.toISOString(), endsAt: end.toISOString() }], ['session-series', { ...base, startDate: day, startTime: '13:00', endDate: day, endTime: '13:45', untilDate: day }]] as const;
+    const send = async (who: Page, path: string, data: object) => who.request.post(`/api/v1/admin/${path}`, { headers: await actorHeaders(who, { 'Idempotency-Key': crypto.randomUUID() }), data });
+    for (const [path, data] of bodies) expect((await send(page, path, data)).status(), path).toBe(403);
+    const seen = async () => ((await json(await owner.page.request.get(`/api/v1/admin/sessions?from=${start.toISOString()}&to=${new Date(end.getTime() + 60000).toISOString()}`))).data.items as { id: string }[]).length; expect(await seen()).toBe(0);
+    // The very same body works for an owner: what refuses is who asks.
+    const own = (await json(await send(owner.page, 'sessions', bodies[0][1]))).data as { id: string; version: number }; expect(await seen()).toBe(1);
+    await page.goto(`/admin/aulas/${own.id}`); await settle(page); await page.getByRole('button', { name: 'Editar aula' }).click(); const dialog = page.getByRole('dialog'); await dialog.getByLabel('Nome da aula').fill('TEST aula com outro nome'); await dialog.getByRole('button', { name: /^Salvar/ }).click(); await expect(dialog).toHaveCount(0); await expect(page.getByRole('heading', { name: 'TEST aula com outro nome' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancelar aula' }).click(); await dialog.getByRole('button', { name: 'Sim, cancelar a aula' }).click(); await expect(page.getByText('Aula cancelada. As reservas também foram canceladas')).toBeVisible();
   });
 
   await test.step('só existe o painel: sem "Ver como aluno", e todo endereço de aluno volta para ele', async () => {
@@ -75,6 +87,16 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
     const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: /Fechar|Cancelar/ }).first().click();
     const made = await json(await page.request.post('/api/v1/admin/reservations', { headers: { ...await actorHeaders(page), 'Idempotency-Key': crypto.randomUUID() }, data: { studentId, sessionId: lesson.id } })); expect(made.data.outcome).toBe('applied');
     await page.goto(`/admin/aulas/${lesson.id}`); await settle(page); await expect(page.getByRole('main')).toContainText('Aluna Que Pagou');
+  });
+
+  await test.step('só reserva para quem tem plano; sem plano a tela explica, e os donos continuam podendo', async () => {
+    await setBilling(owner.page, { requirePlan: true }); const free = await createSession(owner.page, state, { title: 'TEST aula só com plano', startsAt: daysFromNow(2, 13), capacity: 1, bikeIds: [state.bikeIds[2]] });
+    const waitingId = (await json(await waiting.page.request.get('/api/v1/session'))).data.studentId as string; const dialog = page.getByRole('dialog');
+    const reserve = async (student: string) => { await page.goto(`/admin/aulas/${free.id}`); await settle(page); await page.getByRole('button', { name: 'Reservar para aluno' }).click(); await expect(dialog.getByText('Só dá para reservar para quem tem plano válido ou aulas restantes.')).toBeVisible(); await dialog.getByLabel('Qual aluno?').selectOption(student); await dialog.getByRole('button', { name: 'Confirmar reserva para aluno' }).click(); await expect(dialog).toHaveCount(0); };
+    await reserve(waitingId); const refusal = page.getByText('Nada foi reservado: este aluno não tem plano válido nem aulas restantes para esta aula.'); await expect(refusal).toBeVisible(); await expect(refusal).toBeInViewport(); await expect(page.getByRole('heading', { name: 'Alunos (0)' })).toBeVisible(); expect(MONEY_TEXT.exec(await page.locator('body').innerText())?.[0] ?? null).toBeNull();
+    await reserve(studentId); await expect(page.getByRole('heading', { name: 'Alunos (1)' })).toBeVisible(); await expect(refusal).toHaveCount(0);
+    const other = await createSession(owner.page, state, { title: 'TEST aula do dono', startsAt: daysFromNow(2, 15), capacity: 1, bikeIds: [state.bikeIds[2]] }); await owner.page.goto(`/admin/aulas/${other.id}`); await settle(owner.page); await owner.page.getByRole('button', { name: 'Reservar para aluno' }).click(); const own = owner.page.getByRole('dialog'); await expect(own.getByText('Só dá para reservar para quem')).toHaveCount(0); await own.getByLabel('Qual aluno?').selectOption(waitingId); await own.getByRole('button', { name: 'Confirmar reserva para aluno' }).click(); await expect(owner.page.getByRole('heading', { name: 'Alunos (1)' })).toBeVisible();
+    await setBilling(owner.page, { requirePlan: false });
   });
 
   await test.step('aluno com pacote dividido: o professor não vê com quem nem quantas aulas; aulas recebidas não abrem a área do aluno para ele', async () => {
@@ -104,6 +126,7 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
     await seen(owner.page, '/admin', /Pagamentos/); await seen(owner.page, '/admin/configuracoes', /Quando o aluno pode reservar/); await seen(owner.page, '/admin/relatorios', /Receita/);
     const [file] = await Promise.all([owner.page.waitForEvent('download'), owner.page.getByRole('button', { name: 'Exportar reservas' }).click()]); expect(file.suggestedFilename()).toMatch(/^studio-reservations-/);
     await seen(owner.page, `/admin/alunos/${studentId}`, /389,90/); await seen(owner.page, '/admin/pagamentos', /Aluno Devendo/);
+    await owner.page.goto('/admin/agenda'); await owner.page.getByRole('link', { name: 'Criar aula' }).click(); await expect(owner.page.getByRole('dialog', { name: 'Criar aula' })).toBeVisible();
     await owner.page.goto('/admin'); await owner.page.getByRole('link', { name: 'Ver como aluno' }).first().click(); await expect(owner.page).toHaveURL(/\/aluno$/); await expect(owner.page.getByRole('link', { name: 'Painel', exact: true })).toBeVisible();
   });
   expect(teacher.issues).toEqual([]);

@@ -1,7 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { OperationObservation, OperationResult, SessionIdentity } from '@/contracts';
-import { errorMessage, RequestError } from '@/lib/ui/api';
+import { behalfMessage, errorMessage, RequestError } from '@/lib/ui/api';
 import { INTENT_STORAGE, intentRequest, operationMessage, type Intent } from '@/lib/ui/intent';
 import { closeIntentScope, invalidateIntentScopes, loadScopedIntents, openIntentScope, ownsIntentScope, updateScopedIntents, type IntentScope } from '@/lib/ui/intent-store';
 import type { SessionDTO } from '@/contracts';
@@ -48,7 +48,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
     // After "Verificar situação" (observation) the message stays: the booking may have
     // been cancelled meanwhile, and the student must be told.
     if (result.outcome !== 'rejected' && intent.action === 'reserve' && !observation) { setNotice(null); revalidateStudio(); return; }
-    setNotice(result.outcome === 'rejected' ? { message: errorMessage(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true, contact: result.error?.code === 'CANCELLATION_WINDOW' } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
+    setNotice(result.outcome === 'rejected' ? { message: (intent.action.startsWith('admin.') ? behalfMessage : errorMessage)(new RequestError(result.error?.code ?? 'OPERATION_REJECTED', 409)), danger: true, contact: result.error?.code === 'CANCELLATION_WINDOW' } : { message: operationMessage(result, observation?.state === 'observed' ? observation.currentResource : undefined)! });
     revalidateStudio();
   }, [persist]);
   const send = useCallback(async (intent: Intent, lease = scope.current, first = false) => {
@@ -63,7 +63,7 @@ export function OperationsProvider({ identity, children }: { identity: SessionId
         setNotice({ message: errorMessage(error), danger: true }); return;
       }
       if (error instanceof RequestError && error.operation) resolve(lease, intent, error.operation);
-      else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: errorMessage(error), danger: true, contact: error.code === 'CANCELLATION_WINDOW' }); revalidateStudio(); }
+      else if (error instanceof RequestError && !error.ambiguous && error.status !== 401 && error.code !== 'IDEMPOTENCY_CONFLICT') { if (persist(lease, items => items.filter(item => item.key !== intent.key)) === null) return; setNotice({ message: (intent.action.startsWith('admin.') ? behalfMessage : errorMessage)(error), danger: true, contact: error.code === 'CANCELLATION_WINDOW' }); revalidateStudio(); }
       else setNotice({ message: 'A conexão falhou e ainda não sabemos se deu certo. Toque em “Verificar situação” antes de tentar de novo.', danger: true });
     } finally { if (scope.current === lease && ownsIntentScope(lease)) { active.current = false; setBusy(null); } }
   }, [persist, resolve, privateApi]);

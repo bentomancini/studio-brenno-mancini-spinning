@@ -101,6 +101,40 @@ describe('what a teacher does', () => {
     expect(await call(teacher, 'public.studio_asaas_settings(null,null)', [])).toHaveProperty('cardMaxInstallments');
   });
 
+  test('books only for a student with a valid plan or classes left (202612300001); the owners book for anybody', async () => {
+    const NEEDS = 'supabase/migrations/202612300001_teacher_needs_plan.sql'; const refused = { outcome: 'rejected', error: { code: 'PLAN_REQUIRED' } };
+    const plans = (await billing(owner, 'admin.read')).plans as Json[]; const idOf = (name: string) => plans.find(plan => plan.name === name)!.id as string;
+    const give = (who: Actor, name: string) => manual(owner, 'admin.payments.create', null, { studentId: who.studentId, planId: idOf(name), method: 'courtesy' });
+    const instructor = await db.command(owner, 'admin.instructors.create', { name: 'TEST Prof do plano' }); const bike = await db.command(owner, 'admin.bikes.create', { label: 'P-2' }); let hours = 72;
+    const lesson = async (startsAt = new Date(Date.now() + (hours += 2) * 3600000)) => (await db.command(owner, 'admin.sessions.create', { title: 'TEST aula com plano', instructorId: instructor.id, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 1800000).toISOString(), timezone: 'America/Sao_Paulo', capacity: 1, bikeMode: 'none', bikeIds: [bike.id], status: 'published' })).id as string;
+    const book = (who: Actor, sessionId: string, by = teacher) => db.command(by, 'admin.reserve', { sessionId, studentId: who.studentId }, null, randomUUID());
+    const nobody = await db.actor('student', { full_name: 'TEST Sem Plano' }); const single = await db.actor('student', { full_name: 'TEST Avulsa' }); const monthly = await db.actor('student', { full_name: 'TEST Mensal' });
+    // While the Studio does not ask for a plan, nothing changes.
+    expect((await book(nobody, await lesson())).outcome).toBe('applied');
+    await db.rows('update app_private.billing_settings set require_plan=true');
+    try {
+      const empty = await lesson(); expect(await book(nobody, empty)).toMatchObject(refused); expect((await db.read(owner, 'admin.reservations', null, { sessionId: empty })).items).toEqual([]);
+      expect((await book(nobody, empty, owner)).outcome).toBe('applied');
+      // One class: the first booking spends it, the second is refused, and cancelling gives it back.
+      await give(single, 'Aula avulsa'); const first = await book(single, await lesson()); expect(first.outcome).toBe('applied'); expect(((await billing(single, 'me.read')).membership as Json).credits).toBe(0);
+      const second = await lesson(); expect(await book(single, second)).toMatchObject(refused);
+      expect((await db.command(teacher, 'admin.cancel', {}, (first.reference as Json).reservationId as string, randomUUID())).outcome).toBe('applied'); expect((await book(single, second)).outcome).toBe('applied');
+      // An expired plan is no plan.
+      const late = await db.actor('student', { full_name: 'TEST Vencido' }); const old = await give(late, 'Mensal ilimitado'); await db.rows("update app_private.plan_payments set starts_at=now()-interval '40 days', expires_at=now()-interval '1 day' where id=$1", [old.id]); expect(await book(late, await lesson())).toMatchObject(refused);
+      // The monthly plan: any day, also today, when the student can no longer book.
+      await give(monthly, 'Mensal ilimitado'); expect((await book(monthly, await lesson())).outcome).toBe('applied');
+      const soon = new Date(Date.now() + 1200000); const day = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+      if (day(soon) === day(new Date())) { const today = await lesson(soon); expect(await db.command(monthly, 'reserve', { sessionId: today }, null, randomUUID())).toMatchObject({ outcome: 'rejected', error: { code: 'PLAN_PREVIOUS_DAY' } }); expect((await book(monthly, today)).outcome).toBe('applied'); }
+      // Classes received from somebody count, one by one.
+      const family = await db.actor('student', { full_name: 'TEST Familia' }); const pack = await give(monthly, 'Pacote de 20 aulas'); const email = (await db.rows<{ email: string }>('select email from auth.users where id=$1', [family.userId]))[0].email;
+      expect(await book(family, await lesson())).toMatchObject(refused);
+      await call(monthly, "public.studio_credits('share',$1::jsonb,$2,$3)", [JSON.stringify({ paymentId: pack.id, email, credits: 1 }), randomUUID(), monthly.userId]);
+      expect((await book(family, await lesson())).outcome).toBe('applied'); expect(await book(family, await lesson())).toMatchObject(refused);
+      // Running the file again changes nothing.
+      await db.dba(async c => { await c.query(readFileSync(NEEDS, 'utf8')); await c.query(readFileSync(NEEDS, 'utf8')); }); expect(await book(nobody, await lesson())).toMatchObject(refused); expect((await book(nobody, await lesson(), owner)).outcome).toBe('applied');
+    } finally { await db.rows('update app_private.billing_settings set require_plan=false'); }
+  });
+
   test('nobody calls the new functions nor reads the list from outside', async () => {
     for (const role of ['anon', 'authenticated', 'service_role'] as const) for (const sql of ['select * from app_private.staff_admins', `select app_private.staff_admin('x')`, `select app_private.sees_finance('${teacher.userId}')`, 'select app_private.finance_actor()'])
       await expect(db.as(role === 'authenticated' ? teacher : null, c => c.query(sql), role), `${role}: ${sql}`).rejects.toMatchObject({ code: '42501' });

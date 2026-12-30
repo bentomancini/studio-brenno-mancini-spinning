@@ -95,7 +95,7 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Webhook Asaas | POST `/api/webhooks/asaas` (fora de `/api/v1`), header `asaas-access-token` = `ASAAS_WEBHOOK_TOKEN`; 200 para todo evento entendido ou ignorado, 401 token errado, 503 se não gravou |
 | Bicicletas | CRUD `/admin/bikes[/:id]`; `{label}`, restore opcional. PATCH `/admin/bikes/:id` com `{unavailable:boolean}` + `If-Match` marca/libera a bike para reserva (`studio_bike_availability`) |
 | Aulas | CRUD `/admin/sessions[/:id]`; `{title,instructorId,startsAt,endsAt,timezone,capacity,bikeMode,bikeIds,status?}`; PATCH parcial |
-| Séries semanais | POST `/admin/session-series` com `Idempotency-Key`; somente criação materializada, finita e atômica; edição/cancelamento continuam por ocorrência em `/admin/sessions/:id` |
+| Séries semanais | POST `/admin/session-series` com `Idempotency-Key`; somente criação materializada, finita e atômica; edição/cancelamento continuam por ocorrência em `/admin/sessions/:id`. Criar aula ou série: só Bento e Brenno (403 para o professor) |
 | Reservas | GET/POST `/admin/reservations`; GET `/admin/reservations/:id`; POST `/admin/reservations/:id/cancel`; criação exige `{studentId,sessionId,bikeId?}` e chave; on-behalf exige política explícita |
 | Presenças | GET `/admin/attendance?sessionId=...`; PUT/DELETE `/admin/reservations/:id/attendance` + versão da reserva; marcar `{status:present|absent}`, DELETE volta a unmarked |
 | Políticas | GET/PATCH `/admin/settings`, PATCH `{policies:{...objeto completo...}}` + versão. Só Bento e Brenno (403 para o professor) |
