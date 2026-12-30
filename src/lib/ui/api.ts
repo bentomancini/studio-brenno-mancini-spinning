@@ -89,6 +89,11 @@ const messages: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: 'Já existe um pedido em andamento para esta aula. Toque em “Verificar situação” antes de tentar outro.',
 };
 export function errorMessage(error: unknown) { return error instanceof RequestError ? messages[error.code] ?? (error.status >= 500 || error.status === 0 ? 'O app não respondeu. Confira sua internet e tente de novo em alguns minutos.' : 'Não deu certo. Atualize a página e tente de novo.') : 'Não deu certo. Tente de novo.'; }
-/** The same refusal, for who books in the name of a student: only a teacher gets it (the owners book for anybody). */
-export function behalfMessage(error: unknown) { return error instanceof RequestError && error.code === 'PLAN_REQUIRED' ? 'Nada foi reservado: este aluno não tem plano válido nem aulas restantes para esta aula. Fale com os responsáveis pelo Studio.' : errorMessage(error); }
+// The same refusals, said to who books in the name of a student (PLAN_REQUIRED: only a teacher, the owners book for anybody).
+const behalf: Record<string, string> = {
+  PLAN_REQUIRED: 'Nada foi reservado: este aluno não tem plano válido nem aulas restantes para esta aula. Fale com os responsáveis pelo Studio.',
+  ALREADY_RESERVED: 'Este aluno já tem reserva nesta aula.',
+  RESERVATION_LIMIT: 'Nada foi reservado: este aluno já tem o máximo de reservas ao mesmo tempo. Cancele uma ou espere a próxima aula dele passar.',
+};
+export function behalfMessage(error: unknown) { return (error instanceof RequestError && behalf[error.code]) || errorMessage(error); }
 export function reasonMessage(code: string | null) { return code ? messages[code] ?? 'A reserva não está disponível para esta aula.' : ''; }
