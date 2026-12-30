@@ -40,5 +40,6 @@ export const notificationTopics = [
   { kind: 'waitlist_spot', label: 'Vaga aberta na lista de espera', emailOptional: false },
   { kind: 'class_message', label: 'Recados do Studio sobre a sua aula', emailOptional: false },
   { kind: 'classes_received', label: 'Aulas recebidas de outra pessoa', emailOptional: false },
+  { kind: 'session_moved', label: 'Mudança de horário de uma aula reservada', emailOptional: false },
 ] as const;
 export type NotificationTopicKind = typeof notificationTopics[number]['kind'];

@@ -2,9 +2,9 @@ import 'server-only';
 import { emailHtml, escapeHtml, type EmailTone } from '@/lib/email/layout';
 
 /** Kinds buildMessage can write; sent to claim so the database hands out nothing else. */
-export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received'] as const;
-/** Unknown to a database without 202612290003, which would then refuse the whole claim (dispatcher.ts). */
-export const NEWEST_KIND: NotificationKind = 'classes_received';
+export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved'] as const;
+/** Unknown to a database without 202612300002, which would then refuse the whole claim (dispatcher.ts). */
+export const NEWEST_KIND: NotificationKind = 'session_moved';
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export type ClaimedSession = { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
 /** Present for payment_confirmed/plan_expiring/classes_received (there, the pack of who sent). method exists after 202612110001 (null before). */
@@ -20,6 +20,8 @@ export type ClaimedItem = {
   message?: { text: string } | null;
   /** classes_received: who sent the classes (first name and initial) and how many. */
   received?: { from: string; credits: number } | null;
+  /** session_moved: when the class was, as far as the student knows. */
+  movedFrom?: string | null;
   push: { endpoint: string; p256dh: string; auth: string }[];
 };
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
@@ -143,6 +145,18 @@ export function buildMessage(item: ClaimedItem, origin: string, now = new Date()
     const paragraphs = [body, 'Se quiser, escolha outro horário na agenda.'];
     return build(origin, greeting, paragraphs, button, `Aula cancelada: ${s.title} (${when})`, { title: 'Aula cancelada', body, url }, undefined,
       { title: 'Aula cancelada', eyebrow: 'Sua aula', tone: 'danger', facts: classFacts(s, when, item.bikeLabel) });
+  }
+  if (item.kind === 'session_moved') {
+    if (!item.movedFrom) throw new Error('moved notice without the old time');
+    const before = dateTimeLabel(item.movedFrom, s.timezone); const when = dateTimeLabel(s.startsAt, s.timezone);
+    const body = `Sua aula ${s.title} mudou de horário: era ${before} e agora é ${when}. Sua reserva continua valendo.`;
+    // The deadline follows the new time: moved to very soon, only the Studio can take the reservation off.
+    const giveUp = s.cancelUntil && Date.parse(s.cancelUntil) <= now.getTime() ? 'Se não puder ir nesse horário, fale com o Studio pelo WhatsApp.'
+      : `Se não puder ir nesse horário, cancele pelo app${s.cancelUntil ? ` até ${dateTimeLabel(s.cancelUntil, s.timezone)}` : ''}.`;
+    const url = `/aluno/aulas/${s.id}`;
+    return build(origin, greeting, [body, giveUp], { label: 'Ver aula', url: `${origin}${url}` }, `Mudou o horário: ${s.title} (${when})`,
+      { title: 'Mudou o horário da sua aula', body: `${body} ${giveUp}`, url }, undefined,
+      { title: 'Mudou o horário', eyebrow: 'Sua aula', tone: 'warning', facts: classFacts(s, when, item.bikeLabel) });
   }
   if (item.kind !== 'class_reminder') throw new Error('unknown notice kind');
   const when = relativeLabel(s.startsAt, s.timezone, now);

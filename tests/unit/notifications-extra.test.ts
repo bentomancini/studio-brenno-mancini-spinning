@@ -127,16 +127,33 @@ describe('classes received from another student', () => {
     expect(one.subject).toBe('<b>Zé</b> enviou 1 aula para você'); expect(one.html).not.toContain('<b>Zé</b>');
     expect(() => buildMessage(item({ kind: 'classes_received', payment: theirs }), origin, now)).toThrow();
   });
-  test('a database without 202612290003 refuses the new kind: the other notices keep leaving', async () => {
+});
+
+describe('class moved to another time', () => {
+  const moved = { kind: 'session_moved' as const, session: { ...session, startsAt: '2026-12-15T21:15:00Z', cancelUntil: '2026-12-15T20:15:00Z' }, movedFrom: '2026-12-14T20:15:00Z' };
+  test('says when it was, when it is now, that the booking stands and until when to give up', () => {
+    const message = buildMessage(item({ ...moved, bikeLabel: '07' }), origin, now);
+    expect(message.subject).toBe('Mudou o horário: Spin <b>&</b> Co (ter 15/12, 18:15)');
+    expect(message.push).toEqual({ title: 'Mudou o horário da sua aula', url: `/aluno/aulas/${classId}`,
+      body: 'Sua aula Spin <b>&</b> Co mudou de horário: era seg 14/12, 17:15 e agora é ter 15/12, 18:15. Sua reserva continua valendo. Se não puder ir nesse horário, cancele pelo app até ter 15/12, 17:15.' });
+    expect(message.text).toContain(`${origin}/aluno/aulas/${classId}`); expect(message.html).not.toContain('<b>&</b>'); expect(message.html).toContain('Ver aula');
+  });
+  test('moved to so soon that the app no longer cancels: talk to the Studio; no deadline set: no time shown', () => {
+    const soon = buildMessage(item({ ...moved, session: { ...moved.session, startsAt: '2026-12-12T19:40:00Z', cancelUntil: '2026-12-12T18:40:00Z' } }), origin, now).push.body;
+    expect(soon).toContain('fale com o Studio pelo WhatsApp'); expect(soon).not.toContain('cancele pelo app');
+    expect(buildMessage(item({ ...moved, session: { ...moved.session, cancelUntil: null } }), origin, now).push.body).toMatch(/cancele pelo app\.$/);
+    expect(() => buildMessage(item({ ...moved, movedFrom: null }), origin, now)).toThrow();
+  });
+  test('a database without 202612300002 refuses the new kind: the other notices keep leaving', async () => {
     const asked: string[][] = [];
     const rpc = vi.fn<DispatchRpc>(async (_name, args) => {
       if (args.p_action === 'ack') return { data: { acked: 1 }, error: null };
       const { kinds } = args.p_body as { kinds: string[] }; asked.push(kinds);
-      if (kinds.includes('classes_received')) return { data: null, error: { code: 'PT422', message: 'INVALID_INPUT' } };
+      if (kinds.includes('session_moved')) return { data: null, error: { code: 'PT422', message: 'INVALID_INPUT' } };
       return { data: { items: asked.length === 2 ? [item({ kind: 'payment_confirmed', payment: pack, push: [] })] : [] }, error: null };
     });
     expect(await runDispatch({ rpc, origin, budgetMs: 20000 })).toMatchObject({ claimed: 1 });
-    expect(asked[1]).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message']);
+    expect(asked[1]).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received']);
     // Any other failure is still a failure.
     await expect(runDispatch({ rpc: async () => ({ data: null, error: { code: '57014' } }), origin, budgetMs: 20000 })).rejects.toThrow('dispatch claim failed');
   });
@@ -147,5 +164,5 @@ test('contracts: class message text is trimmed and limited; every notice kind is
   expect(classMessageInput.safeParse({ text: '   oi  ' }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'a'.repeat(501) }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'Olá turma', extra: true }).success).toBe(false);
-  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received']);
+  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved']);
 });

@@ -116,8 +116,8 @@ describe('5. a class that changed time gets a new reminder', () => {
     const startsAt = new Date(Date.now() + day).toISOString();
     await db.command(admin, 'admin.sessions.update', { startsAt, endsAt: new Date(Date.parse(startsAt) + hour).toISOString() }, s.id as string, null, current.version as number);
     expect(await mine()).toHaveLength(0);
-    // Time passes (same row, no reschedule): only the clock is simulated.
-    await db.dba(async c => { await c.query('alter table app_private.class_sessions disable trigger studio_reminder_on_reschedule'); await c.query("update app_private.class_sessions set starts_at=now()+interval '1 hour', ends_at=now()+interval '2 hours' where id=$1", [s.id]); await c.query('alter table app_private.class_sessions enable trigger studio_reminder_on_reschedule'); });
+    // Time passes (same row, no reschedule): only the clock is simulated, and the notice of the new time is a day old.
+    await db.dba(async c => { await c.query('alter table app_private.class_sessions disable trigger studio_reminder_on_reschedule'); await c.query('alter table app_private.class_sessions disable trigger studio_enqueue_session_moved'); await c.query("update app_private.notification_outbox set created_at=created_at-interval '1 day' where session_id=$1 and kind='session_moved'", [s.id]); await c.query("update app_private.class_sessions set starts_at=now()+interval '1 hour', ends_at=now()+interval '2 hours' where id=$1", [s.id]); await c.query('alter table app_private.class_sessions enable trigger studio_reminder_on_reschedule'); await c.query('alter table app_private.class_sessions enable trigger studio_enqueue_session_moved'); });
     expect(await mine()).toHaveLength(1);
   });
 });

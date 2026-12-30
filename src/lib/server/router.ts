@@ -310,8 +310,8 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
           : await command(`admin.${resource}.archive`, await emptyBody(request), id(path[2]), version(request));
         // A cancelled class queued notices in the same transaction: send them now (best effort).
         if (resource === 'sessions' && result.sessionStatus === 'cancelled') await dispatchSoon();
-        // More capacity in a full class may have queued waitlist notices.
-        else if (resource === 'sessions' && method === 'PATCH' && result.sessionStatus === 'published' && Number(result.availability) > 0) await dispatchSoon();
+        // A new time (who has a reservation) or more capacity (the waitlist) may have queued notices.
+        else if (resource === 'sessions' && method === 'PATCH' && result.sessionStatus === 'published') await dispatchSoon();
         return result;
       }
     }

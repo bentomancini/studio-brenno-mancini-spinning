@@ -47,7 +47,7 @@ test('profile: e-mail reminder switch and push subscription reach the server', a
     const section = s.page.locator('#notificacoes');
     await expect(section.getByRole('heading', { name: 'Notificações' })).toBeVisible();
     await expect(section.getByRole('listitem').filter({ hasText: 'Lembrete 2 horas antes de cada aula reservada' })).toBeVisible();
-    await expect(section.getByText('Aula cancelada, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.')).toBeVisible();
+    await expect(section.getByText('Aula cancelada, mudança de horário, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.')).toBeVisible();
 
     // E-mail reminders: PATCH and persisted.
     const toggle = section.getByRole('switch', { name: 'Lembretes por e-mail (2h antes da aula e plano vencendo)' });

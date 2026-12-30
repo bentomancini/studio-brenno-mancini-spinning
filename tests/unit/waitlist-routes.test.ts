@@ -115,13 +115,17 @@ test('a cancelled reservation dispatches waitlist notices at once; a rejected on
   expect(dispatched()).toBe(true);
 });
 
-test('a class edit that leaves free spots dispatches (more capacity may open the waitlist)', async () => {
+test('editing a published class dispatches (a new time tells who booked, more capacity the waitlist); a draft does not', async () => {
   role = 'admin';
   reply = () => ({ data: { id: classId, sessionStatus: 'published', availability: 1, version: 3 }, error: null });
   expect((await api(`admin/sessions/${classId}`, 'PATCH', { capacity: 6 }, { 'if-match': '"2"' })).status).toBe(200);
   expect(dispatched()).toBe(true);
   fakes.admin.rpc.mockClear();
-  reply = () => ({ data: { id: classId, sessionStatus: 'published', availability: 0, version: 3 }, error: null });
+  reply = () => ({ data: { id: classId, sessionStatus: 'published', availability: 0, version: 3 }, error: null }); // full: only who booked is told
+  expect((await api(`admin/sessions/${classId}`, 'PATCH', { startsAt: '2027-01-04T10:15:00Z', endsAt: '2027-01-04T11:00:00Z' }, { 'if-match': '"2"' })).status).toBe(200);
+  expect(dispatched()).toBe(true);
+  fakes.admin.rpc.mockClear();
+  reply = () => ({ data: { id: classId, sessionStatus: 'draft', availability: 5, version: 3 }, error: null });
   expect((await api(`admin/sessions/${classId}`, 'PATCH', { title: 'Spin' }, { 'if-match': '"2"' })).status).toBe(200);
   expect(dispatched()).toBe(false);
 });

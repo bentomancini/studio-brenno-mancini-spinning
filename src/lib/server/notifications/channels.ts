@@ -71,7 +71,7 @@ export async function sendPush(item: ClaimedItem, message: Message, config: Push
     if (!pushEndpointPattern.test(device.endpoint)) { goneEndpoints.push(device.endpoint); return; }
     try {
       await send({ endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } }, payload,
-        { vapidDetails: config, TTL: ttl, timeout: 5000, urgency: item.kind === 'session_cancelled' || item.kind === 'waitlist_spot' ? 'high' : 'normal' });
+        { vapidDetails: config, TTL: ttl, timeout: 5000, urgency: ['session_cancelled', 'session_moved', 'waitlist_spot'].includes(item.kind) ? 'high' : 'normal' });
       okEndpoints.push(device.endpoint);
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;

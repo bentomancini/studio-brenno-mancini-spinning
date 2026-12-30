@@ -44,6 +44,35 @@ test('avisos na hora: recado, vaga na lista de espera e aula cancelada', async (
   } finally { for (const person of [admin, gabi, hugo]) { expect(person.issues).toEqual([]); await person.close(); } }
 });
 
+test('o Studio muda o horário da aula: quem reservou é avisado, com o horário antigo e o novo', async ({ browser }) => {
+  test.setTimeout(150000);
+  const state = await harnessState(); const admin = await signedIn(browser, 'admin');
+  const lara = await newStudent(browser, 'Lara Horario', MOBILE); const nina = await newStudent(browser, 'Nina Espera', MOBILE);
+  const label = (iso: string) => { const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', ...options }).format(new Date(iso)); return `${part({ day: '2-digit', month: '2-digit' })}, ${part({ hour: '2-digit', minute: '2-digit' })}`; };
+  const local = (iso: string) => new Date(Date.parse(iso) - 3 * 3600000).toISOString().slice(0, 16); // São Paulo, as the form shows
+  try {
+    await addPhone(lara.page); await addPhone(nina.page); await admin.page.goto('/admin'); await setPolicies(admin.page, OPEN_POLICIES);
+    const day = daysFromNow(4, 10); const before = day.toISOString(); const after = new Date(day.getTime() + 75 * 60000).toISOString();
+    const session = await createSession(admin.page, state, { title: 'TEST Aula que muda', startsAt: day, capacity: 1 });
+    await json(await reserveApi(lara.page, session.id)); await nina.page.goto(`/aluno/aulas/${session.id}`); await nina.page.getByRole('button', { name: 'Entrar na lista de espera' }).click(); await expect(nina.page.getByText('Pronto! Você entrou na lista de espera.')).toBeVisible();
+
+    // Another field changes: nothing is promised and nothing leaves.
+    await admin.page.goto(`/admin/aulas/${session.id}`); const pushes = (await providers()).push; const dialog = admin.page.getByRole('dialog'); const promise = dialog.getByText('O aluno que já reservou vai ser avisado do novo horário');
+    await admin.page.getByRole('button', { name: 'Editar aula' }).click(); await dialog.getByLabel('Nome da aula').fill('TEST Aula mudada'); await expect(promise).toBeHidden(); await dialog.getByRole('button', { name: 'Salvar aula' }).click(); await expect(dialog).toBeHidden();
+    await expect(admin.page.getByRole('heading', { name: 'TEST Aula mudada', level: 1 })).toBeVisible(); await expect(admin.page.getByText('Horário mudado.')).toBeHidden(); expect(await mailsTo(lara.email, 'session_moved')).toHaveLength(0);
+
+    // The time changes: the screen says so before and after saving.
+    await admin.page.getByRole('button', { name: 'Editar aula' }).click(); await dialog.getByLabel('Início').fill(local(after)); await dialog.getByLabel('Fim').fill(local(new Date(Date.parse(after) + 45 * 60000).toISOString())); await expect(promise).toBeVisible();
+    await dialog.getByRole('button', { name: 'Salvar aula' }).click(); await expect(admin.page.getByText('Horário mudado. O aluno que já reservou foi avisado por e-mail e no celular (quem ativou).')).toBeVisible();
+    const mail = await mailTo(lara.email, 'session_moved'); expect(mail.subject).toContain('Mudou o horário: TEST Aula mudada'); expect(mail.text).toContain(label(before)); expect(mail.text).toContain(label(after)); expect(mail.text).toContain('Sua reserva continua valendo.');
+    expect((await providers()).push).toBe(pushes + 1); expect(await mailsTo(nina.email, 'session_moved')).toHaveLength(0);
+    // The 5-minute job does not repeat it, and the link opens the class at the new time, still booked.
+    expect((await runCron()).status).toBe(200); expect(await mailsTo(lara.email, 'session_moved')).toHaveLength(1);
+    await lara.page.goto(mail.link!); await expect(lara.page.getByText('Sua reserva está confirmada.')).toBeVisible(); await expect(lara.page.locator('main').getByText(new RegExp(`· ${label(after).slice(-5)}–`))).toBeVisible();
+    await lara.page.goto('/aluno/perfil'); await expect(lara.page.getByText('Mudança de horário de uma aula sua')).toBeVisible();
+  } finally { for (const person of [admin, lara, nina]) { expect(person.issues).toEqual([]); await person.close(); } }
+});
+
 test('avisos automáticos: lembrete 2 horas antes e plano vencendo, uma vez só, e respeitando quem desligou', async ({ browser }) => {
   test.setTimeout(150000);
   const state = await harnessState(); const admin = await signedIn(browser, 'admin');

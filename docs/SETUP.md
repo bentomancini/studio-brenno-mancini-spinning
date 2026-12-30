@@ -151,6 +151,7 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202612290002_teacher_admin.sql` | Professor com acesso de admin e **sem nada de dinheiro**: pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita só para Bento e Brenno (`app_private.sees_finance`). Rode depois da `202612290001`; se rodar aquela de novo, rode esta em seguida. |
 | `202612290003_shared_classes.sql` | Dividir as aulas do pacote de 20 com outra pessoa que tenha conta (`plans.shareable`, `credit_gifts`, `studio_credits`), com aviso por e-mail e no celular para quem recebe (`classes_received`). Quem já tem um pacote de 20 também pode dividir. Rode depois da `202612290002`; antes ou depois do deploy (até lá a opção não aparece) |
 | `202612300001_teacher_needs_plan.sql` | O professor só reserva para aluno com plano válido ou aulas restantes. Bento e Brenno continuam reservando para qualquer aluno. Rode depois da `202612290003`; se rodar aquela de novo, rode esta em seguida. Antes ou depois do deploy. |
+| `202612300002_class_moved_notice.sql` | O Studio mudou o dia ou o horário de uma aula: quem já reservou é avisado por e-mail e no celular (`session_moved`). Rode depois da `202612290003`; se rodar aquela de novo, rode esta em seguida. Antes ou depois do deploy (sem ela os outros avisos continuam saindo e este não). |
 
 ### Pix automático (Asaas)
 

@@ -97,6 +97,7 @@ export function NotificationSettings() {
     <p className="muted">O Studio avisa você sobre:</p>
     <ul className={styles.notifyList}>
       <li>Aula sua cancelada pelo Studio</li>
+      <li>Mudança de horário de uma aula sua</li>
       <li>Lembrete 2 horas antes de cada aula reservada</li>
       <li>Pagamento confirmado e plano liberado</li>
       <li>Plano perto de vencer</li>
@@ -108,7 +109,7 @@ export function NotificationSettings() {
       <h3>E-mail</h3>
       {prefs.error !== undefined && !prefs.data ? <ErrorState error={prefs.error} retry={prefs.reload} /> : emailOn === null ? <Loading /> :
         <label className="switch-label"><input type="checkbox" role="switch" checked={emailOn} disabled={!!busy} onChange={event => void toggleEmail(event.target.checked)} />Lembretes por e-mail (2h antes da aula e plano vencendo)</label>}
-      <p className="hint">Aula cancelada, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.</p>
+      <p className="hint">Aula cancelada, mudança de horário, pagamento confirmado, vaga na lista de espera e recados do Studio sempre chegam por e-mail.</p>
     </div></>}
     {error !== undefined && <ErrorState error={error} />}
     {message && <Notice tone="success">{message}</Notice>}
@@ -157,7 +158,7 @@ export function PushGate() {
       ? <p>Para receber os avisos do Studio no iPhone ou iPad, adicione o app à Tela de Início: toque em Compartilhar → “Adicionar à Tela de Início”, abra pelo ícone e ative as notificações.</p>
       : state === 'denied'
         ? <p>As notificações estão bloqueadas neste navegador. Para receber os avisos, libere nas configurações do navegador.</p>
-        : <><p>O Studio usa as notificações para avisar você de aula cancelada, lembrete 2h antes da aula, pagamento confirmado, plano vencendo e vaga na lista de espera.</p><p className="hint">Você pode desativar quando quiser em Perfil → Notificações.</p></>}
+        : <><p>O Studio usa as notificações para avisar você de aula cancelada, mudança de horário, lembrete 2h antes da aula, pagamento confirmado, plano vencendo e vaga na lista de espera.</p><p className="hint">Você pode desativar quando quiser em Perfil → Notificações.</p></>}
     {note && <Notice>{note}</Notice>}
     {error !== undefined && <ErrorState error={error} />}
     <div className="actions">
