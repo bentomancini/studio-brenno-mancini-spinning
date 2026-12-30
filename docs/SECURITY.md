@@ -53,7 +53,7 @@ Revogar sessão/conta comprometida usando guard/procedimento de operador, girar 
 - Uma aula nunca vale duas vezes: enviar, pegar de volta e reservar travam o cadastro de quem age, e a reserva confere o saldo de novo depois de gravar o uso. Se as aulas voltaram para o dono naquele instante, a reserva é recusada.
 - A resposta diz se um e-mail tem conta. Por isso só funciona para quem tem um pacote de 20 pago e no prazo, com limite de 6 tentativas por minuto por conta e 30 por endereço de internet.
 - O aviso para quem recebe mostra quem enviou e quantas aulas, sem saldo nem nome do pacote, e sai no máximo 10 vezes por pacote em 24 horas. o primeiro nome e a inicial do sobrenome (`short_name`), e isso está na Política de Privacidade.
-- Testes: `tests/integration/shared-classes.test.ts`, `tests/unit/shared-classes-routes.test.ts` e `tests/browser/full-shared.spec.ts`.
+- Testes: `tests/integration/shared-classes.test.ts`, `tests/unit/shared-classes-routes.test.ts`, `tests/browser/full-shared.spec.ts` e `full-shared-more.spec.ts`.
 
 ## Quem vê dinheiro (29/12/2026)
 

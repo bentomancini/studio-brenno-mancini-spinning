@@ -30,13 +30,12 @@ export function ReceivedClasses({ shared }: { shared: MembershipDTO['shared'] })
 
 /** Student who bought a pack that can be shared: send classes and take them back. */
 export function ShareClasses({ billing, reload }: { billing: StudentBillingDTO; reload: () => void }) {
-  const [sharing, setSharing] = useState<PaymentDTO | null>(null); const [taking, setTaking] = useState<SharedClassesDTO | null>(null); const [success, setSuccess] = useState('');
+  const [sharing, setSharing] = useState(false); const [taking, setTaking] = useState<SharedClassesDTO | null>(null); const [success, setSuccess] = useState('');
   const packs = billing.payments.filter(item => item.shareable && item.status === 'paid' && Date.parse(item.expiresAt!) > Date.now()).sort((a, b) => a.expiresAt!.localeCompare(b.expiresAt!));
   const given = billing.membership.shared?.given ?? [];
   if (!packs.length) return null;
-  // The pack that ends first is used first, as in the bookings.
-  const pack = packs.find(item => (item.creditsLeft ?? 0) > 0);
-  const done = (message: string) => { setSharing(null); setTaking(null); setSuccess(message); reload(); revalidateStudio(); };
+  const some = packs.some(item => (item.creditsLeft ?? 0) > 0);
+  const done = (message: string) => { setSharing(false); setTaking(null); setSuccess(message); reload(); revalidateStudio(); };
   return <section style={{ marginTop: 36 }} aria-labelledby="share-title">
     <div className={product.sectionHeading}><h2 id="share-title">Dividir com a família</h2></div>
     <p className="muted">Envie aulas do seu {packs[0].planName} para outra pessoa. Ela precisa ter a própria conta aqui no site e reserva sozinha.</p>
@@ -45,15 +44,17 @@ export function ShareClasses({ billing, reload }: { billing: StudentBillingDTO; 
       <div><h3>{item.studentName}</h3><p>{classes(item.credits)} · {item.left === 0 ? 'todas usadas ou reservadas' : item.left === item.credits ? 'nenhuma usada ainda' : `${item.left} para usar`} · até {dateOnly(item.expiresAt)}</p></div>
       {item.left > 0 && <div className="actions"><Button className="quiet" aria-label={`Pegar de volta as aulas de ${item.studentName}`} onClick={() => { setSuccess(''); setTaking(item); }}>Pegar de volta</Button></div>}
     </article>)}</div>}
-    <div className="actions" style={{ marginTop: 16 }}><Button className="secondary" disabled={!pack} onClick={() => { setSuccess(''); setSharing(pack!); }}><Icon name="user" />Enviar aulas</Button></div>
-    {!pack && <p className="hint">Você não tem mais aulas para enviar.</p>}
-    {sharing && <ShareDialog pack={sharing} onClose={() => setSharing(null)} onDone={done} />}
-    {taking && <TakeBackDialog item={taking} onClose={() => setTaking(null)} onDone={done} />}
+    <div className="actions" style={{ marginTop: 16 }}><Button className="secondary" disabled={!some} onClick={() => { setSuccess(''); setSharing(true); }}><Icon name="user" />Enviar aulas</Button></div>
+    {!some && <p className="hint">Você não tem mais aulas para enviar.</p>}
+    {sharing && <ShareDialog packs={packs} onClose={() => setSharing(false)} onDone={done} />}
+    {taking && <TakeBackDialog item={given.find(item => item.id === taking.id) ?? taking} onClose={() => setTaking(null)} onDone={done} />}
   </section>;
 }
 
-function ShareDialog({ pack, onClose, onDone }: { pack: PaymentDTO; onClose: () => void; onDone: (message: string) => void }) {
-  const privateApi = usePrivateApi(); const left = pack.creditsLeft ?? 0;
+function ShareDialog({ packs, onClose, onDone }: { packs: PaymentDTO[]; onClose: () => void; onDone: (message: string) => void }) {
+  // The pack that ends first is offered first, as in the bookings. Its balance is always the latest one: it may change with this window open.
+  const privateApi = usePrivateApi(); const [chosen, setChosen] = useState(() => (packs.find(item => (item.creditsLeft ?? 0) > 0) ?? packs[0]).id);
+  const options = packs.filter(item => (item.creditsLeft ?? 0) > 0 || item.id === chosen); const several = options.length > 1; const pack = options.find(item => item.id === chosen) ?? packs[0]; const left = pack.creditsLeft ?? 0;
   const [email, setEmail] = useState(''); const [amount, setAmount] = useState('1'); const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>();
   // Sending the same thing again after an uncertain answer does not send the classes twice.
@@ -63,7 +64,7 @@ function ShareDialog({ pack, onClose, onDone }: { pack: PaymentDTO; onClose: () 
     event.preventDefault(); if (busy) return;
     const parsed = creditsShare.safeParse({ paymentId: pack.id, email: email.trim(), credits: Number(amount) }); const failures: Record<string, string> = {};
     if (!parsed.success) for (const issue of parsed.error.issues) failures[String(issue.path[0])] = issue.path[0] === 'email' ? 'Digite o e-mail da pessoa, por exemplo maria@gmail.com.' : 'Escreva quantas aulas quer enviar.';
-    if (!failures.credits && Number(amount) > left) failures.credits = `Você tem ${classes(left)} para enviar.`;
+    if (!failures.credits && Number(amount) > left) failures.credits = `${several ? 'Este pacote' : 'Você'} tem ${classes(left)} para enviar.`;
     setErrors(failures); if (!parsed.success || failures.credits) { focusInvalid(event.currentTarget); return; }
     setBusy(true); setError(undefined);
     try {
@@ -74,7 +75,8 @@ function ShareDialog({ pack, onClose, onDone }: { pack: PaymentDTO; onClose: () 
   const noAccount = error instanceof RequestError && error.code === 'RECIPIENT_NOT_FOUND';
   const invitation = `https://wa.me/?text=${encodeURIComponent(`Oi! Quero enviar aulas de spinning do Sprint Club Holambra para você. Crie sua conta neste link e me avise: ${typeof window === 'undefined' ? '' : window.location.origin}/cadastro`)}`;
   return <Modal title="Enviar aulas" onClose={onClose} busy={busy}><form className="form-stack" onSubmit={submit} noValidate>
-    <p>Você tem <strong>{classes(left)}</strong> para enviar, para usar até {dateOnly(pack.expiresAt!)}.</p>
+    {several ? <div className="field"><label htmlFor="share-pack">De qual pacote</label><select id="share-pack" value={pack.id} onChange={event => change('credits', () => setChosen(event.target.value))}>{options.map(item => <option key={item.id} value={item.id}>{classes(item.creditsLeft ?? 0)}, até {dateOnly(item.expiresAt!)}</option>)}</select></div>
+      : <p>Você tem <strong>{classes(left)}</strong> para enviar, para usar até {dateOnly(pack.expiresAt!)}.</p>}
     <Field label="E-mail da pessoa" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={254} value={email} onChange={event => change('email', () => setEmail(event.target.value))} error={errors.email} hint="O mesmo e-mail que ela usa para entrar neste site." />
     <Field label="Quantas aulas" type="number" inputMode="numeric" min={1} max={left} step={1} value={amount} onChange={event => change('credits', () => setAmount(event.target.value))} error={errors.credits} hint="O que ela não usar, você pode pegar de volta." />
     {error !== undefined && <ErrorState error={error} />}

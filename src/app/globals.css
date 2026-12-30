@@ -231,6 +231,7 @@ input[type=checkbox], input[type=radio] { width: 20px; height: 20px; accent-colo
 
 .page-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; margin-bottom: 32px; }
 /* Títulos das telas com a fonte condensada da marca (a mesma do "Encontre seu ritmo"). */
+.page-heading > div:first-child { min-width: 0; overflow-wrap: anywhere; } /* A very long name must not push the buttons off the screen. */
 .page-heading h1 { font-family: var(--display); font-size: 44px; line-height: 1; letter-spacing: -0.01em; margin-bottom: 10px; }
 .page-heading p { color: var(--secondary); max-width: 640px; margin-bottom: 0; font-size: 16px; }
 a + .page-heading { margin-top: 24px; }

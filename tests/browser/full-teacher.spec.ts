@@ -3,7 +3,7 @@
 // the reports and the student area. Only the owners do.
 import { test, expect, type Page } from '@playwright/test';
 import { DESKTOP, MOBILE, OPEN_POLICIES, actorHeaders, createSession, daysFromNow, harnessState, json, setBilling, setPolicies, signedIn } from './qa-helpers';
-import { asaasEvent, freshBrowser, mailTo, newStudent, openMailLink, providers, signUp } from './full-helpers';
+import { asaasEvent, freshBrowser, login, mailTo, newStudent, openMailLink, providers, signUp } from './full-helpers';
 import { settle, walk } from './layout-walk';
 
 const TEACHER = { name: 'Professor Teste', email: 'professor-teste@example.invalid', password: 'senha-de-teste-123' }; // Listed by harness.mts.
@@ -75,6 +75,22 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
     const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: /Fechar|Cancelar/ }).first().click();
     const made = await json(await page.request.post('/api/v1/admin/reservations', { headers: { ...await actorHeaders(page), 'Idempotency-Key': crypto.randomUUID() }, data: { studentId, sessionId: lesson.id } })); expect(made.data.outcome).toBe('applied');
     await page.goto(`/admin/aulas/${lesson.id}`); await settle(page); await expect(page.getByRole('main')).toContainText('Aluna Que Pagou');
+  });
+
+  await test.step('aluno com pacote dividido: o professor não vê com quem nem quantas aulas; aulas recebidas não abrem a área do aluno para ele', async () => {
+    const shared = plans.find((item: { name: string }) => item.name === 'Pacote de 20 aulas'); const pack = (await json(await owner.page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(owner.page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId, planId: shared.id, method: 'pix' } }))).data as { id: string };
+    await json(await paid.page.request.post('/api/v1/me/credits/share', { headers: await actorHeaders(paid.page, { 'Idempotency-Key': crypto.randomUUID() }), data: { paymentId: pack.id, email: TEACHER.email, credits: 2 } }));
+    await page.goto(`/admin/alunos/${studentId}`); await settle(page); await expect(page.locator('body')).not.toContainText(/Enviou aulas|com outras pessoas|aulas restantes/); expect(MONEY_TEXT.exec(await page.locator('body').innerText())).toBeNull();
+    await page.goto((await mailTo(TEACHER.email, 'classes_received')).link!); await expect(page).toHaveURL(/\/admin$/); await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
+  });
+
+  await test.step('esqueci a senha: sem a tela de Perfil, é por aqui que o professor troca a senha', async () => {
+    const other = await freshBrowser(browser, MOBILE); await other.page.goto('/recuperar-senha'); await other.page.getByLabel('E-mail', { exact: true }).fill(TEACHER.email); await other.page.getByRole('button', { name: 'Enviar link por e-mail' }).click();
+    await openMailLink(other.page, await mailTo(TEACHER.email, 'recovery')); await other.page.getByLabel('Nova senha', { exact: true }).fill('senha-nova-do-professor'); await other.page.getByRole('textbox', { name: 'Confirme a nova senha' }).fill('senha-nova-do-professor');
+    await other.page.getByRole('button', { name: 'Salvar nova senha' }).click(); await expect(other.page.getByText('Senha atualizada.')).toBeVisible(); await login(other.page, TEACHER.email, 'senha-nova-do-professor'); await expect(other.page).toHaveURL(/\/admin$/); await expect(other.page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
+    expect(other.issues).toEqual([]); await other.close();
+    // The old phone is signed out; the teacher enters again with the new password.
+    await login(page, TEACHER.email, 'senha-nova-do-professor'); await expect(page).toHaveURL(/\/admin$/);
   });
 
   await test.step('as telas que mudaram cabem em todos os tamanhos', async () => {

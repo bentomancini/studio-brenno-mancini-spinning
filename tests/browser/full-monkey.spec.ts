@@ -2,22 +2,26 @@
 // Whatever they do, no screen may break, go blank or answer with an internal error.
 // The number ("sorteio") is in the failure message: MONKEY_SEED repeats a run; MONKEY_STEPS makes it longer.
 import { test, expect, type Page } from '@playwright/test';
-import { DESKTOP, MOBILE, OPEN_POLICIES, SAFARI, actorHeaders, createSession, daysFromNow, forgetLogins, harnessState, json, setBilling, setPolicies, signedIn, type Role } from './qa-helpers';
-import { APP, secrets } from './full-helpers';
+import { DESKTOP, MOBILE, OPEN_POLICIES, SAFARI, actorHeaders, createSession, daysFromNow, forgetLogins, harnessState, json, setBilling, setPolicies, signedIn } from './qa-helpers';
+import { APP, freshBrowser, mailTo, newStudent, openMailLink, secrets, signUp } from './full-helpers';
 
 const seed = Number(process.env.MONKEY_SEED ?? Math.floor(Math.random() * 1e9)); const STEPS = Number(process.env.MONKEY_STEPS ?? 160);
 const IPAD = { width: 820, height: 1180 };
-const SCREENS: Record<Role, string[]> = {
+type Who = 'student' | 'admin' | 'teacher';
+const SCREENS: Record<Who, string[]> = {
   student: ['/aluno', '/aluno/agenda', '/aluno/planos', '/aluno/reservas', '/aluno/historico', '/aluno/perfil', '/regras'],
   admin: ['/admin', '/admin/agenda', '/admin/alunos', '/admin/aulas/nova', '/admin/bicicletas', '/admin/configuracoes', '/admin/instrutores', '/admin/pagamentos', '/admin/presencas', '/admin/relatorios', '/admin/reservas'],
+  // Also what is closed to a teacher: it must answer with a page, never break.
+  teacher: ['/admin', '/admin/agenda', '/admin/alunos', '/admin/aulas/nova', '/admin/bicicletas', '/admin/instrutores', '/admin/presencas', '/admin/reservas', '/admin/pagamentos', '/admin/configuracoes', '/admin/relatorios', '/aluno/planos'],
 };
-const NASTY = ['', ' ', '0', '-1', '999999999999', '1,5', 'R$ 10,00', 'ção ãé 🚴‍♀️🚴', '<img src=x onerror="document.title=\'HACK\'">', "'; drop table students; --", '../../etc/passwd', '%00%0a', 'a'.repeat(3000), '٣٤', 'null', '{{7*7}}', '2026-02-31', 'fulano@', 'x@example.invalid'];
+const TEACHER = { name: 'Professor Acaso', email: 'professor-teste@example.invalid', password: 'senha-de-teste-123' }; // Listed by harness.mts.
+const NASTY = ['', ' ', '0', '-1', '999999999999', '1,5', 'R$ 10,00', 'ção ãé 🚴‍♀️🚴', '<img src=x onerror="document.title=\'HACK\'">', "'; drop table students; --", '../../etc/passwd', '%00%0a', 'a'.repeat(3000), '٣٤', 'null', '{{7*7}}', '2026-02-31', 'fulano@', 'x@example.invalid', 'convidada-acaso@example.invalid'];
 
 // 503 is right only when an outside service is off; the generic code means a failure of ours.
 const OUTSIDE = /PUSH_UNCONFIGURED|PAYMENT_PROVIDER_|INVITATION_PROVIDER_FAILED/;
 function dice(start: number) { let state = start % 4294967296; const next = () => { state = (state * 1664525 + 1013904223) % 4294967296; return state / 4294967296; }; return { next, pick: <T>(list: T[]) => list[Math.floor(next() * list.length)] }; }
 
-async function monkey(page: Page, role: Role, random: ReturnType<typeof dice>, steps: number) {
+async function monkey(page: Page, role: Who, random: ReturnType<typeof dice>, steps: number) {
   const trail: string[] = []; const problems: string[] = []; const note = (text: string) => problems.push(`${text}\n    caminho: ${trail.slice(-8).join(' > ')}`);
   page.on('response', async response => { if (response.status() < 500) return; const text = await response.text().catch(() => ''); if (!OUTSIDE.test(text)) note(`HTTP ${response.status()} ${response.request().method()} ${new URL(response.url()).pathname} ${text.slice(0, 120)}`); });
   // Safari calls a request cancelled by leaving the page an "access control" error.
@@ -72,12 +76,17 @@ async function monkey(page: Page, role: Role, random: ReturnType<typeof dice>, s
   return { problems, trail, lost: false };
 }
 
-for (const [role, name, viewport] of [['student', 'aluno no celular', MOBILE], ['admin', 'admin no iPad', IPAD], ['admin', 'admin no celular', MOBILE], ['admin', 'admin no computador', DESKTOP]] as const) {
+for (const [role, name, viewport] of [['student', 'aluno no celular', MOBILE], ['admin', 'admin no iPad', IPAD], ['admin', 'admin no celular', MOBILE], ['admin', 'admin no computador', DESKTOP], ['teacher', 'professor no celular', MOBILE]] as const) {
   test(`toques e textos ao acaso: ${name}`, async ({ browser }) => {
     test.setTimeout(600000);
     const state = await harnessState(); const admin = await signedIn(browser, 'admin', DESKTOP); await admin.page.goto('/admin'); await setPolicies(admin.page, OPEN_POLICIES); await setBilling(admin.page, { pixKey: 'monkey@example.invalid', pixName: 'Monkey', pixCity: 'Holambra', requirePlan: false });
     await createSession(admin.page, state, { title: `TEST ${name}`.slice(0, 60), startsAt: daysFromNow(2, 6 + viewport.width % 9), capacity: 3 }).catch(() => {}); // The previous round may have changed the bikes.
-    const person = role === 'admin' ? admin : await signedIn(browser, role, viewport); await person.page.setViewportSize(viewport);
+    const enter = async () => { const session = await freshBrowser(browser, viewport); await signUp(session.page, TEACHER); await openMailLink(session.page, await mailTo(TEACHER.email, 'signup')); await expect(session.page).toHaveURL(/\/admin$/); return session; };
+    const person = role === 'admin' ? admin : role === 'teacher' ? await enter() : await signedIn(browser, role, viewport); await person.page.setViewportSize(viewport);
+    if (role === 'student') { // With a pack to share and somebody to receive, so that the taps also find those windows.
+      await (await newStudent(browser, 'Convidada Acaso', MOBILE)).close(); const plans = (await json(await admin.page.request.get('/api/v1/admin/billing'))).data.plans as { id: string; name: string }[];
+      for (let pack = 0; pack < 2; pack++) await json(await admin.page.request.post('/api/v1/admin/payments', { headers: await actorHeaders(admin.page, { 'Idempotency-Key': crypto.randomUUID() }), data: { studentId: state.studentId, planId: plans.find(plan => plan.name === 'Pacote de 20 aulas')!.id, method: 'pix' } }));
+    }
     try {
       const { problems, lost } = await monkey(person.page, role, dice(seed + viewport.width), STEPS);
       expect(problems, `sorteio ${seed}`).toEqual([]); expect(lost).toBe(false);
@@ -95,13 +104,13 @@ test('pedidos malformados em todas as rotas: nunca um erro interno', async ({ br
   if (person.archivedAt) await json(await admin.page.request.patch(`/api/v1/admin/students/${state.studentId}`, { headers: await actorHeaders(admin.page, { 'If-Match': `"${person.version}"` }), data: { restore: true } }));
   const student = await signedIn(browser, 'student', MOBILE); await student.page.goto('/aluno');
   const ID = state.sessionId; const ids = [ID, 'x', '00000000-0000-0000-0000-000000000000', '%27', '..%2f..', '1e999'];
-  const paths = ['me', 'me/billing', 'me/billing/checkout', 'me/billing/asaas', 'me/billing/asaas-pix', 'me/billing/asaas-checkout', 'me/billing/payments/ID/cancel', 'me/reservations', 'me/operations/ID', 'me/export', 'me/terms', 'me/notifications', 'me/notifications/push', 'me/notifications/push/remove',
+  const paths = ['me', 'me/billing', 'me/billing/checkout', 'me/billing/asaas', 'me/billing/asaas-pix', 'me/billing/asaas-checkout', 'me/billing/payments/ID/cancel', 'me/credits/share', 'me/credits/ID/take-back', 'me/reservations', 'me/operations/ID', 'me/export', 'me/terms', 'me/notifications', 'me/notifications/push', 'me/notifications/push/remove',
     'session', 'sessions', 'sessions/ID', 'sessions/ID/bikes', 'sessions/ID/waitlist', 'sessions/ID/waitlist/leave', 'reservations', 'reservations/ID', 'reservations/ID/cancel', 'auth/login', 'auth/signup', 'auth/recovery', 'public/info', 'nada/disso',
     'admin/sessions', 'admin/sessions/ID', 'admin/sessions/ID/waitlist', 'admin/sessions/ID/message', 'admin/session-series', 'admin/students', 'admin/students/ID', 'admin/students/ID/invite', 'admin/students/ID/invite/cancel', 'admin/students/ID/anonymize', 'admin/bikes', 'admin/bikes/ID', 'admin/instructors', 'admin/instructors/ID',
     'admin/reservations', 'admin/reservations/ID', 'admin/reservations/ID/cancel', 'admin/reservations/ID/attendance', 'admin/attendance', 'admin/settings', 'admin/billing', 'admin/billing/installments', 'admin/billing/asaas-pix', 'admin/plans', 'admin/plans/ID', 'admin/memberships',
     'admin/payments', 'admin/payments/ID/confirm', 'admin/payments/ID/reject', 'admin/payments/ID/void', 'admin/payments/reviews', 'admin/payments/reviews/ID/resolve', 'admin/reports/month', 'admin/reports/export'];
   const values: unknown[] = [null, true, -1, 1e308, 0.1, '', 'x', 'a'.repeat(5000), '\u0000', [], [[]], {}, { a: 1 }, ID, '2026-02-31T99:00:00Z', '🚴'];
-  const keys = ['sessionId', 'bikeId', 'planId', 'studentId', 'title', 'startsAt', 'endsAt', 'capacity', 'bikeIds', 'name', 'label', 'priceCents', 'policies', 'version', 'method', 'reason', 'fullName', 'status', 'unavailable', '__proto__', 'constructor'];
+  const keys = ['sessionId', 'bikeId', 'planId', 'studentId', 'title', 'startsAt', 'endsAt', 'capacity', 'bikeIds', 'name', 'label', 'priceCents', 'policies', 'version', 'method', 'reason', 'fullName', 'status', 'unavailable', 'paymentId', 'email', 'credits', '__proto__', 'constructor'];
   const broken: string[] = []; let answered = 0;
   for (const person of [student, admin]) {
     const headers = await actorHeaders(person.page);

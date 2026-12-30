@@ -232,8 +232,39 @@ describe('the notice to who receives', () => {
   });
 });
 
-describe('admin', () => {
-  test('sees who shares with whom, and undoing the pack takes the classes from everybody', async () => {
+describe('several people at the same time', () => {
+  test('two packs: the one that ends first is used first, and each keeps its own people', async () => {
+    const first = await pack(owner); const second = await pack(owner); await db.rows("update app_private.plan_payments set expires_at=now()+interval '10 days' where id=$1", [first.id]);
+    await share(owner, second, relative, 1); await share(owner, first, relative, 1); await book(relative);
+    expect((await member(relative)).shared.received.map(item => [item.credits, item.left])).toEqual([[1, 0], [1, 1]]); // Ordered by the end of the pack.
+    expect(await book(relative, await lesson(12))).toMatchObject({ outcome: 'applied' }); expect(await member(relative)).toMatchObject({ credits: 0 }); expect((await member(owner)).credits).toBe(38);
+  });
+
+  test('two relatives sending to each other, booking and taking back at once: nobody waits forever and the sum is right', async () => {
+    const mine = await pack(owner); const theirs = await pack(relative); await share(owner, mine, relative, 5); await share(relative, theirs, owner, 5);
+    for (let round = 0; round < 12; round++) {
+      const gifts = [(await member(owner)).shared.given[0]?.id, (await member(relative)).shared.given[0]?.id];
+      const results = await Promise.allSettled([share(owner, mine, relative, 1), share(relative, theirs, owner, 1), book(owner), book(relative), takeBack(owner, gifts[0]), takeBack(relative, gifts[1])]);
+      for (const item of results) if (item.status === 'rejected') expect(item.reason, `round ${round}`).toMatchObject({ code: 'PT409' });
+      await share(owner, mine, relative, 1).catch(() => {}); await share(relative, theirs, owner, 1).catch(() => {});
+    }
+    const booked = (await db.rows<{ n: number }>("select count(*)::int n from app_private.reservations where student_id=any($1) and status='confirmed'", [[owner.studentId, relative.studentId]]))[0].n;
+    const uses = (await db.rows<{ n: number }>('select count(*)::int n from app_private.credit_uses u join app_private.reservations r on r.id=u.reservation_id where r.student_id=any($1)', [[owner.studentId, relative.studentId]]))[0].n;
+    expect(uses).toBe(booked); expect((await member(owner)).credits + (await member(relative)).credits).toBe(40 - booked); expect(booked).toBeGreaterThan(12);
+  });
+
+  test('ten bookings at once with three received classes: three are accepted', async () => {
+    const payment = await pack(owner); await share(owner, payment, relative, 3); const sessions: string[] = []; for (let i = 0; i < 10; i++) sessions.push(await lesson());
+    const results = await Promise.all(sessions.map(session => book(relative, session))); expect(results.filter(item => item.outcome === 'applied')).toHaveLength(3); expect(await member(relative)).toMatchObject({ credits: 0 });
+  });
+
+  test('the Studio archives who received: the classes can be taken back, and coming back does not create any', async () => {
+    const payment = await pack(owner); await share(owner, payment, relative, 2); const file = await db.read(admin, 'admin.students', relative.studentId); await db.command(admin, 'admin.students.archive', {}, relative.studentId, null, file.version as number);
+    const gift = (await member(owner)).shared.given[0]; expect(gift).toMatchObject({ studentName: 'Maria S.', left: 2 }); expect(await takeBack(owner, gift.id)).toMatchObject({ credits: 2 }); expect((await member(owner)).credits).toBe(20);
+  });
+});
+
+describe('admin', () => {  test('sees who shares with whom, and undoing the pack takes the classes from everybody', async () => {
     const payment = await pack(owner); await share(owner, payment, relative, 2); const booked = await book(relative);
     const list = await billing(admin, 'admin.memberships') as unknown as { studentId: string; membership: Member }[]; const row = (actor: Actor) => list.find(item => item.studentId === actor.studentId)!.membership;
     expect(row(owner).shared.given).toMatchObject([{ studentName: 'Maria S.', credits: 2, left: 1 }]); expect(row(relative)).toMatchObject({ status: 'active', credits: 1 });
