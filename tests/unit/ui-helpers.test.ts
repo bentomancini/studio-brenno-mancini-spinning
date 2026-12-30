@@ -54,7 +54,7 @@ describe('official Studio contact', () => {
   test('WhatsApp and Instagram use the confirmed handles; e-mail and address stay hidden', () => {
     expect(studioWhatsappLink()).toBe('https://wa.me/5519998381528');
     expect(studioWhatsappLink('Olá! Paguei o Pix SBM123 do plano Pacote de 5 aulas.')).toBe('https://wa.me/5519998381528?text=Ol%C3%A1!%20Paguei%20o%20Pix%20SBM123%20do%20plano%20Pacote%20de%205%20aulas.');
-    expect(studioInfo.instagrams.map(instagramLink)).toEqual(['https://instagram.com/brennomancini', 'https://instagram.com/sprintclubholambra']);
+    expect(studioInfo.instagrams.map(instagramLink)).toEqual(['https://instagram.com/sprintclubholambra']);
     expect(studioInfo.whatsappDisplay).toBe('(19) 99838-1528');
     expect(studioInfo.email).toBeNull(); expect(studioInfo.address).toBeNull();
   });

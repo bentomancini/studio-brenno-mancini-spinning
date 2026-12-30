@@ -58,28 +58,31 @@ export type PaymentReviewDTO = { id: string; outcome: 'paid_twice' | 'amount_mis
   reference: string; paymentStatus: PaymentStatus; planName: string; studentId: string; studentName: string; receivedAt: string };
 export type PaymentReviewsDTO = { items: PaymentReviewDTO[] };
 
-export type MonthReportDTO = {
-  month: string; // YYYY-MM, America/Sao_Paulo
+export type MonthReportDTO = ClassReportDTO & {
   revenueCents: number; // paid payments registered/confirmed in the month (voided ones excluded)
   revenueByMethod: Record<PaymentMethod, number>;
   paymentsCount: number; courtesyCount: number;
+  expiringNext7Days: { studentId: string; studentName: string; phone: string | null; planName: string; expiresAt: string; creditsLeft: number | null }[];
+};
+/** What every administrator gets. MonthReportDTO is only for who sees payments. */
+export type ClassReportDTO = {
+  month: string; // YYYY-MM, America/Sao_Paulo
   activeStudents: number; // booked a class of the month or had a plan valid during the month
   newStudents: number; // students created in the month
   classesHeld: number; // published/completed classes of the month that already ended
   reservationsConfirmed: number; // confirmed reservations in published/completed classes of the month
   attendancePresent: number; attendanceAbsent: number;
   occupancyPct: number; // 0..100 (1 decimal), average over classesHeld
-  expiringNext7Days: { studentId: string; studentName: string; phone: string | null; planName: string; expiresAt: string; creditsLeft: number | null }[];
 };
 
 export type PublicInfoDTO = {
-  studio: { name: string; city: 'Holambra-SP'; whatsapp: string; instagram: string; studioInstagram: string };
+  studio: { name: string; city: 'Holambra-SP'; whatsapp: string; instagram: string };
   policies: { bookingMinNoticeMinutes: number | null; bookingMaxAdvanceMinutes: number | null; cancellationMinNoticeMinutes: number | null; maxActiveReservations: number | null; requirePlan: boolean };
   plans: { id: string; name: string; description: string | null; kind: PlanKind; classCredits: number | null; durationDays: number; priceCents: number; promoPriceCents: number | null }[];
   nextClasses: { id: string; startsAt: string; endsAt: string; timezone: string; title: string; instructorName: string; capacity: number; available: number }[];
 };
 // Public contact of the Studio (same values as src/lib/ui/studio-info.ts).
-export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini', studioInstagram: 'sprintclubholambra' };
+export const PUBLIC_STUDIO: PublicInfoDTO['studio'] = { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'sprintclubholambra' };
 
 // GET /me (extra fields) and POST /me/terms.
 export type TermsDTO = { termsVersion: string | null; termsAcceptedAt: string | null };

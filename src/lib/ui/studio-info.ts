@@ -10,8 +10,8 @@ export const studioInfo: {
   // Digits only with country code, used in wa.me links.
   whatsapp: '5519998381528',
   whatsappDisplay: '(19) 99838-1528',
-  // Handles without @: Brenno's profile and the Studio's.
-  instagrams: ['brennomancini', 'sprintclubholambra'],
+  // Handles without @: only the Studio's (owner's decision, 29/12/2026).
+  instagrams: ['sprintclubholambra'],
   email: null,
   address: null,
 };

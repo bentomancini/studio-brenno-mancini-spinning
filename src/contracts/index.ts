@@ -115,7 +115,7 @@ export type AdminBillingDTO = { billing: { pixKey: string | null; pixName: strin
 export type AdminPaymentDTO = PaymentDTO & { studentName: string };
 export type StudentMembershipDTO = { studentId: string; fullName: string; archivedAt: string | null; /** Never paid: still has the first-purchase discount. */ firstPurchase?: boolean; membership: MembershipDTO };
 
-export type SessionIdentity = { userId: string; role: 'student' | 'admin'; studentId: string | null };
+export type SessionIdentity = { userId: string; role: 'student' | 'admin'; studentId: string | null; /** Admin who sees payments and revenue. Missing = does not. */ finance?: boolean };
 export type ReservationDTO = { id: string; sessionId: string; studentId: string; bikeId: string | null; bikeLabel: string | null; status: 'confirmed' | 'cancelled'; createdAt: string; cancelledAt: string | null; version: number; attendance: 'unmarked' | 'present' | 'absent' };
 export type SessionDTO = { id: string; title: string; instructor: { id: string; name: string }; startsAt: string; endsAt: string; timezone: string; durationMinutes: number; sessionStatus: 'draft' | 'published' | 'cancelled' | 'completed'; capacity: number; availability: number; bikeMode: 'none' | 'required'; cancelUntil: string | null; myReservation: ReservationDTO | null; allowedActions: { reserve: boolean; reasonCode: string | null }; asOf: string; version: number };
 export type SessionSeriesCreateDTO = { id: string; occurrenceCount: number; firstStartsAt: string; lastStartsAt: string };

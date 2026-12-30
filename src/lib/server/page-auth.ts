@@ -8,7 +8,7 @@ import { cookieName } from './supabase';
 import { rpc } from './rpc';
 import { termsOf } from './privacy';
 import { ApiError } from './errors';
-import { isAllowedAdminEmail } from './admins';
+import { isAllowedAdminEmail, seesFinanceEmail } from './admins';
 import { loginHref, safeReturnTo } from '@/lib/ui/navigation';
 
 // Proxy refreshes HttpOnly cookies. RSC is deliberately read-only; no cookie writes
@@ -56,5 +56,5 @@ export async function pageIdentity(admin: boolean, path: string): Promise<Sessio
   if (identity.userId !== data.user.id) redirect(loginHref(path));
   const isAllowedAdmin = isAllowedAdminEmail(data.user.email, config.APP_ENV);
   if (admin && (identity.role !== 'admin' || !isAllowedAdmin)) throw new ApiError(403, 'FORBIDDEN');
-  return identity;
+  return { ...identity, finance: identity.role === 'admin' && seesFinanceEmail(data.user.email, config.APP_ENV) };
 }

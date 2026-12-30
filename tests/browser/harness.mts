@@ -4,7 +4,7 @@
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { TestPostgres, type Actor } from '../helpers/postgres';
 import { startProviders } from './harness-providers.mjs';
 
@@ -22,6 +22,8 @@ for (const [email, role, name] of [['student-ui@example.invalid', 'student', 'TE
   accounts.set(email, { actor, password: 'test-browser-password-123', name });
 }
 const admin = accounts.get('admin-ui@example.invalid')!.actor;
+// Whoever signs up with this e-mail is a teacher: administrator without payments (full-teacher.spec.ts).
+await db.rows('insert into app_private.staff_admins(email_hash) values($1)', [createHash('sha256').update('professor-teste@example.invalid').digest('hex')]);
 const settings = await db.read(admin, 'admin.settings');
 const testPolicies = { bookingWindow: { mode: 'unrestricted' }, cancellation: { mode: 'unrestricted' }, eligibility: { mode: 'unrestricted' }, adminOnBehalf: { mode: 'unrestricted' } };
 await command(admin, 'admin.settings.update', { policies: testPolicies }, null, null, settings.version as number);

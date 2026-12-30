@@ -46,3 +46,13 @@ Isso não torna JWT criptograficamente revogado em todos os produtos Supabase: S
 ## Resposta a incidente / recuperação
 
 Revogar sessão/conta comprometida usando guard/procedimento de operador, girar credenciais do ambiente se necessário, preservar audit trail e requestIds sem coletar dados excessivos. Service-role comprometida tem poder no Auth do provedor: girar chave no projeto, revisar convites/grants, logs e configuração; não resolver expondo uma chave nova no frontend. Restauração envolve Auth + domínio, conforme DATABASE.md. A política de eliminação de dados deve ser definida com responsáveis legais/privacidade; esta documentação não certifica conformidade.
+
+## Quem vê dinheiro (29/12/2026)
+
+- **Bento e Brenno** veem tudo. **Professor** é admin de aulas, reservas, presenças, alunos, professores, bikes, políticas e relatório de aulas, sem pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita.
+- A regra que vale é a do banco: `app_private.finance_actor()` em `studio_billing` (ações `admin.*`), `studio_payments_admin`, `studio_payment_reviews`, `studio_asaas_settings` (mudar) e `studio_reports` (exportar pagamentos). O relatório do mês sai sem os campos de dinheiro. O servidor recusa as mesmas rotas (403) e as telas nem fazem o pedido.
+- É uma lista de quem **pode** ver: um admin novo começa sem ver dinheiro.
+- O e-mail do professor não fica no repositório, que é público: só o sha256 do e-mail em minúsculas, em `app_private.staff_admins` e em `src/lib/server/admins.ts` (as duas listas precisam ser iguais; há teste). A conta vem do cadastro normal, com confirmação de e-mail.
+- Para tirar o acesso na hora: `delete from app_private.staff_admins where email_hash = '…';`. A conta perde o painel no pedido seguinte.
+- O professor pode reservar para um aluno sem plano ativo, como os outros admins.
+- Testes: `tests/integration/teacher-admin.test.ts` e `tests/browser/full-teacher.spec.ts`.

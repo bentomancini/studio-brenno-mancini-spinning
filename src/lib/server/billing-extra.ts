@@ -23,7 +23,7 @@ export async function extraRpc<T = Record<string, unknown>>(client: SupabaseClie
 }
 
 export const NOT_HANDLED = Symbol('not-handled');
-export type RouteContext = { request: Request; path: string[]; method: string; client: SupabaseClient; boundActor: string | null };
+export type RouteContext = { request: Request; path: string[]; method: string; client: SupabaseClient; boundActor: string | null; finance: boolean };
 
 export function strictQuery<T extends z.ZodType>(request: Request, schema: T): z.output<T> {
   const values: Record<string, string> = {};
@@ -36,9 +36,15 @@ export function strictQuery<T extends z.ZodType>(request: Request, schema: T): z
   return parsed.data;
 }
 
+/** The month as a teacher sees it: classes and students, nothing about money (the database already leaves it out). */
+export function withoutFinance(report: C.MonthReportDTO): C.ClassReportDTO {
+  const { month, activeStudents, newStudents, classesHeld, reservationsConfirmed, attendancePresent, attendanceAbsent, occupancyPct } = report;
+  return { month, activeStudents, newStudents, classesHeld, reservationsConfirmed, attendancePresent, attendanceAbsent, occupancyPct };
+}
+
 // POST /admin/payments, POST /admin/payments/:id/void, GET /admin/payments/reviews,
 // POST /admin/payments/reviews/:eventId/resolve, GET /admin/reports/month.
-export async function billingExtraRoute({ request, path, method, client, boundActor }: RouteContext): Promise<unknown> {
+export async function billingExtraRoute({ request, path, method, client, boundActor, finance }: RouteContext): Promise<unknown> {
   if (path[0] !== 'admin') return NOT_HANDLED;
   const payments = (action: string, input: unknown, id: string | null, key: string | null, v: number | null) =>
     extraRpc<C.ManualPaymentResultDTO>(client, 'studio_payments_admin', { p_action: action, p_id: id, p_body: input, p_key: key, p_version: v, p_expected_actor: boundActor });
@@ -65,7 +71,8 @@ export async function billingExtraRoute({ request, path, method, client, boundAc
     }
   }
   if (path[1] === 'reports' && path.length === 3 && path[2] === 'month' && method === 'GET') {
-    return extraRpc<C.MonthReportDTO>(client, 'studio_reports', { p_action: 'month', p_body: strictQuery(request, C.reportMonthQuery) });
+    const report = await extraRpc<C.MonthReportDTO>(client, 'studio_reports', { p_action: 'month', p_body: strictQuery(request, C.reportMonthQuery) });
+    return finance ? report : withoutFinance(report);
   }
   return NOT_HANDLED;
 }
@@ -115,8 +122,9 @@ export function reservationsCsv(items: ReservationRow[]) {
 // GET /admin/reports/export?kind=payments|reservations&from=YYYY-MM-DD&to=YYYY-MM-DD
 export function reportExportResponse(request: Request) {
   return download(request, async () => {
-    const { client } = await authenticated(true);
+    const { client, identity } = await authenticated(true);
     const query = strictQuery(request, C.reportExportQuery);
+    if (query.kind === 'payments' && !identity.finance) throw new ApiError(403, 'FORBIDDEN');
     const result = await extraRpc<{ items: unknown[] }>(client, 'studio_reports', { p_action: `export.${query.kind}`, p_body: { from: query.from, to: query.to } });
     const csv = query.kind === 'payments' ? paymentsCsv(result.items as PaymentRow[]) : reservationsCsv(result.items as ReservationRow[]);
     return { body: csv, contentType: 'text/csv; charset=utf-8', filename: `studio-${query.kind}-${query.from}-${query.to}.csv` };

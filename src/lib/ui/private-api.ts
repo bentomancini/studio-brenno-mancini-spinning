@@ -45,7 +45,7 @@ export function createPrivateApi(identity: SessionIdentity, transport: typeof ap
     try { return await transport<T>(path, { ...options, expectedActor: actor }); }
     catch (error) { if (error instanceof RequestError && error.code === 'ACTOR_CHANGED') changed(); throw error; }
   }
-  return Object.freeze({ actor, request, verify, pause, suspend, changed, assertVerified,
+  return Object.freeze({ actor, /** Sees payments, plans and revenue (the server checks it again). */ finance: identity.finance === true, request, verify, pause, suspend, changed, assertVerified,
     getStatus: () => status,
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
     // StrictMode may reconnect effects on the same React instance. No request

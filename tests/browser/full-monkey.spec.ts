@@ -58,9 +58,11 @@ async function monkey(page: Page, role: Role, random: ReturnType<typeof dice>, s
     if (!page.url().startsWith('http://127.0.0.1')) { note(`saiu do site: ${page.url()}`); await open(SCREENS[role][0]); continue; }
     // The public pages have an "Entrar" link: fine, as long as the person is still signed in.
     if (/\/(entrar|cadastro|recuperar-senha)/.test(page.url())) { await open(SCREENS[role][0]); if (page.url().includes('/entrar')) { note('perdeu a sessão'); return { problems, trail, lost: true }; } continue; }
+    const blocked = () => page.url().startsWith('chrome-error:'); // Left for a payment page, which is not opened here.
     if (step % 5 === 4) {
       const healthy = async () => page.evaluate(() => { const text = document.body?.innerText.trim() ?? ''; return { empty: text.length < 20, crash: /application error|internal server error|unhandled|this page could not/i.test(text), leak: /\bundefined\b|\bNaN\b|\[object Object\]|Invalid Date/.exec(text)?.[0] ?? null, hacked: document.title === 'HACK', main: !!document.querySelector('main')?.textContent?.trim() }; }).catch(() => null);
-      let state = await healthy(); for (let wait = 0; wait < 20 && (!state || state.empty || !state.main); wait++) { await page.waitForTimeout(250); state = await healthy(); }
+      let state = await healthy(); for (let wait = 0; wait < 20 && !blocked() && (!state || state.empty || !state.main); wait++) { await page.waitForTimeout(250); state = await healthy(); }
+      if (blocked()) { await open(SCREENS[role][0]); continue; }
       if (!state || state.empty || !state.main) note(`tela em branco em ${page.url()}`);
       if (state?.crash) note(`tela de erro em ${page.url()}`);
       if (state?.leak) note(`texto quebrado "${state.leak}" em ${page.url()}`);

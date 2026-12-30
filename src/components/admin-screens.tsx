@@ -20,13 +20,16 @@ import styles from './product.module.css';
 import { ClassTools } from './class-tools';
 
 const quickActions = [['/admin/presencas', 'Marcar presenças', 'check'], ['/admin/aulas/nova', 'Criar aula', 'calendar'], ['/admin/alunos', 'Ver alunos', 'user'], ['/admin/pagamentos', 'Ver pagamentos', 'card']] as const;
+// A teacher does not see payments: the last shortcut becomes the bookings.
+const teacherActions = [...quickActions.slice(0, 3), ['/admin/reservas', 'Ver reservas', 'ticket']] as const;
 export function AdminHome() {
+  const { finance } = usePrivateApi();
   // From two hours ago, so a class in progress still shows as "next".
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   useEffect(() => { const now = Date.now(); setRange({ from: new Date(now - 2 * 3600000).toISOString(), to: new Date(now + 30 * 86400000).toISOString() }); }, []);
   const upcoming = useResource<PageResult<SessionDTO>>(range ? `admin/sessions?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}` : null);
-  const pending = useResource<PageResult<AdminPaymentDTO>>('admin/payments?status=pending&limit=100');
-  const autoPix = useResource<AsaasConfigDTO>('me/billing/asaas').data?.pixAuto ?? false;
+  const pending = useResource<PageResult<AdminPaymentDTO>>(finance ? 'admin/payments?status=pending&limit=100' : null);
+  const autoPix = useResource<AsaasConfigDTO>(finance ? 'me/billing/asaas' : null).data?.pixAuto ?? false;
   const settings = useResource<Settings>('admin/settings');
   const [reserve, setReserve] = useState(false);
   const students = useResource<Student[]>(reserve ? 'admin/students' : null, allPages); const bookable = useAdminSessionRange(reserve);
@@ -36,7 +39,7 @@ export function AdminHome() {
   const later = classes.filter(session => session !== next).slice(0, 5);
   const pendingCount = pending.data?.items.length ?? 0;
   // Everything appears together: a late notice would push the shortcuts away from the finger.
-  const ready = useSettled(upcoming, pending, settings);
+  const ready = useSettled(upcoming, settings, ...(finance ? [pending] : []));
   if (!ready) return <><PageHeading title="Início" description="Sua próxima aula e o que precisa de você." /><SkeletonScreen /></>;
   return <><PageHeading title="Início" description="Sua próxima aula e o que precisa de você." />
     {pendingCount > 0 && <Link href="/admin/pagamentos" className={styles.attentionCard}><span className={styles.attentionIcon} aria-hidden="true"><Icon name="card" size={24} /></span><span>{autoPix ? <><strong>{pendingCount} {pendingCount === 1 ? 'pedido aguardando' : 'pedidos aguardando'} pagamento</strong><span>O plano é liberado sozinho quando o aluno paga.</span></> : <><strong>{pendingCount} Pix aguardando confirmação</strong><span>Confira no extrato e libere o plano dos alunos.</span></>}</span><span className={styles.attentionCta}>Conferir<Icon name="arrow" /></span></Link>}
@@ -50,7 +53,7 @@ export function AdminHome() {
         <div className="actions"><Link href={`/admin/aulas/${next.id}`} className="button" prefetch={true}><Icon name="check" />Ver alunos e presença</Link>{next.sessionStatus === 'published' && <Button className="secondary" onClick={() => setReserve(true)}>Reservar para aluno</Button>}</div>
       </> : <Empty title="Nenhuma aula nos próximos 30 dias." href="/admin/aulas/nova" action="Criar aula">Crie uma aula ou uma série semanal para os alunos reservarem.</Empty>}
     </section>
-    <nav className={styles.quickActions} aria-label="Atalhos">{quickActions.map(([href, label, icon]) => <Link key={href} href={href} prefetch={true}><Icon name={icon} size={26} />{label}</Link>)}</nav>
+    <nav className={styles.quickActions} aria-label="Atalhos">{(finance ? quickActions : teacherActions).map(([href, label, icon]) => <Link key={href} href={href} prefetch={true}><Icon name={icon} size={26} />{label}</Link>)}</nav>
     {later.length > 0 && <section style={{ marginTop: 32 }}><div className={styles.sectionHeading}><h2>Próximas aulas</h2><Link href="/admin/agenda">Agenda completa<Icon name="arrow" /></Link></div><div className={styles.catalogRows}>{later.map(session => <article key={session.id} className={`${styles.catalogRow} ${styles.catalogRowInline}`}><div><h2>{shortDateTime(session.startsAt, session.timezone)} · {session.title}</h2><p>{session.instructor.name} · {session.sessionStatus === 'published' ? `${session.capacity - session.availability} de ${session.capacity} vagas ocupadas` : statusLabels[session.sessionStatus]}</p></div><div className="actions"><Link className="button secondary" href={`/admin/aulas/${session.id}`}>Ver aula</Link></div></article>)}</div></section>}
     {reserve && next && <AdminReserveDialog sessions={bookable.data ?? classes} students={students.data ?? []} initialSession={next.id} loading={students.loading} error={students.error} onClose={() => setReserve(false)} />}
   </>;
@@ -68,8 +71,8 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
   const toolbar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => { const early = toolbar.current?.querySelector('input')?.value; if (early) setSearch(early); }, []);
   const resource = useResource<PageResult<CatalogItem>>(`admin/${kind}?limit=20&offset=${offset}${term ? `&q=${encodeURIComponent(term)}` : ''}`);
-  const memberships = useResource<StudentMembershipDTO[]>(kind === 'students' ? 'admin/memberships' : null);
-  const ready = useSettled(...(kind === 'students' ? [memberships] : []));
+  const memberships = useResource<StudentMembershipDTO[]>(kind === 'students' && privateApi.finance ? 'admin/memberships' : null);
+  const ready = useSettled(...(kind === 'students' && privateApi.finance ? [memberships] : []));
   const waiting = resource.error === undefined && (!resource.data || !ready);
   const membershipOf = (id: string) => memberships.data?.find(row => row.studentId === id)?.membership;
   const [editor, setEditor] = useState<CatalogItem | 'new' | null>(null); const [action, setAction] = useState<{ item: CatalogItem; type: 'archive' | 'restore' | 'invite' | 'uninvite' | 'unavailable' | 'available' } | null>(null);
@@ -87,7 +90,7 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
   }
   const items = resource.data?.items ?? [];
   return <>
-    <PageHeading title={config.title} description={kind === 'students' ? 'Toque no nome para ver o plano, os pagamentos e as aulas do aluno.' : kind === 'instructors' ? 'Quem dá as aulas. O nome aparece para os alunos.' : 'O número é o que o aluno vê quando escolhe a bike.'}>
+    <PageHeading title={config.title} description={kind === 'students' ? privateApi.finance ? 'Toque no nome para ver o plano, os pagamentos e as aulas do aluno.' : 'Toque no nome para ver os dados e as aulas do aluno.' : kind === 'instructors' ? 'Quem dá as aulas. O nome aparece para os alunos.' : 'O número é o que o aluno vê quando escolhe a bike.'}>
       <Button onClick={() => { setError(undefined); setEditor('new'); }}>Adicionar {config.single}</Button>
     </PageHeading>
     {success && <Notice tone="success">{success}</Notice>}

@@ -28,6 +28,8 @@ async function emptyBody(request: Request) { return request.body ? body(request,
 function id(value: string) { return C.uuid.parse(value); }
 function key(request: Request) { return C.operationKey.parse(request.headers.get('idempotency-key') ?? ''); }
 
+const FINANCE = new Set(['billing', 'plans', 'memberships', 'payments']);
+
 async function authRoute(request: Request, action: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED');
   if (action === 'signup') {
@@ -88,13 +90,15 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
   }
   const admin = path[0] === 'admin';
   const { client, identity, user } = await authenticated(admin);
+  // Money is only for the owners; a teacher is an administrator of everything else.
+  if (admin && FINANCE.has(path[1]) && !identity.finance) throw new ApiError(403, 'FORBIDDEN');
   const privateMutation = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) && ['me', 'reservations', 'admin'].includes(path[0]);
   // Check the form/intent owner before parsing its body, consuming a key, or external effects.
   const boundActor = privateMutation ? expectedActor(request, identity.userId) : null;
   const read = (resource: string, resourceId: string | null = null, query: unknown = {}) => rpc(client, 'studio_read', { p_resource: resource, p_id: resourceId, p_query: query });
   const command = (action: string, input: unknown, resourceId: string | null = null, v: number | null = null) => rpc(client, 'studio_command', { p_action: action, p_id: resourceId, p_body: input, p_version: v, p_expected_actor: boundActor }, true);
   for (const route of [billingExtraRoute, privacyRoute]) {
-    const handled = await route({ request, path, method, client, boundActor });
+    const handled = await route({ request, path, method, client, boundActor, finance: identity.finance });
     if (handled !== BILLING_NOT_HANDLED) return handled;
   }
   if (path.length === 1 && path[0] === 'session' && method === 'GET') return identity;

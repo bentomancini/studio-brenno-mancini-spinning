@@ -23,13 +23,14 @@ const dateOnly = (value: string) => new Date(value).toLocaleDateString('pt-BR', 
 const unavailable = (error: unknown) => error instanceof RequestError && error.code !== 'ANONYMIZE_AUTH_FAILED' && (error.status === 404 || error.status === 501 || error.status === 503);
 
 export function StudentFile({ id }: { id: string }) {
+  const { finance } = usePrivateApi(); // A teacher sees the contact and the bookings, not the plan nor the payments.
   const resource = useResource<Student>(`admin/students/${id}`);
-  const memberships = useResource<StudentMembershipDTO[]>('admin/memberships');
-  const payments = useResource<AdminPaymentV2[]>('admin/payments', allPages);
+  const memberships = useResource<StudentMembershipDTO[]>(finance ? 'admin/memberships' : null);
+  const payments = useResource<AdminPaymentV2[]>(finance ? 'admin/payments' : null, allPages);
   const reservations = useResource<PageResult<Reservation>>(`admin/reservations?studentId=${id}&limit=10`);
   const [dialog, setDialog] = useState<'payment' | 'reserve' | 'anonymize' | null>(null); const [voiding, setVoiding] = useState<AdminPaymentV2 | null>(null); const upcoming = useAdminSessionRange(dialog === 'reserve');
   const [success, setSuccess] = useState('');
-  const student = resource.data; const ready = useSettled(resource, memberships, payments, reservations);
+  const student = resource.data; const ready = useSettled(resource, reservations, ...(finance ? [memberships, payments] : []));
   if (!student || !ready) return resource.error !== undefined ? <><Link className="back-link" href="/admin/alunos">← Alunos</Link><ErrorState error={resource.error} retry={resource.reload} /></> : <Loading label="Carregando ficha…" />;
   const membership = memberships.data?.find(row => row.studentId === id)?.membership;
   const own = (payments.data ?? []).filter(payment => payment.studentId === id);
@@ -40,8 +41,8 @@ export function StudentFile({ id }: { id: string }) {
     <Link className="back-link" href="/admin/alunos">← Alunos</Link>
     <PageHeading title={student.fullName} description={student.archivedAt ? 'Cadastro arquivado.' : student.userId ? 'Este aluno já usa o app.' : student.invited ? 'Convite enviado, falta o aluno confirmar.' : 'Este aluno ainda não usa o app.'}>
       <div className="actions">
-        {!student.archivedAt && <Button onClick={() => { setSuccess(''); setDialog('payment'); }}><Icon name="card" />Registrar pagamento</Button>}
-        {!student.archivedAt && <Button className="secondary" onClick={() => { setSuccess(''); setDialog('reserve'); }}><Icon name="ticket" />Reservar para aluno</Button>}
+        {finance && !student.archivedAt && <Button onClick={() => { setSuccess(''); setDialog('payment'); }}><Icon name="card" />Registrar pagamento</Button>}
+        {!student.archivedAt && <Button className={finance ? 'secondary' : ''} onClick={() => { setSuccess(''); setDialog('reserve'); }}><Icon name="ticket" />Reservar para aluno</Button>}
         {whatsapp && <a className="button secondary" href={whatsapp} target="_blank" rel="noopener noreferrer"><Icon name="message" />WhatsApp</a>}
       </div>
     </PageHeading>
@@ -51,14 +52,14 @@ export function StudentFile({ id }: { id: string }) {
       <section className={styles.fileSection} aria-labelledby="file-contact"><h2 id="file-contact">Dados</h2>
         <dl className={product.details}><div><dt>E-mail</dt><dd>{student.contactEmail ?? 'Não informado'}</dd></div><div><dt>Telefone</dt><dd>{student.phone ?? 'Não informado'}</dd></div><div><dt>Situação</dt><dd>{student.archivedAt ? `Arquivado em ${dateOnly(student.archivedAt)}` : 'Ativo'}</dd></div></dl>
       </section>
-      <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e aulas restantes</h2>
+      {finance && <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e aulas restantes</h2>
         {membership ? <p><MembershipBadge membership={membership} /></p> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
-      </section>
+      </section>}
     </div>
-    <section style={{ marginTop: 32 }} aria-labelledby="file-payments"><div className={product.sectionHeading}><h2 id="file-payments">Pagamentos</h2></div>
+    {finance && <section style={{ marginTop: 32 }} aria-labelledby="file-payments"><div className={product.sectionHeading}><h2 id="file-payments">Pagamentos</h2></div>
       {payments.loading && !payments.data ? <Loading label="Carregando pagamentos…" /> : payments.error !== undefined && !payments.data ? <ErrorState error={payments.error} retry={payments.reload} /> : !own.length ? <p className="muted">Nenhum pagamento ainda.</p> :
         <div className={product.catalogRows}>{own.map(item => <article key={item.id} className={`${product.catalogRow} ${item.status === 'voided' ? styles.voided : ''}`}><div><PaymentStatusBadge status={item.status} /><h2 style={{ marginTop: 8 }}>{item.planName}</h2><p>{formatCents(item.amountCents)} · {dateOnly(item.createdAt)}{item.status === 'paid' && item.expiresAt ? ` · válido até ${dateOnly(item.expiresAt)}` : ''}{item.status === 'paid' && item.kind === 'credits' ? ` · ${item.creditsLeft} de ${item.classCredits} aulas` : ''}</p><PaymentExtraLine payment={item} /></div>{item.status === 'paid' && <div className="actions"><Button className="quiet" aria-label={`Desfazer pagamento de ${item.planName}`} onClick={() => { setSuccess(''); setVoiding({ ...item, studentName: student.fullName }); }}>Desfazer</Button></div>}</article>)}</div>}
-    </section>
+    </section>}
     <section style={{ marginTop: 32 }} aria-labelledby="file-reservations"><div className={product.sectionHeading}><h2 id="file-reservations">Reservas recentes</h2><Link href="/admin/reservas">Todas as reservas<Icon name="arrow" /></Link></div>
       {reservations.loading && !reservations.data ? <Loading label="Carregando reservas…" /> : reservations.error !== undefined ? <ErrorState error={reservations.error} retry={reservations.reload} /> : !reservations.data?.items.length ? <Empty icon="ticket" title="Nenhuma reserva ainda." /> :
         <ul className={product.roster}>{reservations.data.items.map(item => <li key={item.id} className={product.rosterRow}><div className={product.rosterName}><Link href={`/admin/aulas/${item.sessionId}`}><strong>{item.session.title}</strong></Link><span>{sessionDate(item.session)} · {timeLabel(item.session.startsAt, item.session.timezone)}{item.bikeLabel ? ` · Bike ${item.bikeLabel}` : ''}</span></div><div className="actions" style={{ marginTop: 0 }}><Badge status={item.status} />{item.attendance !== 'unmarked' && <Badge status={item.attendance} />}</div></li>)}</ul>}

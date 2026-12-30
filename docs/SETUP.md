@@ -148,6 +148,7 @@ O push para o GitHub publica o código na Vercel, mas **não** altera o banco. C
 | `202612260003_payment_notice_order.sql` | Muita gente ao mesmo tempo: avisos do Asaas e confirmação do admin não travam mais um ao outro; salvar uma aula ficou mais rápido. |
 | `202612280001_search_without_accents.sql` | Busca de alunos, professores e bikes sem precisar de acento. |
 | `202612290001_prices_first_class.sql` | Preços e prazos de 29/12/2026, aula avulsa (R$ 65,00, 15 dias) e 50% de desconto na primeira compra, só na avulsa e uma vez por aluno. Compras e pedidos já feitos não mudam. Também corrige a trava entre cancelar uma reserva e reservar a mesma aula pela lista de espera. Antes ou depois do deploy; rodar de novo não desfaz preços mudados no painel. |
+| `202612290002_teacher_admin.sql` | Professor com acesso de admin e **sem nada de dinheiro**: pagamentos, planos, preços, Pix, parcelas, situação do plano dos alunos e receita só para Bento e Brenno (`app_private.sees_finance`). Rode depois da `202612290001`; se rodar aquela de novo, rode esta em seguida. |
 
 ### Pix automático (Asaas)
 

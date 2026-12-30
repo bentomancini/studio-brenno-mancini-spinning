@@ -13,6 +13,7 @@ export const settle = async (page: Page) => { await page.waitForLoadState('netwo
 
 /** Measures one state of the screen on every device; the same problem on several devices is one line. */
 export async function inspect(page: Page, name: string, report: Map<string, string[]>, info: TestInfo, sizes: readonly Device[] = DEVICES, back = PHONE) {
+  await page.mouse.move(0, 0); // A button under the pointer rises 1px and looks closer to the next one.
   for (const { name: device, ...size } of sizes) {
     await page.setViewportSize(size);
     for (const problem of await layoutProblems(page)) { const key = `${name} | ${problem}`; report.set(key, [...report.get(key) ?? [], device]); }

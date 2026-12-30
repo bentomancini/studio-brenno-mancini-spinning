@@ -47,7 +47,7 @@ export async function snap(page: Page, name: string, fullPage = true) {
 
 const inDays = (days: number, hour: number) => { const date = new Date(); date.setDate(date.getDate() + days); date.setUTCHours(hour + 3, 0, 0, 0); return date.toISOString(); };
 export const publicInfo = {
-  studio: { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'brennomancini', studioInstagram: 'sprintclubholambra' },
+  studio: { name: 'Sprint Club Holambra', city: 'Holambra-SP', whatsapp: '5519998381528', instagram: 'sprintclubholambra' },
   policies: { bookingMinNoticeMinutes: 30, bookingMaxAdvanceMinutes: 4320, cancellationMinNoticeMinutes: 120, maxActiveReservations: 2, requirePlan: true },
   plans: [
     { id: 'p5', name: 'Pacote de 5 aulas', description: null, kind: 'credits', classCredits: 5, durationDays: 30, priceCents: 27990, promoPriceCents: 13995 },

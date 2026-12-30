@@ -6,7 +6,7 @@ import type { SessionIdentity } from '@/contracts';
 import { ApiError } from '@/lib/server/errors';
 import { env } from '@/lib/server/env';
 import { rpc } from '@/lib/server/rpc';
-import { isAllowedAdminEmail } from '@/lib/server/admins';
+import { isAllowedAdminEmail, seesFinanceEmail } from '@/lib/server/admins';
 import { authAdminClient, clearAuthCookies, serverClient } from '@/lib/server/supabase';
 
 export async function authenticated(admin = false) {
@@ -18,7 +18,7 @@ export async function authenticated(admin = false) {
   const email = data.user.email?.toLowerCase();
   const isAllowedAdmin = isAllowedAdminEmail(email, env().APP_ENV);
   if (admin && (identity.role !== 'admin' || !isAllowedAdmin)) throw new ApiError(403, 'FORBIDDEN');
-  return { client, identity, user: data.user };
+  return { client, identity: { ...identity, finance: identity.role === 'admin' && seesFinanceEmail(email, env().APP_ENV) } satisfies SessionIdentity, user: data.user };
 }
 export async function establish(client: SupabaseClient) {
   const { data, error } = await client.auth.getUser();

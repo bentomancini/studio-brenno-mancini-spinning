@@ -1,0 +1,78 @@
+// A teacher creates the account like anybody and, because of the e-mail, enters as administrator:
+// runs the classes, but sees nothing about money (payments, plans, prices, revenue). Only the owners do.
+import { test, expect, type Page } from '@playwright/test';
+import { DESKTOP, MOBILE, OPEN_POLICIES, actorHeaders, createSession, daysFromNow, harnessState, json, setBilling, setPolicies, signedIn } from './qa-helpers';
+import { asaasEvent, freshBrowser, mailTo, newStudent, openMailLink, providers, signUp } from './full-helpers';
+import { settle, walk } from './layout-walk';
+
+const TEACHER = { name: 'Professor Teste', email: 'professor-teste@example.invalid', password: 'senha-de-teste-123' }; // Listed by harness.mts.
+const MONEY_API = /\/api\/v1\/admin\/(billing|plans|memberships|payments)/; const MONEY_TEXT = /R\$|receita|\bpix\b|pagamento de|registrar pagamento|ver pagamentos|exportar pagamentos|planos vencendo|plano e aulas restantes|aguardando pagamento/i;
+const IPAD = { width: 820, height: 1180 };
+
+test('professor: cria a conta, entra como admin e não vê nada de dinheiro', async ({ browser }, info) => {
+  test.setTimeout(900000);
+  const state = await harnessState(); const owner = await signedIn(browser, 'admin', DESKTOP); await owner.page.goto('/admin');
+  await setPolicies(owner.page, OPEN_POLICIES); await setBilling(owner.page, { requirePlan: false });
+  const lesson = await createSession(owner.page, state, { title: 'TEST aula do professor', startsAt: daysFromNow(1, 7), capacity: 1 });
+  // A student with a paid plan and another with an open order: what the teacher must not see.
+  const paid = await newStudent(browser, 'Aluna Que Pagou', MOBILE); const waiting = await newStudent(browser, 'Aluno Devendo', MOBILE);
+  const { plans } = (await json(await paid.page.request.get('/api/v1/me/billing'))).data; const plan = plans.find((item: { name: string }) => item.name === 'Mensal ilimitado');
+  for (const person of [paid, waiting]) await json(await person.page.request.post('/api/v1/me/billing/checkout', { headers: await actorHeaders(person.page), data: { planId: plan.id } }));
+  await json(await paid.page.request.post('/api/v1/me/billing/asaas-pix', { headers: await actorHeaders(paid.page), data: {} }));
+  const code = (await providers()).asaas.pix.at(-1)!; expect((await asaasEvent({ billingType: 'PIX', value: code.value, pixQrCodeId: code.id })).status).toBe(200);
+  const studentId = (await json(await paid.page.request.get('/api/v1/session'))).data.studentId as string;
+
+  const teacher = await freshBrowser(browser, MOBILE); const { page } = teacher;
+  await signUp(page, TEACHER); await openMailLink(page, await mailTo(TEACHER.email, 'signup')); await expect(page).toHaveURL(/\/(admin|aluno)$/);
+  await page.goto('/admin'); await expect(page.getByRole('heading', { name: 'Início', level: 1 })).toBeVisible();
+  const asked: string[] = []; const refused: string[] = [];
+  page.on('request', request => { if (MONEY_API.test(request.url())) asked.push(request.url()); }); page.on('response', response => { if (response.status() === 403) refused.push(response.url()); });
+
+  await test.step('nenhuma tela do painel mostra dinheiro, no celular, no iPad e no computador', async () => {
+    const screens = ['/admin', '/admin/agenda', '/admin/reservas', '/admin/presencas', '/admin/alunos', `/admin/alunos/${studentId}`, '/admin/instrutores', '/admin/bicicletas', '/admin/configuracoes', '/admin/relatorios', `/admin/aulas/${lesson.id}`, '/admin/aulas/nova'];
+    for (const viewport of [MOBILE, IPAD, DESKTOP]) {
+      await page.setViewportSize(viewport);
+      for (const path of screens) {
+        await page.goto(path); await settle(page); await expect(page.locator('main h1').first(), path).toBeVisible();
+        expect(MONEY_TEXT.exec(await page.locator('body').innerText())?.[0] ?? null, `${path} em ${viewport.width}`).toBeNull();
+        await expect(page.locator('a[href="/admin/pagamentos"]'), path).toHaveCount(0);
+      }
+    }
+    // The whole menu, on the phone.
+    await page.setViewportSize(MOBILE); await page.goto('/admin'); await page.getByRole('button', { name: /^Mais opções/ }).click(); const menu = page.getByRole('navigation', { name: 'Administração mobile' });
+    await expect(menu.getByRole('link')).toHaveText(['Início', 'Agenda', 'Reservas', 'Presenças', 'Alunos', 'Professores', 'Bikes', 'Políticas', 'Relatórios']);
+    expect(asked, 'the screens do not even ask').toEqual([]); expect(refused).toEqual([]);
+  });
+
+  await test.step('pelo endereço direto e pela API também não', async () => {
+    await page.goto('/admin/pagamentos'); await expect(page.getByRole('heading', { name: 'Acesso não permitido' })).toBeVisible(); await expect(page.locator('body')).toContainText('só com os responsáveis pelo Studio');
+    await page.getByRole('link', { name: 'Voltar ao painel' }).click(); await expect(page).toHaveURL(/\/admin$/);
+    const headers = { ...await actorHeaders(page), 'If-Match': '"1"', 'Idempotency-Key': crypto.randomUUID() }; const month = new Date().toISOString().slice(0, 7);
+    for (const [method, path] of [['GET', 'billing'], ['PATCH', 'billing'], ['GET', 'billing/installments'], ['PATCH', 'billing/installments'], ['GET', 'billing/asaas-pix'], ['POST', 'plans'], ['PATCH', `plans/${plan.id}`], ['GET', 'memberships'], ['GET', 'payments'], ['POST', 'payments'], ['POST', `payments/${plan.id}/confirm`],
+      ['POST', `payments/${plan.id}/reject`], ['POST', `payments/${plan.id}/void`], ['GET', 'payments/reviews'], ['POST', 'payments/reviews/evt_1/resolve'], ['GET', `reports/export?kind=payments&from=${month}-01&to=${month}-28`]]) {
+      const response = await page.request.fetch(`/api/v1/admin/${path}`, { method, headers, ...(method === 'GET' ? {} : { data: {} }) }); expect(response.status(), `${method} ${path}`).toBe(403); expect(await response.text()).not.toMatch(/Cents|38990/);
+    }
+    const report = (await json(await page.request.get(`/api/v1/admin/reports/month?month=${month}`))).data; expect(JSON.stringify(report)).not.toMatch(/Cents|revenue|expiring|payments|courtesy/i); expect(report.activeStudents).toBeGreaterThan(0);
+  });
+
+  await test.step('o trabalho do dia a dia funciona', async () => {
+    await page.goto(`/admin/alunos/${studentId}`); await settle(page); await page.getByRole('button', { name: 'Reservar para aluno' }).click();
+    const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible(); await dialog.getByRole('button', { name: /Fechar|Cancelar/ }).first().click();
+    const made = await json(await page.request.post('/api/v1/admin/reservations', { headers: { ...await actorHeaders(page), 'Idempotency-Key': crypto.randomUUID() }, data: { studentId, sessionId: lesson.id } })); expect(made.data.outcome).toBe('applied');
+    await page.goto(`/admin/aulas/${lesson.id}`); await settle(page); await expect(page.getByRole('main')).toContainText('Aluna Que Pagou');
+    await page.goto('/admin/relatorios'); await settle(page); const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar reservas' }).click()]); expect(file.suggestedFilename()).toMatch(/^studio-reservations-/);
+  });
+
+  await test.step('as telas que mudaram cabem em todos os tamanhos', async () => {
+    const report = new Map<string, string[]>();
+    for (const [path, name] of [['/admin', 'inicio'], ['/admin/alunos', 'alunos'], [`/admin/alunos/${studentId}`, 'ficha'], ['/admin/relatorios', 'relatorios']]) await walk({ page, close: teacher.close }, 'professor', path, name, report, info);
+    await page.setViewportSize(MOBILE); expect([...report].map(([problem, devices]) => `${problem} (${devices.join(', ')})`)).toEqual([]);
+  });
+
+  await test.step('Bento e Brenno continuam vendo tudo', async () => {
+    const seen = async (target: Page, path: string, text: RegExp) => { await target.goto(path); await settle(target); await expect(target.locator('body')).toContainText(text); };
+    await seen(owner.page, '/admin', /Pagamentos/); await seen(owner.page, '/admin/relatorios', /Receita/); await seen(owner.page, `/admin/alunos/${studentId}`, /389,90/); await seen(owner.page, '/admin/pagamentos', /Aluno Devendo/);
+  });
+  expect(teacher.issues).toEqual([]);
+  for (const person of [teacher, paid, waiting, owner]) await person.close();
+});
