@@ -88,7 +88,7 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 | Alunos | GET/POST `/admin/students`; GET/PATCH/DELETE `/admin/students/:id`; criar `{fullName,contactEmail?,phone?}`, editar allowlist + `restore:true` |
 | Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite. POST `/admin/students/:id/invite/cancel` + `If-Match` bloqueia a conta convidada, libera o e-mail e permite convidar de novo (repetível se falhar no meio) |
 | Pagamentos para conferir | GET `/admin/payments/reviews` → `PaymentReviewsDTO`; POST `/admin/payments/reviews/:eventId/resolve` marca como resolvido |
-| Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel |
+| Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel. O professor só lê (403 nas mudanças) |
 | Planos | GET `/admin/billing` → `{billing, plans}`; POST `/admin/plans` e PATCH `/admin/plans/:id` (`If-Match`). `firstPurchasePercent` (1..90 ou null): desconto para o aluno que nunca pagou nada (cortesia não conta); `firstPurchasePriceCents` vem calculado do banco (null = sem desconto, ou a promoção em vigor é melhor). GET `/admin/memberships` diz em `firstPurchase` se o aluno ainda tem direito |
 | Parcelamento | GET/PATCH `/admin/billing/installments` `{cardMaxInstallments: 1..12}` (cartão pelo Asaas; cada parcela tem no mínimo R$ 5,00, então pedidos baratos têm menos parcelas) |
 | Pix automático | GET `/admin/billing/asaas-pix` `{status}`: `ready` ou o que falta (`off`, `no_webhook`, `sandbox`, `no_key`, `unavailable`, `no_database`) |

@@ -20,7 +20,7 @@ const studentLinks: [string, string, IconName][] = [['/aluno', 'Início', 'home'
 const adminBottomLinks: [string, string, IconName][] = [['/admin', 'Início', 'home'], ['/admin/agenda', 'Agenda', 'calendar'], ['/admin/reservas', 'Reservas', 'ticket'], ['/admin/presencas', 'Presenças', 'check']];
 export const adminLinks = [['/admin', 'Início'], ['/admin/agenda', 'Agenda'], ['/admin/reservas', 'Reservas'], ['/admin/presencas', 'Presenças'], ['/admin/pagamentos', 'Pagamentos'], ['/admin/alunos', 'Alunos'], ['/admin/instrutores', 'Professores'], ['/admin/bicicletas', 'Bikes'], ['/admin/configuracoes', 'Políticas'], ['/admin/relatorios', 'Relatórios']];
 // A teacher does not have these (the page and the server refuse them too).
-const ownerLinks = new Set(['/admin/pagamentos', '/admin/configuracoes', '/admin/relatorios']);
+const ownerLinks = new Set(['/admin/pagamentos', '/admin/instrutores', '/admin/configuracoes', '/admin/relatorios']);
 const navGroups: Record<string, string> = { '/admin/agenda': 'Dia a dia', '/admin/alunos': 'Cadastros', '/admin/configuracoes': 'Studio' };
 type ShellProps = { identity: SessionIdentity; admin?: boolean; terms?: TermsDTO | null; children: ReactNode };
 export function StudioShell({ identity, admin = false, terms, children }: ShellProps) {

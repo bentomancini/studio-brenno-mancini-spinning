@@ -103,16 +103,16 @@ test('iPad: o professor trabalha só com o dedo', async ({ browser }, info) => {
   const teacher = await onIpad(browser, first); const { page } = teacher; const dialog = page.getByRole('dialog');
 
   await test.step('em pé o menu abre pelo botão; deitado fica do lado', async () => {
-    const seven = ['Início', 'Agenda', 'Reservas', 'Presenças', 'Alunos', 'Professores', 'Bikes'];
-    await page.goto('/admin'); await settle(page); await page.getByRole('button', { name: /^Mais opções/ }).tap(); const drawer = page.getByRole('navigation', { name: 'Administração mobile' }); await expect(drawer.getByRole('link')).toHaveText(seven);
+    const items = ['Início', 'Agenda', 'Reservas', 'Presenças', 'Alunos', 'Bikes'];
+    await page.goto('/admin'); await settle(page); await page.getByRole('button', { name: /^Mais opções/ }).tap(); const drawer = page.getByRole('navigation', { name: 'Administração mobile' }); await expect(drawer.getByRole('link')).toHaveText(items);
     for (const link of await drawer.getByRole('link').all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Turned with the menu open, it still closes.
     await page.setViewportSize(DOWN); await dialog.getByRole('button', { name: /Fechar/ }).tap(); await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Administração', exact: true }).getByRole('link')).toHaveText(seven); await page.setViewportSize(UP);
+    await expect(page.getByRole('navigation', { name: 'Administração', exact: true }).getByRole('link')).toHaveText(items); await page.setViewportSize(UP);
   });
 
   await test.step('todas as telas dele cabem em todos os iPads e não falam de dinheiro', async () => {
-    for (const [path, name] of [['/admin', 'inicio'], ['/admin/agenda', 'agenda'], ['/admin/reservas', 'reservas'], ['/admin/presencas', 'presencas'], ['/admin/alunos', 'alunos'], [`/admin/alunos/${state.studentId}`, 'ficha'], ['/admin/instrutores', 'professores'], ['/admin/bicicletas', 'bikes'], [`/admin/aulas/${now.id}`, 'aula'], ['/admin/aulas/nova', 'criar aula sem acesso'], ['/admin/pagamentos', 'sem acesso']]) {
+    for (const [path, name] of [['/admin', 'inicio'], ['/admin/agenda', 'agenda'], ['/admin/reservas', 'reservas'], ['/admin/presencas', 'presencas'], ['/admin/alunos', 'alunos'], [`/admin/alunos/${state.studentId}`, 'ficha'], ['/admin/bicicletas', 'bikes'], [`/admin/aulas/${now.id}`, 'aula'], ['/admin/aulas/nova', 'criar aula sem acesso'], ['/admin/instrutores', 'professores sem acesso'], ['/admin/pagamentos', 'sem acesso']]) {
       await page.goto(path); await settle(page); await expect(page.locator('main h1').first(), path).toBeVisible();
       expect(await page.locator('body').innerText(), path).not.toMatch(/R\$|receita|\bpix\b|aguardando pagamento/i); await inspect(page, `professor ${name}`, report, info, IPADS, UP);
     }

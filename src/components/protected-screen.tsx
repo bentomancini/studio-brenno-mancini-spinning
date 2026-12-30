@@ -7,7 +7,7 @@ import { StudioShell } from './shell';
 import { Brand } from './ui';
 import styles from './studio.module.css';
 
-export async function ProtectedScreen({ path, admin = false, finance = false, children }: { path: string; admin?: boolean; /** Only for the owners: payments, Studio rules, reports and creating classes. */ finance?: boolean; children: ReactNode }) {
+export async function ProtectedScreen({ path, admin = false, finance = false, children }: { path: string; admin?: boolean; /** Only for the owners: payments, Studio rules, reports, teachers and creating classes. */ finance?: boolean; children: ReactNode }) {
   let identity; const terms = admin ? null : pageTerms(); // In parallel with the session check; never rejects.
   try { identity = await pageIdentity(admin, path); }
   catch (error) {
