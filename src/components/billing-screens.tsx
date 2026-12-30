@@ -15,6 +15,7 @@ import product from './product.module.css';
 import v2 from './v2.module.css';
 import styles from './billing.module.css';
 import { ReceivedClasses, ShareClasses } from './shared-classes';
+import { endingFirst } from '@/lib/ui/credits';
 import { ManualPaymentDialog, PaymentExtraLine, PaymentStatusBadge, paymentStatusLabels, VoidPaymentDialog } from './payment-tools';
 import type { AdminPaymentV2, PaymentStatusV2, PaymentV2 } from '@/lib/ui/types-v2';
 
@@ -79,11 +80,12 @@ export function planStatus(billing: StudentBillingDTO, now = Date.now()) {
     const pack = billing.payments.find(payment => payment.status === 'paid' && payment.kind === 'credits' && (payment.creditsLeft ?? 0) > 0 && (!payment.expiresAt || Date.parse(payment.expiresAt) > now));
     // Only classes received from someone else: say whose they are; there is no pack of their own to renew.
     const from = pack ? undefined : membership.shared?.received.find(item => item.left > 0);
-    parts.push(`${pack?.planName ?? (from ? `Aulas de ${from.studentName}` : 'Pacote')} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
+    const first = endingFirst(billing, now); // Two dates: only these classes end on the first one.
+    parts.push(first ? `${creditsLabel(membership.credits)} · ${first} ${first === 1 ? 'vence' : 'vencem'} em ${dayMonthOnly(membership.creditsExpireAt!)}` : `${pack?.planName ?? (from ? `Aulas de ${from.studentName}` : 'Pacote')} · ${creditsLabel(membership.credits)}${membership.creditsExpireAt ? ` · até ${dayMonthOnly(membership.creditsExpireAt)}` : ''}`);
     const days = membership.creditsExpireAt ? calendarDaysUntil(membership.creditsExpireAt, new Date(now)) : Infinity;
     const when = days <= 0 ? 'hoje' : days === 1 ? 'amanhã' : `em ${days} dias`;
     // A single class is always "the last one": only its date matters, and there is nothing to renew yet.
-    if (!membership.validUntil) warning = from || (membership.credits <= 1 && pack?.classCredits === 1) ? (days <= 5 ? membership.credits === 1 ? `Sua aula vence ${when}` : `Suas aulas vencem ${when}` : '')
+    if (!membership.validUntil) warning = first ? (days <= 5 ? `${first} ${first === 1 ? 'aula vence' : 'aulas vencem'} ${when}` : '') : from || (membership.credits <= 1 && pack?.classCredits === 1) ? (days <= 5 ? membership.credits === 1 ? `Sua aula vence ${when}` : `Suas aulas vencem ${when}` : '')
       : membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? `Suas aulas vencem ${when} — renovar` : '';
   }
   return { label: parts.join(' + '), warning };
@@ -238,7 +240,7 @@ export function StudentPlans() {
     catch (error) { setError(error); resource.reload(); } finally { setBusy(null); setConfirmCancel(false); }
   }
   if (!data || !ready) return <><PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />{resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : <Loading label="Carregando planos…" />}</>;
-  const { membership, pix } = data; const pending = membership.pending;
+  const { membership, pix } = data; const pending = membership.pending; const ending = endingFirst(data);
   const canPay = pix.available || !!asaas.data?.pixAuto; const changing = !!confirmPlan && !!pending;
   return <>
     <PageHeading title="Planos" description="Escolha um plano, pague com Pix e reserve suas aulas." />
@@ -255,7 +257,7 @@ export function StudentPlans() {
         <p>{usedUp(membership) ? `Você já usou${membership.shared?.given.length ? ' ou enviou' : ''} todas as suas aulas. Escolha um plano para continuar.` : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
       </> : <>
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até o dia anterior de cada aula.' : ''} Se pagar antes de vencer, você não perde dias.</p></>}
-        {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : membership.shared?.received.length ? 'aulas restantes' : 'aulas restantes no pacote'}{membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
+        {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : membership.shared?.received.length ? 'aulas restantes' : ending ? 'aulas restantes' : 'aulas restantes no pacote'}{ending ? `: ${ending} ${ending === 1 ? 'vence' : 'vencem'} em ${dateOnly(membership.creditsExpireAt!)} e ${membership.credits - ending === 1 ? 'a outra' : 'as outras'}, depois` : membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
         <ReceivedClasses shared={membership.shared} />
       </>}
       {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Falta pagar: {pending.planName}, {formatCents(pending.amountCents)}</p>}

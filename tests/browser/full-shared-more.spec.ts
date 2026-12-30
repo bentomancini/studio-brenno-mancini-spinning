@@ -30,13 +30,14 @@ test('dois pacotes de 20, saldo que muda com a janela aberta e muitos envios seg
   });
 
   await test.step('com dois pacotes, a pessoa escolhe de qual enviar', async () => {
-    await give(ownerId); await page.reload(); await expect(page.getByRole('region', { name: 'Seu plano atual' })).toContainText('21'); await share(page).getByRole('button', { name: 'Enviar aulas' }).click();
+    await give(ownerId); await page.reload(); await expect(page.getByRole('region', { name: 'Seu plano atual' })).toContainText(/21aulas restantes: 1 vence em \d{2}\/\d{2}\/\d{4} e as outras, depois\./);
+    await page.goto('/aluno'); await expect(page.getByRole('link', { name: /21 aulas restantes · 1 vence em \d{2}\/\d{2}/ })).toBeVisible(); await page.goto('/aluno/planos'); await share(page).getByRole('button', { name: 'Enviar aulas' }).click();
     const which = dialog.getByLabel('De qual pacote'); await expect(which.getByRole('option')).toHaveText([/^1 aula, até \d{2}\/\d{2}\/\d{4}$/, /^20 aulas, até \d{2}\/\d{2}\/\d{4}$/]);
     await fill('6'); await expect(dialog.getByText('Este pacote tem 1 aula para enviar.')).toBeVisible();
     await which.selectOption({ index: 1 }); await fill('6'); await expect(share(page).getByRole('status')).toContainText('Pronto! Gil C. recebeu 6 aulas.'); await expect(share(page).getByRole('article')).toHaveCount(2);
     expect((await membership(guest.page)).credits).toBe(25); expect((await membership(page)).credits).toBe(15);
     // The classes that end first are used first, and the person sees one line for each pack.
-    await guest.page.goto('/aluno/planos'); await expect(guest.page.getByText(/Dora P\. enviou 19 aulas para você/)).toBeVisible(); await expect(guest.page.getByText(/Dora P\. enviou 6 aulas para você/)).toBeVisible();
+    await guest.page.goto('/aluno/planos'); await expect(guest.page.getByRole('region', { name: 'Seu plano atual' })).toContainText(/25aulas restantes: 19 vencem em \d{2}\/\d{2}\/\d{4} e as outras, depois\./); await expect(guest.page.getByText(/Dora P\. enviou 19 aulas para você/)).toBeVisible(); await expect(guest.page.getByText(/Dora P\. enviou 6 aulas para você/)).toBeVisible();
   });
 
   await test.step('muitos envios seguidos: a tela pede para esperar e nada se perde', async () => {
