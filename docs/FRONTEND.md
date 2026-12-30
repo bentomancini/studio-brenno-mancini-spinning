@@ -37,7 +37,7 @@ Refinamento do visual existente (mesma paleta, fontes e componentes), pensado pa
 - **Desempenho**: Reservas e Presenças carregam aulas de hoje−14 a hoje+14 dias (`from`/`to`), não o catálogo inteiro.
 - **Textos**: sem jargão técnico (servidor, intenção, versão, UUID). Mensagens de regra mais humanas em `lib/ui/api.ts`.
 - **Contato do Studio**: `lib/ui/studio-info.ts` centraliza os dados confirmados pelo dono — WhatsApp (19) 99838-1528 (`wa.me/5519998381528`) e Instagram @sprintclubholambra (só o do Studio, decisão de 29/12/2026); e-mail e endereço seguem `null` e ficam ocultos. Aparecem de forma discreta no rodapé da home, em "Fale com o Studio" no Perfil, em "Enviar comprovante pelo WhatsApp" no Pix (texto pronto com a referência SBM… e o plano) e junto da mensagem de cancelamento fora do prazo (`studio-contact.tsx`).
-- **Regras confirmadas pelo dono**: prazo de cancelamento de 200 min; falta sem cancelar desconta a aula do pacote (comportamento atual do servidor; a interface não promete devolução nesse caso).
+- **Regras confirmadas pelo dono**: prazo de cancelamento de 60 min (era 200 até 30/12/2026); falta sem cancelar desconta a aula do pacote (comportamento atual do servidor; a interface não promete devolução nesse caso).
 - **PWA**: `icon-maskable-512.png` (símbolo a 64% sobre fundo preto) declarado com `purpose: 'maskable'`, mantendo os ícones `any`.
 
 ## Notificações (push e e-mail)

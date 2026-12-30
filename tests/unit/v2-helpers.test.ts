@@ -26,10 +26,10 @@ describe('regras do Studio a partir das políticas públicas', () => {
     expect(durationText(10080)).toBe('7 dias');
   });
   test('valores de produção como fallback', () => {
-    expect(PRODUCTION_POLICIES).toEqual({ bookingMinNoticeMinutes: 10, bookingMaxAdvanceMinutes: 10080, cancellationMinNoticeMinutes: 200, maxActiveReservations: 4, requirePlan: true });
+    expect(PRODUCTION_POLICIES).toEqual({ bookingMinNoticeMinutes: 10, bookingMaxAdvanceMinutes: 10080, cancellationMinNoticeMinutes: 60, maxActiveReservations: 4, requirePlan: true });
     const text = studioRules().map(rule => rule.text).join('\n');
     expect(text).toContain('Você pode reservar de 10 minutos até 7 dias antes do início da aula.');
-    expect(text).toContain('Cancele pelo app até 3h20 antes da aula.');
+    expect(text).toContain('Cancele pelo app até 1 hora antes da aula.');
     expect(text).toContain('até 4 reservas ativas');
     expect(text).toContain('você precisa de um plano ativo');
     // Textos fixos.

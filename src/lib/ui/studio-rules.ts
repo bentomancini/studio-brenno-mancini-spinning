@@ -8,11 +8,11 @@ import { studioInfo } from './studio-info';
 export { TERMS_VERSION };
 export type PublicPolicies = PublicInfoDTO['policies'];
 
-// Valores em produção em 11/12/2026: reserva de 10 min a 7 dias antes,
-// cancelamento até 200 min (3h20) antes, até 4 reservas ativas, plano obrigatório.
+// Valores em produção em 30/12/2026: reserva de 10 min a 7 dias antes,
+// cancelamento até 60 min (1 hora) antes, até 4 reservas ativas, plano obrigatório.
 export const PRODUCTION_POLICIES: PublicPolicies = {
   bookingMinNoticeMinutes: 10, bookingMaxAdvanceMinutes: 7 * 24 * 60,
-  cancellationMinNoticeMinutes: 200, maxActiveReservations: 4, requirePlan: true,
+  cancellationMinNoticeMinutes: 60, maxActiveReservations: 4, requirePlan: true,
 };
 
 // 10 → "10 minutos"; 60 → "1 hora"; 200 → "3h20"; 1440 → "1 dia"; 10080 → "7 dias".

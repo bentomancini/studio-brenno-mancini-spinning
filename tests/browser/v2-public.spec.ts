@@ -22,12 +22,12 @@ test('regras usam os números de public/info e caem para os valores de produçã
     await expect(page.getByRole('main').getByRole('link', { name: /WhatsApp \(19\) 99838-1528/ })).toHaveAttribute('href', 'https://wa.me/5519998381528');
     await noOverflow(page);
 
-    // Info indisponível: valores de produção (10 min a 7 dias, 3h20, 4 reservas).
+    // Info indisponível: valores de produção (10 min a 7 dias, 1 hora, 4 reservas).
     await page.unrouteAll({ behavior: 'wait' });
     await page.route(apiPath('public/info'), route => reply(route, 'SERVICE_UNAVAILABLE', 503));
     await page.reload();
     await expect(page.getByText('Você pode reservar de 10 minutos até 7 dias antes do início da aula.')).toBeVisible();
-    await expect(page.getByText(/Cancele pelo app até 3h20 antes da aula\./)).toBeVisible();
+    await expect(page.getByText(/Cancele pelo app até 1 hora antes da aula\./)).toBeVisible();
     await expect(page.getByText(/até 4 reservas ativas ao mesmo tempo/)).toBeVisible();
     await snap(page, '01-regras');
 
