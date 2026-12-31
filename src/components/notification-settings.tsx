@@ -129,17 +129,28 @@ const setPushOptOut = (on: boolean) => writeFlag(local, OPTED_OUT, on);
 export function PushGate() {
   const privateApi = usePrivateApi(); const push = usePushConfig();
   useSyncPushSubscription();
-  const [state, setState] = useState<PushState | null>(null); const [open, setOpen] = useState(false);
+  const [state, setState] = useState<PushState | null>(null); const [wanted, setWanted] = useState(false); const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [note, setNote] = useState('');
   useEffect(() => {
     if (readFlag(local, OPTED_OUT) || readFlag(session, GATE_LATER)) return;
     const current = pushState(browserPushEnvironment()); setState(current);
-    if (current === 'ios-install') { setOpen(true); return; }
+    if (current === 'ios-install') { setWanted(true); return; }
     if (current !== 'default' && current !== 'granted') return;
     let alive = true;
-    currentPushSubscription().then(subscription => { if (alive && !subscription) setOpen(true); }).catch(() => {});
+    currentPushSubscription().then(subscription => { if (alive && !subscription) setWanted(true); }).catch(() => {});
     return () => { alive = false; };
   }, []);
+  // The answer above may take seconds: with another window open (somebody typing in it), wait until it
+  // closes and what it said can be read.
+  const ready = wanted && !!push.publicKey;
+  useEffect(() => {
+    if (!ready) return;
+    const another = () => !!document.querySelector('dialog[open]');
+    if (!another()) { setOpen(true); return; }
+    let calm = 0;
+    const timer = setInterval(() => { calm = another() ? 0 : calm + 1; if (calm >= 4) { clearInterval(timer); setOpen(true); } }, 1000);
+    return () => clearInterval(timer);
+  }, [ready]);
   if (!open || !push.configured || !push.publicKey) return null;
   const later = () => { writeFlag(session, GATE_LATER, true); setOpen(false); };
   async function activate() {

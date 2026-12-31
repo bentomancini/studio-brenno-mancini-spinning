@@ -115,6 +115,33 @@ test('activation request after sign-in: asks until subscribed, "Agora não" last
   } finally { expect(s.errors).toEqual([]); await s.close(); }
 });
 
+test('activation request waits while another window is open and comes after it closes', async ({ browser, request }) => {
+  test.setTimeout(60000);
+  const s = await student(browser, { mockPush: true });
+  try {
+    const state = await (await request.get('http://127.0.0.1:3211/__test/state')).json() as { sessionId: string; bikeIds: string[] };
+    const booked = await s.page.request.post('/api/v1/reservations', { headers: { ...ORIGIN, 'X-Expected-Actor': s.identity.userId, 'Idempotency-Key': crypto.randomUUID() }, data: { sessionId: state.sessionId, bikeId: state.bikeIds[1] } });
+    expect(booked.status()).toBe(200);
+    // Slow connection: the server answers about notices only after the person has opened something.
+    let answer = () => {}; const held = new Promise<void>(resolve => { answer = resolve; });
+    await s.page.route('**/api/v1/notifications/vapid-public-key', async route => { await held; await route.continue(); });
+    const dialog = s.page.getByRole('dialog', { name: 'Ative as notificações' }); const cancelling = s.page.getByRole('dialog', { name: 'Cancelar esta reserva?' });
+    await s.page.goto(`/aluno/aulas/${state.sessionId}`);
+    await s.page.getByRole('button', { name: 'Cancelar reserva' }).click();
+    await expect(cancelling).toBeVisible();
+    const answered = s.page.waitForResponse('**/api/v1/notifications/vapid-public-key'); answer(); await answered;
+    await s.page.waitForTimeout(6000);
+    await expect(dialog).toHaveCount(0); await expect(cancelling).toBeVisible();
+    await cancelling.getByRole('button', { name: 'Sim, cancelar reserva' }).click();
+    await expect(s.page.getByText('Sua reserva nesta aula foi cancelada.')).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+    await dialog.getByRole('button', { name: 'Agora não' }).click();
+    await s.page.waitForTimeout(5000);
+    await expect(dialog).toHaveCount(0);
+  } finally { expect(s.errors).toEqual([]); await s.close(); }
+});
+
 test('profile: iPhone outside the installed app, server without VAPID, and the invite after booking', async ({ browser, request }) => {
   test.setTimeout(90000);
   const iphone = await student(browser, { userAgent: IPHONE });
