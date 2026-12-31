@@ -65,7 +65,7 @@ export function privacySections(): PrivacySection[] {
       'Nome, e-mail e senha de acesso (a senha fica guardada de forma protegida; o Studio não a vê).',
       'Telefone, se você informar no perfil.',
       'Reservas, cancelamentos, presenças e faltas nas aulas.',
-      'Planos contratados e pagamentos (valor, forma, data e código do Pix). No boleto e no cartão, os dados de pagamento são informados por você direto na página do Asaas; o Studio recebe só a confirmação.',
+      'Planos contratados e pagamentos (valor, forma, data e código do Pix). No boleto e no cartão, os dados de pagamento são informados por você direto na página da empresa de pagamento (Asaas ou Mercado Pago); o Studio recebe só a confirmação.',
       'Preferências de aviso: lembrete por e-mail e, se você ativar, a inscrição para avisos no celular.',
       'Registros técnicos de acesso (data, hora e aparelho) para segurança.',
     ] },
@@ -87,6 +87,7 @@ export function privacySections(): PrivacySection[] {
       'Vercel — hospedagem do site e do app.',
       'Brevo — envio de e-mails.',
       'Asaas — pagamentos por Pix, boleto e cartão (instituição de pagamento autorizada pelo Banco Central).',
+      'Mercado Pago — boleto e cartão, quando essas formas estiverem disponíveis no app (instituição de pagamento autorizada pelo Banco Central).',
     ].concat(['Outro aluno, só se vocês dividirem um pacote de aulas: um vê do outro o primeiro nome, a inicial do sobrenome e quantas das aulas enviadas já foram usadas.', 'Esses serviços podem armazenar dados fora do Brasil, com proteção contratual.']) },
     { id: 'retencao', title: 'Por quanto tempo guardamos', paragraphs: ['Guardamos seus dados enquanto você for aluno do Studio. Registros financeiros (pagamentos) podem ser guardados por até 5 anos, por obrigação legal. Depois disso, os dados são apagados ou anonimizados.'] },
     { id: 'direitos', title: 'Seus direitos', paragraphs: ['Você pode pedir a qualquer momento:'], items: [

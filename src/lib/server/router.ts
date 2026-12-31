@@ -6,6 +6,7 @@ import { env } from './env';
 import { body, endpoint, expectedActor, version } from './http';
 import { rpc } from './rpc';
 import { asaasConfig, asaasEnabled, boletoCardEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, serviceAsaas } from './asaas';
+import { createPreference, isMercadoPagoUrl, mercadoPagoConfig, mercadoPagoEnabled, mercadoPagoStatus } from './mercadopago';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
 import { anonymizeAuthIdentity, authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
@@ -35,6 +36,12 @@ const OWNERS_ONLY = new Set(['billing', 'plans', 'memberships', 'payments', 'set
 const OWNERS_CREATE = new Set(['sessions', 'session-series']);
 // The list of teachers: a teacher only reads it, to choose who gives a class.
 const OWNERS_CHANGE = new Set(['instructors']);
+
+/** On whose page this person pays by boleto or card: Mercado Pago when it is on for them, otherwise Asaas; null = only Pix. */
+function cardProvider(owner: boolean) {
+  const mercadoPago = mercadoPagoConfig(); if (mercadoPagoEnabled(mercadoPago, owner)) return { name: 'mercadopago' as const, config: mercadoPago };
+  const asaas = asaasConfig(); return boletoCardEnabled(asaas) ? { name: 'asaas' as const, config: asaas } : null;
+}
 
 async function authRoute(request: Request, action: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED');
@@ -157,8 +164,8 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 5 && path[2] === 'payments' && path[4] === 'cancel' && method === 'POST') return billing('me.payment.cancel', await emptyBody(request), id(path[3]));
     if (path.length === 3 && path[2] === 'asaas' && method === 'GET') {
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
-      const config = asaasConfig();
-      return { enabled: boletoCardEnabled(config), pixAuto: asaasEnabled(config), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
+      const provider = cardProvider(identity.finance === true)?.name;
+      return { enabled: !!provider, ...(provider ? { provider } : {}), pixAuto: asaasEnabled(asaasConfig()), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-pix' && method === 'POST') {
       const config = asaasConfig(); await emptyBody(request);
@@ -183,18 +190,21 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       }
       return { payload: code.payload } satisfies C.AsaasPixDTO;
     }
+    // Boleto and card, on the page of whoever is on (Asaas or Mercado Pago).
     if (path.length === 3 && path[2] === 'asaas-checkout' && method === 'POST') {
-      const config = asaasConfig(); if (!boletoCardEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
+      const provider = cardProvider(identity.finance === true); if (!provider) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
       const input = await body(request, C.asaasCheckout);
       // The open order as the student sees it: checking out again could replace it at a new price
       // (e.g. the promotion ended meanwhile). Reuse its link of this method if there is one.
       const { pending } = (await billing('me.read') as unknown as C.StudentBillingDTO).membership;
       const payment = pending?.planId === input.planId ? pending : await billing('me.checkout', { planId: input.planId }) as unknown as C.PaymentDTO;
       const existing = payment.checkoutLinks?.[input.method];
-      if (existing) return { url: existing } satisfies C.AsaasCheckoutDTO;
+      if (existing && isMercadoPagoUrl(existing) === (provider.name === 'mercadopago')) return { url: existing } satisfies C.AsaasCheckoutDTO;
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
-      const link = await createPaymentLink(config, { method: input.method, amountCents: payment.amountCents, planName: payment.planName, reference: payment.reference,
-        maxInstallments: settings.cardMaxInstallments, successUrl: `${env().APP_ORIGIN}/aluno/planos?pagamento=asaas` });
+      const plans = `${env().APP_ORIGIN}/aluno/planos`;
+      const order = { method: input.method, amountCents: payment.amountCents, planName: payment.planName, reference: payment.reference, maxInstallments: settings.cardMaxInstallments, successUrl: `${plans}?pagamento=${provider.name}` };
+      const link = provider.name === 'asaas' ? await createPaymentLink(provider.config, order)
+        : await createPreference(provider.config, { ...order, failureUrl: `${plans}?pagamento=nao-concluido`, webhookUrl: `${env().APP_ORIGIN}/api/webhooks/mercadopago` });
       await serviceAsaas().attach({ paymentId: payment.id, linkId: link.id, url: link.url, method: input.method });
       return { url: link.url } satisfies C.AsaasCheckoutDTO;
     }
@@ -220,6 +230,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       // pixIds only exists after migration 202612250001.
       try { return result((await serviceAsaas().stale()).pixIds ? 'ready' : 'no_database'); } catch { return result('no_database'); }
     }
+    if (resource === 'billing' && path.length === 3 && path[2] === 'mercadopago' && method === 'GET') return { status: await mercadoPagoStatus() } satisfies C.MercadoPagoStatusDTO;
     if (resource === 'billing' && path.length === 3 && path[2] === 'installments') {
       if (method === 'GET') return rpc(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
       if (method === 'PATCH') return rpc(client, 'studio_asaas_settings', { p_installments: (await body(request, C.asaasInstallments)).cardMaxInstallments, p_expected_actor: boundActor });

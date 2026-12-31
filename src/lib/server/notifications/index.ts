@@ -2,6 +2,7 @@ import 'server-only';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { authAdminClient } from '../supabase';
 import { closeStaleLinks } from '../asaas';
+import { syncMercadoPago } from '../mercadopago-webhook';
 import { runDispatch, type DispatchCounts, type DispatchRpc } from './dispatcher';
 
 export { runDispatch } from './dispatcher';
@@ -31,8 +32,10 @@ export async function cronResponse(request: Request, rpc: () => DispatchRpc = se
   if (auth !== 'ok') return Response.json({ ok: false }, { status: auth === 'unconfigured' ? 503 : 401, headers: noStore });
   try {
     const counts = await runDispatch({ rpc: rpc(), budgetMs: 20000, maxItems: 50 });
-    // Same 5-minute tick: close Asaas links of orders that are no longer pending (no-op without Asaas).
+    // Same 5-minute tick: close the payment links of orders that are no longer pending, and free the plan of
+    // whoever paid on Mercado Pago without its notice arriving (both no-op without the provider).
     await closeStaleLinks();
+    await syncMercadoPago({ afterPaid: () => dispatchSoon(3000) });
     return Response.json({ ok: true, ...counts }, { status: 200, headers: noStore });
   } catch {
     console.error(JSON.stringify({ code: 'NOTIFICATIONS_DISPATCH_FAILED' }));

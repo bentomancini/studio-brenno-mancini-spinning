@@ -159,7 +159,7 @@ Usa a mesma chave de API e o mesmo webhook do boleto e cartão (abaixo). Precisa
 
 ### Boleto e cartão (Asaas)
 
-**Desligados desde 31/12/2026: o site mostra só o Pix.** Na conta do Studio, o cartão era recusado e o boleto falhava na página do Asaas. Para ligar de novo, quando o Asaas resolver: na Vercel, `ASAAS_BOLETO_CARD` = `on` em *Environment Variables* e um redeploy (sem mudar código). O Pix automático e o webhook não dependem disso: um boleto já emitido ainda libera o plano se for pago.
+**Desligados desde 31/12/2026: o site mostra só o Pix** (alternativa pronta e também desligada: Mercado Pago, abaixo). Na conta do Studio, o cartão era recusado e o boleto falhava na página do Asaas. Para ligar de novo, quando o Asaas resolver: na Vercel, `ASAAS_BOLETO_CARD` = `on` em *Environment Variables* e um redeploy (sem mudar código). O Pix automático e o webhook não dependem disso: um boleto já emitido ainda libera o plano se for pago.
 
 1. Aplique `202612150001_asaas_boleto_card.sql`.
 2. Teste primeiro no **sandbox**, só no seu computador ou em um site de teste (conta separada em sandbox.asaas.com). Em *Integrações → Chaves de API*, gere a chave (começa com `$aact_hmlg_`).
@@ -169,6 +169,23 @@ Usa a mesma chave de API e o mesmo webhook do boleto e cartão (abaixo). Precisa
 6. Para ir à produção: repita 2 a 5 na conta real (chave `$aact_prod_`), com um **token novo** no webhook. Uma chave de produção só funciona com `APP_ENV=production`; e uma chave de sandbox **não** funciona lá: o site não mostra boleto, cartão nem Pix automático e ignora os avisos de pagamento, porque dinheiro de teste liberaria planos de verdade.
 
 O aluno vê "Pagar com boleto" e "Pagar com cartão" abaixo do Pix, paga na página do Asaas (informa os próprios dados lá) e o plano é liberado pelo webhook. Estornos, contestações, pagamentos em dobro e valores menores aparecem em Admin → Pagamentos, em "pagamentos para conferir" (também na auditoria `payment.asaas.review` e no log `ASAAS_EVENT_REVIEW`). Sem `ASAAS_WEBHOOK_TOKEN` nada do Asaas é oferecido ao aluno.
+
+### Boleto e cartão (Mercado Pago)
+
+Alternativa ao Asaas **só para boleto e cartão**; o Pix automático continua no Asaas. Desligado enquanto `MERCADOPAGO_BOLETO_CARD` não for `teste` ou `on`. Não tem migration: usa as mesmas funções e tabelas do Asaas (`studio_asaas`, `asaas_links`, `asaas_events`), com o prefixo `mp_` nos códigos do Mercado Pago. Se os dois estiverem ligados, vale o Mercado Pago.
+
+1. Conta Mercado Pago no CNPJ do Studio, com os dados aprovados. Em *Suas integrações*, crie uma aplicação do tipo **Checkout Pro** e ative as credenciais de produção.
+2. Na aplicação, em *Webhooks → Configurar notificações → Modo produção*: URL `https://SEU-DOMINIO/api/webhooks/mercadopago`, evento **Pagamentos**. Ao salvar, o painel mostra a **assinatura secreta**.
+3. Na Vercel, em *Environment Variables* (Production): `MERCADOPAGO_ACCESS_TOKEN` (o Access Token de produção, começa com `APP_USR-`), `MERCADOPAGO_WEBHOOK_SECRET` (a assinatura secreta) e `MERCADOPAGO_BOLETO_CARD` = `teste`. Redeploy.
+4. Admin → Pagamentos → Planos e Pix deve dizer "Mercado Pago em teste". Agora **só Bento e Brenno** veem boleto e cartão, em Planos na área do aluno; os alunos continuam só com o Pix.
+5. Faça um pagamento **de verdade** com cartão e outro com boleto. Em cada um, o plano tem de ficar ativo sozinho e o e-mail "pagamento confirmado" chegar. Depois devolva pelo Mercado Pago e desfaça em Admin → Pagamentos → Pedidos.
+6. Deu certo nos dois: troque para `MERCADOPAGO_BOLETO_CARD` = `on` e faça um redeploy. Para esconder de novo, apague a variável (o que já foi emitido continua liberando o plano se for pago; não apague a chave nem a assinatura).
+
+O parcelamento máximo é o mesmo campo do admin. No parcelado, os juros são do aluno, a não ser que a conta do Mercado Pago ofereça parcelamento sem juros. Se um aviso não chegar, o job de 5 em 5 minutos confere os pagamentos do último dia no Mercado Pago e libera quem pagou.
+
+Fora de `APP_ENV=production` só funciona a chave de uma **conta de teste** (vendedor) do Mercado Pago, e em produção só a de uma conta real: as duas começam com `APP_USR-`, então o servidor pergunta ao Mercado Pago de quem é a chave antes de abrir a primeira página de pagamento.
+
+**Ainda não foi provado contra o Mercado Pago real**: os testes usam um substituto local. O que só o passo 5 confirma: a assinatura do webhook chegando pela Vercel, as formas escondidas na página deles e o encerramento da página depois de pago.
 
 Cada arquivo roda numa única transação (`begin`/`commit`): em caso de erro, o banco fica como estava. As migrations de 2026-12-10 em diante já reatribuem o dono quando `studio_owner` existe; não é preciso rodar `202611300001` de novo depois delas.
 

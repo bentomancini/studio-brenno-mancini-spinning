@@ -96,7 +96,7 @@ $env:PLAYWRIGHT_CHROMIUM_EXECUTABLE="C:\Users\bento\AppData\Local\ms-playwright\
 npm run test:browser
 ```
 
-Os arquivos `tests/browser/full-*.spec.ts` rodam com `HARNESS_PROVIDERS=on` (`scripts/browser-all.mjs` liga sozinho): cadastro, convite, senha, renovação de sessão, Asaas (Pix, boleto, cartão e webhook), Brevo, push e cron vão de ponta a ponta contra substitutos locais, e qualquer endereço externo é bloqueado. Continuam sendo substitutos: não provam entrega real de e-mail nem o Asaas real.
+Os arquivos `tests/browser/full-*.spec.ts` rodam com `HARNESS_PROVIDERS=on` (`scripts/browser-all.mjs` liga sozinho): cadastro, convite, senha, renovação de sessão, Asaas (Pix, boleto, cartão e webhook), Brevo, push e cron vão de ponta a ponta contra substitutos locais, e qualquer endereço externo é bloqueado. `full-mercadopago.spec.ts` roda com `HARNESS_PROVIDERS=mercadopago`: Pix no Asaas, boleto e cartão no Mercado Pago. Continuam sendo substitutos: não provam entrega real de e-mail, nem o Asaas ou o Mercado Pago reais.
 
 Em outro ambiente, usar `npx playwright install chromium` se não houver navegador local, ou fornecer o executável via variável. O teste usa dois runtimes Next locais: um sem provider configurado e outro com **Auth HTTP controlado somente em `tests/browser/harness.mts` + PostgreSQL 18.6 nativo, migrações/RPCs originais**. Esse harness não existe no bundle da aplicação, não é GoTrue e não testa SMTP. Fixtures têm nomes `TEST` e existem só no banco descartável dos testes. Portas locais 3210/3211/3212 devem estar disponíveis.
 

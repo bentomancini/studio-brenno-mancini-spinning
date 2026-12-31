@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
+import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type MercadoPagoStatusDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { calendarDaysUntil, dateInZone, isStudioDay, STUDIO_TIMEZONE, studioRange } from '@/lib/ui/format';
 import { RequestError } from '@/lib/ui/api';
 import { plainText } from '@/lib/ui/extras';
@@ -174,8 +174,9 @@ function PixCheckout({ payment, pix, auto, onRetry, onCancel, busy }: { payment:
   </section>;
 }
 
-// Boleto ou cartão: opens the Asaas payment page of this order (the student types
-// their own data there). Shown under the Pix panel only when Asaas is configured.
+const companies = { asaas: 'Asaas', mercadopago: 'Mercado Pago' };
+// Boleto ou cartão: opens the payment page of this order, on Asaas or Mercado Pago (the student
+// types their own data there). Shown under the Pix panel only when one of them is on.
 function AsaasOptions({ payment, config }: { payment: PaymentDTO; config: AsaasConfigDTO }) {
   const privateApi = usePrivateApi();
   const [busy, setBusy] = useState<'boleto' | 'card' | null>(null); const [error, setError] = useState<unknown>();
@@ -184,14 +185,14 @@ function AsaasOptions({ payment, config }: { payment: PaymentDTO; config: AsaasC
     try { const { url } = await privateApi.request<AsaasCheckoutDTO>('me/billing/asaas-checkout', { method: 'POST', body: { planId: payment.planId, method } }); window.location.assign(url); }
     catch (caught) { setError(caught); setBusy(null); }
   }
-  const installments = cardInstallments(payment.amountCents, config.cardMaxInstallments);
+  const installments = cardInstallments(payment.amountCents, config.cardMaxInstallments); const company = companies[config.provider ?? 'asaas'];
   return <section className={styles.checkout} aria-labelledby="asaas-title">
-    <div className={styles.checkoutHead}><div><h2 id="asaas-title">Prefere boleto ou cartão?</h2><p>Você paga na página segura do Asaas e o plano é liberado automaticamente.</p></div></div>
+    <div className={styles.checkoutHead}><div><h2 id="asaas-title">Prefere boleto ou cartão?</h2><p>Você paga na página segura do {company} e o plano é liberado automaticamente.</p></div></div>
     <div className={`actions ${styles.payOptions}`}>
       <Button className="secondary" busy={busy === 'boleto'} disabled={!!busy} onClick={() => open('boleto')}>Pagar com boleto</Button>
       <Button className="secondary" busy={busy === 'card'} disabled={!!busy} onClick={() => open('card')}>{installments > 1 ? `Pagar com cartão (até ${installments}x)` : 'Pagar com cartão'}</Button>
     </div>
-    <p className="hint">Cartão: liberado em instantes. Boleto: liberado quando o banco compensar, em 1 a 3 dias úteis. Seus dados de pagamento ficam só com o Asaas.</p>
+    <p className="hint">Cartão: liberado em instantes. Boleto: liberado quando o banco compensar, em 1 a 3 dias úteis.{config.provider === 'mercadopago' && installments > 1 ? ' No parcelado pode haver juros: o Mercado Pago mostra o total antes de você confirmar.' : ''} Seus dados de pagamento ficam só com o {company}.</p>
     {error !== undefined && <ErrorState error={error} />}
   </section>;
 }
@@ -200,8 +201,9 @@ export function StudentPlans() {
   const privateApi = usePrivateApi();
   const resource = useResource<StudentBillingDTO>('me/billing');
   const asaas = useResource<AsaasConfigDTO>('me/billing/asaas');
-  const [returned, setReturned] = useState(false);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get('pagamento') === 'asaas') setReturned(true); }, []);
+  // Back from the payment page: sent there, or left without paying (refused card, "voltar").
+  const [returned, setReturned] = useState<keyof typeof companies | 'nao-concluido' | null>(null);
+  useEffect(() => { const from = new URLSearchParams(window.location.search).get('pagamento'); if (from === 'asaas' || from === 'mercadopago' || from === 'nao-concluido') setReturned(from); }, []);
   const [busy, setBusy] = useState<string | null>(null); const [error, setError] = useState<unknown>(); const [confirmPlan, setConfirmPlan] = useState<PlanDTO | null>(null);
   const [justCreated, setJustCreated] = useState(false); const [confirmCancel, setConfirmCancel] = useState(false); const [showPlans, setShowPlans] = useState(false);
   const ready = useSettled(resource, asaas);
@@ -263,7 +265,8 @@ export function StudentPlans() {
       {membership.status === 'active' && pending && <p className={styles.pendingTitle}>Falta pagar: {pending.planName}, {formatCents(pending.amountCents)}</p>}
       {data.requirePlan && membership.status !== 'active' && !pending && <Notice tone="warning">Para reservar aulas, você precisa de um plano ativo.</Notice>}
     </section>
-    {returned && pending && <Notice tone="success">Pagamento enviado ao Asaas. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
+    {returned === 'nao-concluido' && pending && <Notice tone="warning">O pagamento não foi concluído. Seu pedido continua guardado: tente de novo ou pague com Pix.</Notice>}
+    {returned && returned !== 'nao-concluido' && pending && <Notice tone="success">Pagamento enviado ao {companies[returned]}. Cartão é liberado em instantes; boleto, quando o banco compensar (1 a 3 dias úteis). Esta tela mostra “Plano ativo” assim que confirmar.</Notice>}
     {pending && <PixCheckout key={pending.id} payment={pending} pix={pix} auto={auto} onRetry={retryPix} busy={busy === pending.id} onCancel={() => setConfirmCancel(true)} />}
     {auto !== 'loading' && <>{pending && asaas.data?.enabled && <AsaasOptions payment={pending} config={asaas.data} />}
     <ShareClasses billing={data} reload={reload} />
@@ -476,7 +479,25 @@ function AutoPixStatus() {
     : <Notice tone="warning"><strong>Pix automático desligado.</strong> {autoPixText[data.status]} Enquanto isso, você confirma cada Pix.</Notice>;
 }
 
-// Boleto e cartão (Asaas): maximum card installments. Boleto is always single payment.
+// Boleto and card on Mercado Pago: who sees them, and what is missing. Nothing while it was never connected.
+const mercadoPagoText: Record<Exclude<MercadoPagoStatusDTO['status'], 'off'>, { ok?: boolean; title: string; text: string }> = {
+  bad_key: { title: 'Mercado Pago com problema.', text: 'A chave de acesso colada no site não parece completa. Copie de novo o Access Token de produção.' },
+  no_webhook: { title: 'Mercado Pago incompleto.', text: 'Falta a assinatura secreta do aviso de pagamento (webhook) no site. Sem ela nada é mostrado aos alunos.' },
+  wrong_account: { title: 'Mercado Pago com a conta errada.', text: 'O site está com a chave de uma conta de teste. Troque pela chave da conta real.' },
+  unavailable: { title: 'Mercado Pago não respondeu.', text: 'Ele está fora do ar ou recusou a chave de acesso. Tente de novo em instantes; se continuar, confira a chave.' },
+  hidden: { title: 'Mercado Pago conectado, mas escondido.', text: 'Ninguém vê boleto e cartão pelo Mercado Pago ainda.' },
+  testing: { title: 'Mercado Pago em teste.', text: 'Só os responsáveis pelo Studio veem boleto e cartão, em Planos na área do aluno. O pagamento é de verdade.' },
+  ready: { ok: true, title: 'Boleto e cartão ligados.', text: 'O aluno paga na página do Mercado Pago e o plano é liberado sozinho.' },
+};
+function MercadoPagoStatus() {
+  const { data, error, reload } = useResource<MercadoPagoStatusDTO>('admin/billing/mercadopago');
+  if (!data) return error !== undefined ? <ErrorState error={error} retry={reload} /> : null;
+  if (data.status === 'off') return null;
+  const { ok, title, text } = mercadoPagoText[data.status];
+  return <Notice tone={ok ? 'success' : 'warning'}><strong>{title}</strong> {text}</Notice>;
+}
+
+// Boleto e cartão: maximum card installments. Boleto is always single payment.
 function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; error?: unknown; reload: () => void } }) {
   const privateApi = usePrivateApi();
   const [value, setValue] = useState<number | null>(null); const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(); const [saved, setSaved] = useState('');
@@ -488,13 +509,14 @@ function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; e
   }
   if (!asaas.data) return asaas.error !== undefined ? <ErrorState error={asaas.error} retry={asaas.reload} /> : null;
   return <form className={`form-stack ${styles.settingsForm}`} style={{ marginTop: 32 }} onSubmit={save} aria-labelledby="asaas-settings-title">
-    <h2 id="asaas-settings-title">Boleto e cartão (Asaas)</h2>
+    <h2 id="asaas-settings-title">Boleto e cartão{asaas.data.provider ? ` (${companies[asaas.data.provider]})` : ''}</h2>
+    <MercadoPagoStatus />
     {!asaas.data.enabled && <Notice tone="warning">{asaas.data.pixAuto ? 'Boleto e cartão estão desligados no site por enquanto. Os alunos pagam só com Pix.' : 'O Asaas ainda não está conectado. Os alunos só verão boleto e cartão depois disso.'}</Notice>}
     <div className="field"><label htmlFor="card-installments">Parcelamento máximo no cartão</label>
       <select id="card-installments" value={selected} onChange={event => { setValue(Number(event.target.value)); setSaved(''); }}>
         {Array.from({ length: 12 }, (_, index) => index + 1).map(n => <option key={n} value={n}>{n === 1 ? 'Só à vista' : `Até ${n}x`}</option>)}
       </select>
-      <p className="hint">Vale para os próximos pagamentos. O boleto é sempre à vista. A taxa do Asaas no parcelado é maior que à vista.</p>
+      <p className="hint">Vale para os próximos pagamentos. O boleto é sempre à vista. {asaas.data.provider === 'mercadopago' ? 'No parcelado, o aluno paga os juros do Mercado Pago, a não ser que você ofereça parcelamento sem juros na sua conta de lá.' : 'A taxa do Asaas no parcelado é maior que à vista.'}</p>
     </div>
     {saved && <Notice tone="success">{saved}</Notice>}
     {error !== undefined && <ErrorState error={error} />}
@@ -502,14 +524,15 @@ function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; e
   </form>;
 }
 
-// Asaas payments that did not simply free a plan: money in twice, less than the price, refunds.
+// Payments that did not simply free a plan: money in twice, less than the price, refunds.
 const reviewText = (item: PaymentReviewDTO) => {
+  const company = companies[item.id.startsWith('mp_') ? 'mercadopago' : 'asaas']; // Where this money came in.
   const value = item.paidCents == null ? 'um pagamento' : formatCents(item.paidCents);
-  if (item.outcome === 'paid_twice') return `Pagou duas vezes: entrou mais ${value} por um pedido que já estava pago. Devolva pelo Asaas ou combine com o aluno.`;
-  if (item.outcome === 'amount_mismatch') return `Entrou ${value}, mas o plano custa ${formatCents(item.amountCents)}. O plano não foi liberado. Combine com o aluno ou devolva pelo Asaas.`;
-  if (item.outcome === 'discount_used') return `Entrou ${value} por um pedido antigo com o desconto de primeira compra, mas o aluno já tinha usado o desconto. A aula não foi liberada. Combine com o aluno ou devolva pelo Asaas.`;
+  if (item.outcome === 'paid_twice') return `Pagou duas vezes: entrou mais ${value} por um pedido que já estava pago. Devolva pelo ${company} ou combine com o aluno.`;
+  if (item.outcome === 'amount_mismatch') return `Entrou ${value}, mas o plano custa ${formatCents(item.amountCents)}. O plano não foi liberado. Combine com o aluno ou devolva pelo ${company}.`;
+  if (item.outcome === 'discount_used') return `Entrou ${value} por um pedido antigo com o desconto de primeira compra, mas o aluno já tinha usado o desconto. A aula não foi liberada. Combine com o aluno ou devolva pelo ${company}.`;
   if (item.outcome === 'not_pending') return `Entrou ${value} por um pedido que você desfez ou de um aluno com os dados apagados. O plano não foi liberado. Confira se é preciso devolver.`;
-  return item.event.includes('REFUNDED') ? 'O pagamento foi devolvido no Asaas, mas o plano continua ativo. Se for o caso, desfaça o pagamento em Pedidos.' : 'O aluno contestou a compra no cartão. O plano continua ativo. Veja o caso no Asaas.';
+  return item.event.includes('REFUNDED') ? `O pagamento foi devolvido no ${company}, mas o plano continua ativo. Se for o caso, desfaça o pagamento em Pedidos.` : `O aluno contestou a compra no cartão. O plano continua ativo. Veja o caso no ${company}.`;
 };
 function PaymentReviews({ reviews }: { reviews: { data?: PaymentReviewsDTO; error?: unknown; reload: () => void } }) {
   const privateApi = usePrivateApi();

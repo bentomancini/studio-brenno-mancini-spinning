@@ -11,7 +11,7 @@ import { handle } from '@/lib/server/router';
 
 const userId = randomUUID(); const sessionId = randomUUID(); const planId = randomUUID(); const orderId = randomUUID();
 const jwt = () => `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: userId, session_id: sessionId, exp: Math.floor(Date.now() / 1000) + 900 })).toString('base64url')}.test-contract-only`;
-const PAYLOAD = '000201PIXTEST';
+const PAYLOAD = '000201PIXTEST'; const MP_PAGE = 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=pref-1';
 type Order = { id: string; planId: string; amountCents: number; planName: string; reference: string; manualPix: boolean; checkoutLinks: Record<string, string> | null };
 let role: string; let order: Order | null; let manualKey: boolean; let provider: 'ok' | 'down'; let attach: () => { data?: unknown; error?: unknown };
 const requests: string[] = [];
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks(); vi.unstubAllEnvs(); vi.spyOn(console, 'error').mockImplementation(() => {}); requests.length = 0;
   role = 'student'; manualKey = true; provider = 'ok'; attach = () => ({ data: {} });
   order = { id: orderId, planId, amountCents: 13995, planName: 'Pacote', reference: 'SBMTESTE00000001', manualPix: false, checkoutLinks: null };
-  for (const [name, value] of Object.entries({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost:3000', SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'test-key-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key-placeholder', ASAAS_API_KEY: '', ASAAS_WEBHOOK_TOKEN: '', ASAAS_BOLETO_CARD: '' })) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost:3000', SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'test-key-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key-placeholder', ASAAS_API_KEY: '', ASAAS_WEBHOOK_TOKEN: '', ASAAS_BOLETO_CARD: '', MERCADOPAGO_ACCESS_TOKEN: '', MERCADOPAGO_WEBHOOK_SECRET: '', MERCADOPAGO_BOLETO_CARD: '' })) vi.stubEnv(name, value);
   fakes.normal.auth.getUser.mockResolvedValue({ data: { user: { id: userId, email: 'test@example.invalid' } }, error: null });
   fakes.normal.auth.getSession.mockResolvedValue({ data: { session: { access_token: jwt() } }, error: null });
   fakes.normal.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
@@ -45,6 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     requests.push(`${init?.method} ${new URL(url).pathname}`);
     if (provider === 'down') throw new Error('timeout');
+    if (new URL(url).hostname === 'api.mercadopago.com') return Response.json(url.endsWith('/users/me') ? { tags: ['test_user'] } : { id: 'pref-1', init_point: MP_PAGE });
     return Response.json(url.includes('addressKeys') ? { data: [{ key: 'evp', type: 'EVP', status: 'ACTIVE' }] } : url.includes('paymentLinks') ? { id: 'lnk_1', url: 'https://sandbox.asaas.com/c/1' } : { id: 'qr_1', payload: PAYLOAD });
   }));
 });
@@ -102,6 +103,36 @@ test('boleto/card pays the open order as it is; it never checks out again at a n
   vi.stubEnv('ASAAS_WEBHOOK_TOKEN', '');
   expect(await api('me/billing/asaas-checkout', 'POST', { planId, method: 'card' })).toMatchObject({ status: 503, code: 'PAYMENT_PROVIDER_UNCONFIGURED' });
   expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: false, pixAuto: false });
+});
+
+describe('boleto and card on Mercado Pago, Pix on Asaas', () => {
+  const mercadoPago = (flag: string) => { asaas(); vi.stubEnv('MERCADOPAGO_ACCESS_TOKEN', `APP_USR-${'0'.repeat(40)}`); vi.stubEnv('MERCADOPAGO_WEBHOOK_SECRET', 'assinatura-secreta-de-teste'); vi.stubEnv('MERCADOPAGO_BOLETO_CARD', flag); };
+  const pay = (method: string) => api('me/billing/asaas-checkout', 'POST', { planId, method });
+  test('connected but hidden: the student sees only Pix, and nothing reaches Mercado Pago', async () => {
+    mercadoPago(''); role = 'admin'; expect((await api('me/billing/asaas')).data).toEqual({ enabled: false, pixAuto: true, cardMaxInstallments: 1 }); expect(await pay('card')).toMatchObject({ status: 503, code: 'PAYMENT_PROVIDER_UNCONFIGURED' }); expect(requests).toEqual([]);
+    expect(await api('me/billing/asaas-pix', 'POST', {})).toMatchObject({ status: 200, data: { payload: PAYLOAD } });
+  });
+  test('"teste": only the owners of the Studio see it, students and the teacher do not', async () => {
+    mercadoPago('teste'); expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: false, pixAuto: true }); expect((await pay('card')).status).toBe(503);
+    role = 'admin'; expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: true, provider: 'mercadopago', pixAuto: true }); expect(await pay('card')).toMatchObject({ status: 200, data: { url: MP_PAGE } });
+    fakes.normal.auth.getUser.mockResolvedValue({ data: { user: { id: userId, email: 'professor@example.invalid' } }, error: null }); expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: false }); expect((await pay('card')).status).toBe(503);
+  });
+  test('on: the page is recorded in the open order with the mp_ prefix, reused after, and an old Asaas link is not', async () => {
+    mercadoPago('on'); vi.stubEnv('ASAAS_BOLETO_CARD', 'on'); order = { ...order!, checkoutLinks: { card: 'https://sandbox.asaas.com/c/old', pix: PAYLOAD } };
+    expect(await pay('card')).toMatchObject({ status: 200, data: { url: MP_PAGE } }); expect(actions(fakes.normal, 'studio_billing')).toEqual(['me.read']); expect(requests).toContain('POST /checkout/preferences');
+    expect(fakes.admin.rpc).toHaveBeenCalledWith('studio_asaas', { p_action: 'checkout.attach', p_body: { paymentId: orderId, linkId: 'mp_pref-1', url: MP_PAGE, method: 'card' } });
+    order = { ...order!, checkoutLinks: { card: MP_PAGE } }; requests.length = 0; expect(await pay('card')).toMatchObject({ status: 200, data: { url: MP_PAGE } }); expect(requests).toEqual([]);
+    // Back to Asaas: the page of Mercado Pago is not reused either.
+    vi.stubEnv('MERCADOPAGO_BOLETO_CARD', ''); expect(await pay('card')).toMatchObject({ status: 200, data: { url: 'https://sandbox.asaas.com/c/1' } });
+  });
+  test('Mercado Pago down or the order closed meanwhile: an error, never a page that is not recorded', async () => {
+    mercadoPago('on'); provider = 'down'; expect(await pay('boleto')).toMatchObject({ status: 502, code: 'PAYMENT_PROVIDER_UNAVAILABLE' }); provider = 'ok';
+    attach = () => ({ error: { code: 'PT409', message: 'PAYMENT_NOT_PENDING' } }); expect(await pay('boleto')).toMatchObject({ status: 409, code: 'PAYMENT_NOT_PENDING' });
+  });
+  test('its situation is only for the owners', async () => {
+    mercadoPago('teste'); expect((await api('admin/billing/mercadopago')).status).toBe(403); role = 'admin'; expect((await api('admin/billing/mercadopago')).data).toEqual({ status: 'testing' });
+    fakes.normal.auth.getUser.mockResolvedValue({ data: { user: { id: userId, email: 'professor@example.invalid' } }, error: null }); expect((await api('admin/billing/mercadopago')).status).toBe(403);
+  });
 });
 
 test('payment reviews: admin only, empty before the migration, one resolve per event', async () => {

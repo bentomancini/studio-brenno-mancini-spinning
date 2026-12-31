@@ -13,7 +13,8 @@ async function command(actor: Actor, action: string, body: unknown = {}, id: str
   return db.as(actor, async client => (await client.query('select public.studio_command(p_action => $1, p_id => $2, p_body => $3::jsonb, p_key => $4, p_version => $5, p_expected_actor => $6::uuid) result', [action, id, JSON.stringify(body), key, version, expectedActor])).rows[0].result);
 }
 // HARNESS_PROVIDERS=on: complete sign-up/invite/recovery/refresh, and local Asaas, Brevo and push.
-const providers = process.env.HARNESS_PROVIDERS === 'on' ? await startProviders() : null;
+// HARNESS_PROVIDERS=mercadopago: the same, with boleto and card on a local Mercado Pago.
+const providers = process.env.HARNESS_PROVIDERS === 'on' ? await startProviders('asaas') : process.env.HARNESS_PROVIDERS === 'mercadopago' ? await startProviders('mercadopago') : null;
 const ORIGIN = 'http://127.0.0.1:3210'; const SERVICE_KEY = 'test-service-placeholder';
 const accounts = new Map<string, { actor: Actor; password: string | null; name: string; unconfirmed?: boolean; banned?: boolean }>();
 for (const [email, role, name] of [['student-ui@example.invalid', 'student', 'TEST · Aluno UI'], ['admin-ui@example.invalid', 'admin', 'TEST · Admin UI']] as const) {
@@ -103,9 +104,11 @@ async function fullAuth(path: string, method: string, search: URLSearchParams, b
   return null;
 }
 /** What a spec cannot wait for (hours, days) or see from outside. */
-async function control(body: { action: string; id?: string; value?: number }) {
+async function control(body: { action: string; id?: string; value?: number; payment?: Record<string, unknown> }) {
   if (body.action === 'token-ttl') tokenTtl = body.value!;
   else if (body.action === 'asaas-down') providers!.asaas.down = !!body.value;
+  // The payment as Mercado Pago has it now (a new one, or a new situation of the same id).
+  else if (body.action === 'mercadopago-payment') { const { payments } = providers!.mercadoPago; const at = payments.findIndex(item => item.id === body.payment!.id); if (at < 0) payments.push(body.payment!); else payments[at] = body.payment!; }
   else if (body.action === 'reserved-hours-ago') await db.rows("update app_private.reservations set created_at=created_at-make_interval(hours=>$2) where session_id=$1", [body.id, body.value]);
   else if (body.action === 'plan-expires-in-hours') await db.rows("update app_private.plan_payments set expires_at=now()+make_interval(hours=>$2) where id=$1", [body.id, body.value]);
   else throw new Error('unknown control action');
@@ -117,7 +120,7 @@ const provider = createServer(async (request, response) => {
     const url = new URL(request.url!, 'http://127.0.0.1:3211');
     let raw = ''; for await (const chunk of request) raw += chunk.toString(); const body = raw ? JSON.parse(raw) : {};
     const auth = sessionsByToken.get((request.headers.authorization ?? '').replace(/^Bearer /i, ''));
-    if (providers && url.pathname === '/__test/providers') return send(200, { mail: providers.mail, push: providers.push.length, asaas: providers.asaas, refreshes });
+    if (providers && url.pathname === '/__test/providers') return send(200, { mail: providers.mail, push: providers.push.length, asaas: providers.asaas, mercadoPago: providers.mercadoPago, refreshes });
     if (providers && url.pathname === '/__test/control') { await control(body); return send(200, {}); }
     const service = request.headers.authorization === `Bearer ${SERVICE_KEY}`;
     if (auth && auth.exp <= Date.now() / 1000) return send(401, { code: 'bad_jwt', msg: 'token is expired' });

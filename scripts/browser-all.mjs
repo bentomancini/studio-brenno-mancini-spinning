@@ -2,7 +2,8 @@
 // The specs share one seeded class, bike and accounts, and several of them
 // change that state (reservations, profile names, login rate-limit buckets).
 // One harness per file makes the result independent of file order.
-// full-*.spec.ts also get local stand-ins for e-mail, Asaas and push (HARNESS_PROVIDERS).
+// full-*.spec.ts also get local stand-ins for e-mail, Asaas and push (HARNESS_PROVIDERS);
+// full-mercadopago*.spec.ts, boleto and card on a local Mercado Pago too.
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ const results = [];
 for (const file of files) {
   console.log(`\n=== ${file}`);
   const started = Date.now();
-  const run = spawnSync(process.execPath, [cli, 'test', '-c', 'tests/browser/all.config.ts', file], { stdio: 'inherit', env: { ...process.env, ...(file.startsWith('full-') ? { HARNESS_PROVIDERS: 'on' } : {}) } });
+  const run = spawnSync(process.execPath, [cli, 'test', '-c', 'tests/browser/all.config.ts', file], { stdio: 'inherit', env: { ...process.env, ...(file.startsWith('full-') ? { HARNESS_PROVIDERS: file.includes('mercadopago') ? 'mercadopago' : 'on' } : {}) } });
   results.push({ file, ok: run.status === 0, seconds: Math.round((Date.now() - started) / 1000) });
 }
 console.log('\n=== Resumo');

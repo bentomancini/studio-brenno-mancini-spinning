@@ -69,12 +69,15 @@ export const operationKey = z.string().min(8).max(128).regex(/^[A-Za-z0-9_-]+$/)
 
 // Plans and manual Pix payments.
 export const checkout = z.strictObject({ planId: uuid });
-/** Boleto (sempre à vista) ou cartão (até o parcelamento do admin), pagos na página do Asaas. */
+/** Boleto (sempre à vista) ou cartão (até o parcelamento do admin), pagos na página do Asaas ou do Mercado Pago. */
 export const asaasCheckout = z.strictObject({ planId: uuid, method: z.enum(['boleto', 'card']) });
 export const asaasInstallments = z.strictObject({ cardMaxInstallments: z.number().int().min(1).max(12) });
 export type AsaasCheckoutDTO = { url: string };
-/** enabled: boleto and card are offered. pixAuto: each order gets its own Asaas Pix code and the plan is freed by the webhook. */
-export type AsaasConfigDTO = { enabled: boolean; pixAuto: boolean; cardMaxInstallments: number };
+export type CardProvider = 'asaas' | 'mercadopago';
+/** enabled: boleto and card are offered (provider: on whose page). pixAuto: each order gets its own Asaas Pix code and the plan is freed by the webhook. */
+export type AsaasConfigDTO = { enabled: boolean; provider?: CardProvider; pixAuto: boolean; cardMaxInstallments: number };
+/** Admin diagnosis of boleto and card on Mercado Pago. hidden: ready, but nobody sees it. testing: only the owners see it. */
+export type MercadoPagoStatusDTO = { status: 'off' | 'bad_key' | 'no_webhook' | 'wrong_account' | 'unavailable' | 'hidden' | 'testing' | 'ready' };
 /** payload null: this order is paid with the manual Pix. */
 export type AsaasPixDTO = { payload: string | null };
 /** Admin diagnosis of the automatic Pix. */

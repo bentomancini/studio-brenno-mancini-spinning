@@ -1,9 +1,9 @@
 // TEST ONLY, preloaded into the app by the harness (HARNESS_PROVIDERS=on): sends the calls to
-// Asaas, Brevo and the push service to the local fakes, and refuses any other outside address.
+// Asaas, Mercado Pago, Brevo and the push service to the local fakes, and refuses any other outside address.
 import { createRequire } from 'node:module';
 
 const LOCAL = 'http://127.0.0.1:3213';
-const fakes = { 'api-sandbox.asaas.com': '/asaas', 'api.brevo.com': '/brevo', 'fcm.googleapis.com': '/push' };
+const fakes = { 'api-sandbox.asaas.com': '/asaas', 'api.mercadopago.com': '/mercadopago', 'api.brevo.com': '/brevo', 'fcm.googleapis.com': '/push' };
 const isLocal = host => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
 
 const realFetch = globalThis.fetch;

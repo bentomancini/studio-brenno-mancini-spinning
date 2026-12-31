@@ -7,6 +7,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cardInstallments } from '@/lib/pix';
 import { ApiError } from './errors';
+import { expirePreferences, isMercadoPagoId, mercadoPagoConfig } from './mercadopago';
 import { rpc } from './rpc';
 import { authAdminClient } from './supabase';
 
@@ -124,18 +125,21 @@ export async function deactivatePaymentLinks(config: AsaasConfig, ids: string[],
 }
 
 /**
- * Closes the Asaas links of orders that left "pending" by any path (paid, confirmed
- * by the admin, rejected, replaced, cancelled, anonymized), so nobody pays an order
- * twice. Runs after each paid webhook and every 5 minutes with the notifications job.
+ * Closes the Asaas links and Mercado Pago pages of orders that left "pending" by any path
+ * (paid, confirmed by the admin, rejected, replaced, cancelled, anonymized), so nobody pays
+ * an order twice. Runs after each paid webhook and every 5 minutes with the notifications job.
  * Never throws; links that failed stay listed and are retried next time.
  */
-export async function closeStaleLinks(config: AsaasConfig | null = asaasConfig(), service?: ReturnType<typeof serviceAsaas>, fetcher?: Fetch) {
-  if (!config) return 0; // Without Asaas: no database client, nothing to do.
+export async function closeStaleLinks(config: AsaasConfig | null = asaasConfig(), service?: ReturnType<typeof serviceAsaas>, fetcher?: Fetch, mercadoPago = mercadoPagoConfig()) {
+  if (!config && !mercadoPago) return 0; // Without a provider: no database client, nothing to do.
   try {
     service ??= serviceAsaas();
     const { linkIds, pixIds = [] } = await service.stale();
     if (!linkIds.length && !pixIds.length) return 0;
-    const closed = (await Promise.all([deactivatePaymentLinks(config, linkIds, fetcher), deactivatePaymentLinks(config, pixIds, fetcher, 'pix')])).flat();
+    const pages = linkIds.filter(isMercadoPagoId); const links = linkIds.filter(id => !isMercadoPagoId(id));
+    const closed = (await Promise.all([config ? deactivatePaymentLinks(config, links, fetcher) : [], config ? deactivatePaymentLinks(config, pixIds, fetcher, 'pix') : [],
+      // Without its key a page can never be closed: leave the list, which is short and shared with the Pix codes.
+      mercadoPago ? expirePreferences(mercadoPago, pages, fetcher) : pages])).flat();
     if (closed.length) await service.closed(closed);
     return closed.length;
   } catch { return 0; }
