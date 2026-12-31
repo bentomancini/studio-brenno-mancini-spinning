@@ -251,7 +251,7 @@ export function StudentPlans() {
       <span className={styles.currentLabel}>{membership.status === 'active' ? <><Icon name="check" size={14} />Plano ativo</> : 'Seu plano'}</span>
       {membership.status !== 'active' ? pending ? <>
         <h2 className={styles.pendingTitle}>Falta pagar: {pending.planName}, {formatCents(pending.amountCents)}</h2>
-        <p>{waiting ? 'Use o Pix abaixo. Assim que o pagamento cair, seu plano é liberado sozinho.' : asaas.data?.enabled ? 'Use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
+        <p>{waiting ? 'Use o Pix abaixo. Assim que o pagamento cair, seu plano é liberado sozinho.' : asaas.data?.enabled ? 'Use o Pix abaixo ou, mais embaixo, boleto ou cartão. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : auto ? 'Use o Pix abaixo. Se já pagou, é só aguardar a confirmação: seu plano fica ativo aqui.' : 'Use o código Pix abaixo. Se já pagou, é só aguardar o Studio conferir: seu plano fica ativo aqui.'}</p>
       </> : <>
         <h2>{usedUp(membership) ? 'Suas aulas acabaram' : membership.status === 'expired' ? 'Plano vencido' : 'Nenhum plano ativo'}</h2>
         <p>{usedUp(membership) ? `Você já usou${membership.shared?.given.length ? ' ou enviou' : ''} todas as suas aulas. Escolha um plano para continuar.` : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
@@ -489,7 +489,7 @@ function CardInstallmentsSettings({ asaas }: { asaas: { data?: AsaasConfigDTO; e
   if (!asaas.data) return asaas.error !== undefined ? <ErrorState error={asaas.error} retry={asaas.reload} /> : null;
   return <form className={`form-stack ${styles.settingsForm}`} style={{ marginTop: 32 }} onSubmit={save} aria-labelledby="asaas-settings-title">
     <h2 id="asaas-settings-title">Boleto e cartão (Asaas)</h2>
-    {!asaas.data.enabled && <Notice tone="warning">O Asaas ainda não está conectado. Os alunos só verão boleto e cartão depois disso.</Notice>}
+    {!asaas.data.enabled && <Notice tone="warning">{asaas.data.pixAuto ? 'Boleto e cartão estão desligados no site por enquanto. Os alunos pagam só com Pix.' : 'O Asaas ainda não está conectado. Os alunos só verão boleto e cartão depois disso.'}</Notice>}
     <div className="field"><label htmlFor="card-installments">Parcelamento máximo no cartão</label>
       <select id="card-installments" value={selected} onChange={event => { setValue(Number(event.target.value)); setSaved(''); }}>
         {Array.from({ length: 12 }, (_, index) => index + 1).map(n => <option key={n} value={n}>{n === 1 ? 'Só à vista' : `Até ${n}x`}</option>)}

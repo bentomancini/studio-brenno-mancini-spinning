@@ -73,7 +73,7 @@ export const checkout = z.strictObject({ planId: uuid });
 export const asaasCheckout = z.strictObject({ planId: uuid, method: z.enum(['boleto', 'card']) });
 export const asaasInstallments = z.strictObject({ cardMaxInstallments: z.number().int().min(1).max(12) });
 export type AsaasCheckoutDTO = { url: string };
-/** pixAuto: each order gets its own Asaas Pix code and the plan is freed by the webhook. */
+/** enabled: boleto and card are offered. pixAuto: each order gets its own Asaas Pix code and the plan is freed by the webhook. */
 export type AsaasConfigDTO = { enabled: boolean; pixAuto: boolean; cardMaxInstallments: number };
 /** payload null: this order is paid with the manual Pix. */
 export type AsaasPixDTO = { payload: string | null };

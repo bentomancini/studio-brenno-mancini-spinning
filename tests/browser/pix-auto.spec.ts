@@ -9,7 +9,7 @@ async function simulateAsaas(page: Page, answer: 'ok' | 'down') {
   const calls = { pix: 0 };
   // The server without Asaas keeps every order with the manual Pix: undo only that mark in the page.
   await page.route('**/api/v1/me/billing', async route => { const response = await route.fetch(); const body = await response.json(); if (body.data?.membership?.pending) body.data.membership.pending.manualPix = false; await route.fulfill({ response, json: body }); });
-  await page.route('**/api/v1/me/billing/asaas', route => route.fulfill({ json: { data: { enabled: true, pixAuto: true, cardMaxInstallments: 1 } } }));
+  await page.route('**/api/v1/me/billing/asaas', route => route.fulfill({ json: { data: { enabled: false, pixAuto: true, cardMaxInstallments: 1 } } })); // As on the real site: only Pix.
   await page.route('**/api/v1/me/billing/asaas-pix', route => { calls.pix++; return answer === 'ok' ? route.fulfill({ json: { data: { payload: CODE } } }) : route.fulfill({ status: 503, json: { error: { code: 'PAYMENT_PROVIDER_UNCONFIGURED' } } }); });
   return calls;
 }
@@ -39,6 +39,7 @@ test('Pix automático: código do pedido, plano ativo sem recarregar a página e
     await page.unrouteAll(); const calls = await simulateAsaas(page, 'ok'); await page.goto('/aluno/planos');
     const panel = page.getByRole('region', { name: 'Pague com Pix' });
     await expect(panel.getByText('liberado sozinho')).toBeVisible();
+    await expect(page.getByText(/boleto|cartão/i)).toHaveCount(0); // Boleto and card are off: nothing on the screen offers them.
     await expect(panel.getByRole('link', { name: 'Enviar comprovante pelo WhatsApp' })).toHaveCount(0);
     await panel.getByRole('button', { name: 'Copiar código Pix' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(CODE);

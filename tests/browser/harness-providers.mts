@@ -51,7 +51,7 @@ export async function startProviders() {
     mail, push, asaas, authMail, close: () => server.close(), secrets: { webhookToken, cronSecret },
     env: {
       NODE_OPTIONS: `--import ${pathToFileURL(resolve('tests/browser/provider-redirect.mjs')).href}`,
-      ASAAS_API_KEY: `aact_hmlg_${'t'.repeat(40)}`, ASAAS_WEBHOOK_TOKEN: webhookToken, BREVO_API_KEY: 'test-brevo-placeholder-key', NOTIFY_CRON_SECRET: cronSecret,
+      ASAAS_API_KEY: `aact_hmlg_${'t'.repeat(40)}`, ASAAS_WEBHOOK_TOKEN: webhookToken, ASAAS_BOLETO_CARD: 'on', BREVO_API_KEY: 'test-brevo-placeholder-key', NOTIFY_CRON_SECRET: cronSecret,
     },
   };
 }

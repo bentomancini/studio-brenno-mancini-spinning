@@ -5,7 +5,7 @@ import { ApiError } from './errors';
 import { env } from './env';
 import { body, endpoint, expectedActor, version } from './http';
 import { rpc } from './rpc';
-import { asaasConfig, asaasEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, serviceAsaas } from './asaas';
+import { asaasConfig, asaasEnabled, boletoCardEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, serviceAsaas } from './asaas';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
 import { anonymizeAuthIdentity, authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
@@ -157,8 +157,8 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
     if (path.length === 5 && path[2] === 'payments' && path[4] === 'cancel' && method === 'POST') return billing('me.payment.cancel', await emptyBody(request), id(path[3]));
     if (path.length === 3 && path[2] === 'asaas' && method === 'GET') {
       const settings = await rpc<{ cardMaxInstallments: number }>(client, 'studio_asaas_settings', { p_installments: null, p_expected_actor: null });
-      const enabled = asaasEnabled(asaasConfig());
-      return { enabled, pixAuto: enabled, cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
+      const config = asaasConfig();
+      return { enabled: boletoCardEnabled(config), pixAuto: asaasEnabled(config), cardMaxInstallments: settings.cardMaxInstallments } satisfies C.AsaasConfigDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-pix' && method === 'POST') {
       const config = asaasConfig(); await emptyBody(request);
@@ -184,7 +184,7 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       return { payload: code.payload } satisfies C.AsaasPixDTO;
     }
     if (path.length === 3 && path[2] === 'asaas-checkout' && method === 'POST') {
-      const config = asaasConfig(); if (!asaasEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
+      const config = asaasConfig(); if (!boletoCardEnabled(config)) throw new ApiError(503, 'PAYMENT_PROVIDER_UNCONFIGURED');
       const input = await body(request, C.asaasCheckout);
       // The open order as the student sees it: checking out again could replace it at a new price
       // (e.g. the promotion ended meanwhile). Reuse its link of this method if there is one.

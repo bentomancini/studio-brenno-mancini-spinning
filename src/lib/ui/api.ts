@@ -42,7 +42,7 @@ const messages: Record<string, string> = {
   RESERVATION_LIMIT: 'Você já tem o máximo de reservas ativas. Cancele uma ou aguarde a próxima aula passar.', CANCELLATION_WINDOW: 'Não dá mais para cancelar pelo app: o prazo terminou. Fale com o Studio.',
   BIKE_REQUIRED: 'Escolha uma bike para continuar.', BIKE_TAKEN: 'Esta bike acabou de ser reservada por outra pessoa. Escolha outra.',
   BIKE_NOT_IN_SESSION: 'Esta bike não faz parte da aula. Escolha outra.', BIKE_UNAVAILABLE: 'Esta bike está indisponível. Escolha outra.',
-  PAYMENT_PROVIDER_UNAVAILABLE: 'Não foi possível abrir o pagamento por boleto ou cartão agora. Tente de novo em instantes ou pague por Pix.', PAYMENT_PROVIDER_UNCONFIGURED: 'Pagamento por boleto ou cartão ainda não está disponível. Pague por Pix.', BIKE_NOT_ALLOWED: 'Esta aula não permite escolher bike.',
+  PAYMENT_PROVIDER_UNAVAILABLE: 'Não foi possível abrir o pagamento por boleto ou cartão agora. Tente de novo em instantes ou pague por Pix.', PAYMENT_PROVIDER_UNCONFIGURED: 'Pagamento por boleto ou cartão não está disponível no momento. Pague por Pix.', BIKE_NOT_ALLOWED: 'Esta aula não permite escolher bike.',
   ADMIN_ON_BEHALF_UNCONFIGURED_OR_DENIED: 'As políticas do Studio não deixam reservar ou cancelar pelo aluno. Para mudar, abra o menu e toque em Políticas.',
   VERSION_CONFLICT: 'Este registro foi alterado por outra pessoa. Atualize e faça a mudança de novo.',
   RESOURCE_IN_USE: 'Este cadastro está em uso em uma aula. Troque ou cancele essa aula antes de arquivar.', RESOURCE_CONFLICT: 'Já existe um cadastro igual. Confira a lista.',

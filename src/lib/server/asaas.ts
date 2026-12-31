@@ -85,6 +85,12 @@ export function testKeyOnRealSite(config: AsaasConfig | null, appEnv = process.e
  * what frees the plan: without it the student would pay and stay without a plan.
  */
 export function asaasEnabled(config: AsaasConfig | null, appEnv = process.env.APP_ENV): config is AsaasConfig { return !!config?.webhookToken && !testKeyOnRealSite(config, appEnv); }
+/**
+ * Boleto and card are offered only with ASAAS_BOLETO_CARD=on. Off since 31/12/2026: on the
+ * Studio's Asaas account the card was being refused and the boleto failing on the Asaas page. Automatic Pix and the
+ * webhook do not depend on it, so a boleto already issued still frees the plan when paid.
+ */
+export function boletoCardEnabled(config: AsaasConfig | null, flag = process.env.ASAAS_BOLETO_CARD): config is AsaasConfig { return flag?.trim() === 'on' && asaasEnabled(config); }
 
 type PixAddressKey = { key?: string; type?: string; status?: string };
 /** The account's Pix key that receives the payments; a random key (EVP) first, since the payer can see it. */

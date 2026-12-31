@@ -159,6 +159,8 @@ Usa a mesma chave de API e o mesmo webhook do boleto e cartão (abaixo). Precisa
 
 ### Boleto e cartão (Asaas)
 
+**Desligados desde 31/12/2026: o site mostra só o Pix.** Na conta do Studio, o cartão era recusado e o boleto falhava na página do Asaas. Para ligar de novo, quando o Asaas resolver: na Vercel, `ASAAS_BOLETO_CARD` = `on` em *Environment Variables* e um redeploy (sem mudar código). O Pix automático e o webhook não dependem disso: um boleto já emitido ainda libera o plano se for pago.
+
 1. Aplique `202612150001_asaas_boleto_card.sql`.
 2. Teste primeiro no **sandbox**, só no seu computador ou em um site de teste (conta separada em sandbox.asaas.com). Em *Integrações → Chaves de API*, gere a chave (começa com `$aact_hmlg_`).
 3. Gere um token para o webhook: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.

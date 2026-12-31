@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks(); vi.unstubAllEnvs(); vi.spyOn(console, 'error').mockImplementation(() => {}); requests.length = 0;
   role = 'student'; manualKey = true; provider = 'ok'; attach = () => ({ data: {} });
   order = { id: orderId, planId, amountCents: 13995, planName: 'Pacote', reference: 'SBMTESTE00000001', manualPix: false, checkoutLinks: null };
-  for (const [name, value] of Object.entries({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost:3000', SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'test-key-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key-placeholder', ASAAS_API_KEY: '', ASAAS_WEBHOOK_TOKEN: '' })) vi.stubEnv(name, value);
+  for (const [name, value] of Object.entries({ APP_ENV: 'test', APP_ORIGIN: 'http://localhost:3000', SUPABASE_URL: 'http://127.0.0.1:54321', SUPABASE_PUBLISHABLE_KEY: 'test-key-placeholder', SUPABASE_SERVICE_ROLE_KEY: 'test-service-key-placeholder', ASAAS_API_KEY: '', ASAAS_WEBHOOK_TOKEN: '', ASAAS_BOLETO_CARD: '' })) vi.stubEnv(name, value);
   fakes.normal.auth.getUser.mockResolvedValue({ data: { user: { id: userId, email: 'test@example.invalid' } }, error: null });
   fakes.normal.auth.getSession.mockResolvedValue({ data: { session: { access_token: jwt() } }, error: null });
   fakes.normal.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
@@ -86,8 +86,17 @@ describe('one Pix code per order', () => {
   });
 });
 
+test('only Pix: boleto and card stay off until ASAAS_BOLETO_CARD=on, even with an old link, and automatic Pix keeps working', async () => {
+  asaas(); order = { ...order!, checkoutLinks: { card: 'https://sandbox.asaas.com/c/old' } };
+  expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: false, pixAuto: true });
+  for (const method of ['boleto', 'card']) expect(await api('me/billing/asaas-checkout', 'POST', { planId, method })).toMatchObject({ status: 503, code: 'PAYMENT_PROVIDER_UNCONFIGURED' });
+  expect(requests).toEqual([]);
+  expect(await api('me/billing/asaas-pix', 'POST', {})).toMatchObject({ status: 200, data: { payload: PAYLOAD } });
+});
+
 test('boleto/card pays the open order as it is; it never checks out again at a new price', async () => {
-  asaas();
+  asaas(); vi.stubEnv('ASAAS_BOLETO_CARD', 'on');
+  expect((await api('me/billing/asaas')).data).toMatchObject({ enabled: true, pixAuto: true });
   expect(await api('me/billing/asaas-checkout', 'POST', { planId, method: 'boleto' })).toMatchObject({ status: 200, data: { url: 'https://sandbox.asaas.com/c/1' } });
   expect(actions(fakes.normal, 'studio_billing')).toEqual(['me.read']);
   vi.stubEnv('ASAAS_WEBHOOK_TOKEN', '');
