@@ -60,6 +60,13 @@
 .sessionRow .time { margin-bottom: 2px; display: block; color: var(--accent); font-weight: 700; }
 .sessionRow :global(.badge) { justify-self: start; }
 .sessionRow :global(.button) { justify-self: end; }
+/* Por que não dá para reservar: embaixo do nome e das vagas, na largura dos dois. */
+.withReason { row-gap: 6px; }
+.withReason > div:first-child { grid-column: 1; grid-row: 1 / span 2; }
+.withReason > div:nth-child(2) { grid-column: 2; grid-row: 1; }
+.withReason > div:nth-child(3) { grid-column: 3; grid-row: 1; }
+.withReason > :global(.button) { grid-column: 4; grid-row: 1 / span 2; }
+.rowReason { grid-column: 2 / 4; grid-row: 2; }
 .rowMeta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 /* A etiqueta quebra a linha em vez de passar por cima do botão. */
 .sessionRow .rowMeta :global(.badge) { max-width: 100%; white-space: normal; }
@@ -248,7 +255,6 @@
   .sessionRow > div:first-child { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
   .sessionRow > div:first-child .time { font-size: 20px; }
   .sessionRow > div:nth-child(3) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; background: #161917; padding: 8px 12px; border-radius: 8px; }
-  .sessionRow > div:nth-child(3) > small { grid-column: 1 / -1; }
   .sessionRow > div:nth-child(3) p { margin: 0; }
   .sessionRow > :global(.button) { width: 100%; justify-content: center; min-height: 48px; }
   .sessionRow h3 { font-size: 18px; }
@@ -276,6 +282,7 @@
 
   /* No celular, a reserva aparece logo abaixo do título, sem rolar. */
   .detailGrid { margin-top: 0; }
+  .detailStatus { margin-bottom: 16px; }
   .detailGrid > .bookingPanel { order: -1; }
   .sessionFacts .details { display: none; }
   .bookingPanel { padding: 18px; position: static; }
@@ -338,7 +345,6 @@
   .sessionRow > div:nth-child(2) { grid-column: 2; grid-row: 1; }
   .sessionRow > div:nth-child(3) { display: block; grid-column: 2; grid-row: 2; padding: 0; border-radius: 0; background: none; font-size: 15px; }
   .sessionRow > div:nth-child(3) p { display: inline; margin-left: 4px; }
-  .sessionRow > div:nth-child(3) > small { display: block; }
   .sessionRow h3 { margin-bottom: 0; }
   .sessionRow .rowMeta { margin-top: 4px; }
   .sessionRow .rowMeta:empty { display: none; }
@@ -347,6 +353,8 @@
   /* A button that moves becomes the frame of its ::after: the tap area would shrink under the finger and the card would not open. */
   .sessionRow > :global(.button):is(:hover, :active):not(:disabled) { transform: none; }
   .sessionRow > :global(.button) svg { display: none; }
+  .withReason > div:first-child, .withReason > :global(.button) { grid-row: 1 / span 3; }
+  .rowReason { grid-column: 2; grid-row: 3; }
 
   .dateArea { display: flex; flex-direction: column; margin-bottom: 20px; }
   .weekNav { display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 12px; margin-bottom: 12px; text-align: center; font-size: 18px; }
@@ -382,6 +390,9 @@
   .sessionRow > div:first-child { grid-row: 1 / span 3; }
   .sessionRow > div:nth-child(2), .sessionRow > div:nth-child(3) { grid-column: 2 / -1; }
   .sessionRow > :global(.button) { grid-column: 2 / -1; grid-row: 3; width: 100%; margin-top: 8px; }
+  .withReason > div:first-child { grid-row: 1 / span 4; }
+  .rowReason { grid-column: 2 / -1; }
+  .withReason > :global(.button) { grid-row: 4; }
 }
 
 /* iPad em pé (e tablets): usa a largura toda, com listas em linha e botões grandes para o toque.
@@ -408,6 +419,7 @@
   .day { min-height: 74px; }
 
   .sessionRow { display: grid; grid-template-columns: 84px minmax(0, 1fr) 130px auto; align-items: center; gap: 18px; padding: 18px 20px; }
+  .withReason { row-gap: 6px; }
   .sessionRow > div:first-child { display: block; border-bottom: 0; padding-bottom: 0; }
   .sessionRow > div:nth-child(3) { display: block; grid-column: 3; padding: 0; background: none; }
   .sessionRow > :global(.button) { grid-column: 4; width: auto; white-space: nowrap; }

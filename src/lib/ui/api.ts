@@ -1,4 +1,5 @@
 import type { MembershipDTO, OperationResult } from '@/contracts';
+import { shortDateTime } from './format';
 
 export class RequestError extends Error {
   constructor(public code: string, public status = 0, public fieldErrors?: Record<string, string[]>, public operation?: OperationResult) { super(code); }
@@ -98,6 +99,12 @@ const behalf: Record<string, string> = {
 };
 export function behalfMessage(error: unknown) { return (error instanceof RequestError && behalf[error.code]) || errorMessage(error); }
 export function reasonMessage(code: string | null) { return code ? messages[code] ?? 'A reserva não está disponível para esta aula.' : ''; }
+// BOOKING_WINDOW is said for two opposite cases: too early (then, when it opens) and too late.
+export function bookingWindowReason(startsAt: string, zone: string, maxAdvanceMinutes?: number | null, now = Date.now()) {
+  const start = Date.parse(startsAt); const opens = maxAdvanceMinutes == null ? 0 : start - maxAdvanceMinutes * 60000;
+  if (opens > now) return `As reservas abrem ${shortDateTime(new Date(opens).toISOString(), zone)}.`;
+  return start - now > 86400000 ? 'As reservas para esta aula ainda não abriram.' : 'As reservas para esta aula já fecharam.';
+}
 // PLAN_REQUIRED with a plan still in date: it ends before this class. "Escolha um plano" would read as if the classes were gone.
 export function studentReason(code: string | null, membership?: Pick<MembershipDTO, 'credits' | 'validUntil'>) {
   if (code !== 'PLAN_REQUIRED' || !membership || !(membership.credits > 0 || membership.validUntil)) return reasonMessage(code);

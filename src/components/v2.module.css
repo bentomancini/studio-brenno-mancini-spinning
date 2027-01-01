@@ -120,7 +120,7 @@
 
 /* iPad em pé */
 @media (min-width: 700px) and (max-width: 1023px) {
-  .legalMain { padding: 40px 32px 72px; }
+  .legalMain { padding: 40px max(32px, env(safe-area-inset-right, 0px)) 72px max(32px, env(safe-area-inset-left, 0px)); }
   .classTools, .fileGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
   .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .monthPicker { grid-template-columns: 48px minmax(0, 260px) 48px auto; justify-content: start; }

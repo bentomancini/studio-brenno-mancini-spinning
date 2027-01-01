@@ -1,6 +1,6 @@
 // Screens fixed in the review of 26/12/2026, against the real app and database.
 import { test, expect } from '@playwright/test';
-import { DESKTOP, MOBILE, actorHeaders, createSession, daysFromNow, evidencePath, harnessState, json, noHorizontalOverflow, OPEN_POLICIES, reserveApi, setBilling, setPolicies, signedIn } from './qa-helpers';
+import { DESKTOP, MOBILE, actorHeaders, createSession, daysFromNow, evidencePath, harnessState, json, localISODate, minutesFromNow, noHorizontalOverflow, OPEN_POLICIES, reserveApi, setBilling, setPolicies, signedIn } from './qa-helpers';
 
 test('iPhone antigo (sem AbortSignal.any): as telas carregam; celular deitado continua com menu; logo volta ao início', async ({ browser }, info) => {
   const student = await signedIn(browser, 'student', MOBILE, { isMobile: true, hasTouch: true });
@@ -81,5 +81,41 @@ test('reservar: nada de "Não confirmamos" enquanto a resposta chega; aula cance
     const gone = await createSession(admin.page, state, { title: 'Aula cancelada', startsAt: daysFromNow(10, 7) }); await page.goto('/aluno'); await json(await reserveApi(page, gone.id));
     await json(await admin.page.request.delete(`/api/v1/admin/sessions/${gone.id}`, { headers: await actorHeaders(admin.page, { 'If-Match': `"${gone.version}"` }), data: {} }));
     await page.goto(`/aluno/aulas/${gone.id}`); await expect(page.getByText('O Studio cancelou esta aula e a sua reserva.')).toBeVisible();
+    // Nothing to book on a class that will not happen; and one label, not two, in the history.
+    await expect(page.getByRole('heading', { name: 'Aula cancelada', level: 2 })).toBeVisible(); await expect(page.getByRole('button', { name: 'Confirmar reserva' })).toHaveCount(0); await expect(page.getByRole('link', { name: 'Ver outros horários' })).toBeVisible();
+    await page.goto('/aluno/historico'); await expect(page.getByRole('article').filter({ hasText: 'Aula cancelada' }).locator('.badge')).toHaveText([/Cancelada/]);
   } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
+});
+
+test('prazo de cancelamento que já passou e aula que ainda não abriu: o aluno lê isso antes de tocar', async ({ browser }) => {
+  const admin = await signedIn(browser, 'admin', DESKTOP); const student = await signedIn(browser, 'student', { width: 820, height: 1180 });
+  try {
+    const { page } = student; await admin.page.goto('/admin'); const state = await harnessState();
+    await setPolicies(admin.page, { ...OPEN_POLICIES, bookingWindow: { mode: 'restricted', minNoticeMinutes: 10, maxAdvanceMinutes: 7 * 24 * 60 }, cancellation: { mode: 'restricted', minNoticeMinutes: 24 * 60 } });
+    const soon = await createSession(admin.page, state, { title: 'Aula de daqui a pouco', startsAt: minutesFromNow(600) }); const later = await createSession(admin.page, state, { title: 'Aula de outro dia', startsAt: daysFromNow(4, 7) });
+    const closed = await createSession(admin.page, state, { title: 'Aula que não abriu', startsAt: daysFromNow(12, 7) });
+    await page.goto(`/aluno/aulas/${soon.id}`); await expect(page.getByText('O prazo para cancelar esta aula já passou. Depois de reservar, não dá para cancelar pelo app.')).toBeVisible(); await expect(page.getByText('Se desistir, você pode cancelar até')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Confirmar reserva' }).click(); await expect(page.getByText('Sua reserva está confirmada.')).toBeVisible(); await expect(page.getByRole('button', { name: 'Cancelar reserva' })).toBeDisabled();
+    await page.goto(`/aluno/aulas/${later.id}`); await expect(page.getByText('Se desistir, você pode cancelar até')).toBeVisible(); await json(await reserveApi(page, later.id));
+    // My classes: the button is there only while it works.
+    await page.goto('/aluno/reservas'); const row = (title: string) => page.getByRole('article').filter({ has: page.getByRole('heading', { name: title }) });
+    await expect(row('Aula de outro dia').getByRole('button', { name: 'Cancelar reserva' })).toBeVisible(); await expect(row('Aula de daqui a pouco').getByText('O prazo para cancelar pelo app terminou.')).toBeVisible(); await expect(row('Aula de daqui a pouco').getByRole('button')).toHaveCount(0);
+    // The agenda says when the bookings open, below the name of the class and not squeezed beside it.
+    await page.goto('/aluno/agenda'); await expect(page.getByLabel('Escolha a data')).not.toHaveValue(''); await page.waitForLoadState('networkidle'); await page.getByLabel('Escolha a data').fill(localISODate(daysFromNow(12, 7))); const opens = row('Aula que não abriu').getByText(/^As reservas abrem \p{L}{3} \d\d\/\d\d, \d\d:\d\d\.$/u);
+    await expect(opens).toBeVisible(); const box = (await opens.boundingBox())!; const name = (await row('Aula que não abriu').getByRole('heading').boundingBox())!; expect(Math.abs(box.x - name.x)).toBeLessThan(2); expect(box.y).toBeGreaterThan(name.y + name.height); expect(box.height).toBeLessThan(24);
+    await page.goto(`/aluno/aulas/${closed.id}`); await expect(page.getByText(/^As reservas abrem /)).toBeVisible();
+    await setPolicies(admin.page, OPEN_POLICIES);
+  } finally { expect(admin.issues).toEqual([]); expect(student.issues).toEqual([]); await admin.close(); await student.close(); }
+});
+
+test('iPhone com entalhe, deitado: nenhum texto nem botão embaixo do entalhe', async ({ browser }) => {
+  test.skip(process.env.PLAYWRIGHT_BROWSER === 'webkit', 'the simulated notch is a Chromium tool');
+  const student = await signedIn(browser, 'student', { width: 874, height: 402 }, { isMobile: true, hasTouch: true });
+  try {
+    const { page } = student; const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 0, bottom: 21, left: 62, right: 62 } } as never);
+    for (const path of ['/aluno', '/aluno/agenda', '/aluno/reservas', '/aluno/planos', '/aluno/perfil', '/regras']) {
+      await page.goto(path); await page.waitForLoadState('networkidle'); await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3, p, a, button, input, label')].filter(one => !one.closest('.sr-only, .skip-link') && one.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map(one => ({ text: (one as HTMLElement).innerText?.slice(0, 40), box: one.getBoundingClientRect() })).filter(({ box }) => box.width > 2 && box.height > 2 && (box.left < 61 || box.right > innerWidth - 61)).map(({ text }) => text)), path).toEqual([]);
+    }
+  } finally { expect(student.issues).toEqual([]); await student.close(); }
 });

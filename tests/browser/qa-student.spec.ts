@@ -197,7 +197,7 @@ test.describe('aluno · políticas configuradas pelo admin', () => {
       const tooLate = await createSession(admin.page, state, { title: 'TEST · QA tarde demais', startsAt: minutesFromNow(6) });
       for (const session of [tooEarly, tooLate]) {
         await student.page.goto(`/aluno/aulas/${session.id}`);
-        await expect(student.page.getByText('As reservas para esta aula ainda não abriram ou já fecharam.')).toBeVisible();
+        await expect(student.page.getByText(session === tooEarly ? /^As reservas abrem \p{L}{3} \d\d\/\d\d, \d\d:\d\d\.$/u : 'As reservas para esta aula já fecharam.')).toBeVisible();
         await expect(student.page.getByRole('button', { name: 'Confirmar reserva', exact: true })).toBeDisabled();
         expect((await json(await reserveApi(student.page, session.id), 409)).error.code).toBe('BOOKING_WINDOW');
       }

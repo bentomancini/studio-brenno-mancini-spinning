@@ -119,7 +119,7 @@
   .landingInfo { padding: 48px 20px; }
   .landingInfoInner { grid-template-columns: 1fr; gap: 32px; }
   .landingInfo h2 { font-size: 34px; }
-  .footer { padding: 28px 20px; flex-wrap: wrap; }
+  .footer { padding: 28px 20px max(28px, calc(8px + env(safe-area-inset-bottom, 0px))); flex-wrap: wrap; }
 
   .authMain { display: block; padding: 24px 16px 64px; min-height: auto; }
   .authIntro { display: none; }
@@ -242,18 +242,21 @@
   }
 }
 
-/* iPad em pé: conteúdo na largura toda, barra de baixo um pouco maior. */
+/* iPad em pé: conteúdo na largura toda, barra de baixo um pouco maior.
+   iPhone deitado também cai aqui: --side afasta tudo do entalhe e dos cantos (a página vai de ponta a ponta). */
 @media (min-width: 700px) and (max-width: 1023px) {
   .studentMain, .adminMain { max-width: 960px; padding: 24px 28px calc(116px + env(safe-area-inset-bottom, 0px)); }
-  .appHeaderInner { padding-inline: 28px; }
-  .adminBar { padding-inline: 28px; }
+  .studentMain, .adminMain, .appHeaderInner, .adminBar { --side: 28px; }
+  .publicHeader, .hero, .landingInfo { --side: 32px; }
+  .footer { --side: 20px; }
+  .authMain { --side: 16px; }
+  .studentMain, .adminMain, .appHeaderInner, .adminBar, .publicHeader, .hero, .landingInfo, .footer, .authMain { padding-left: max(var(--side), env(safe-area-inset-left, 0px)); padding-right: max(var(--side), env(safe-area-inset-right, 0px)); }
   .mobileBottomNav { max-width: 640px; }
   .tabItem { font-size: 13px; min-height: 56px; }
-  .publicHeader { padding-inline: 32px; }
-  .hero { padding: 88px 32px 64px; }
+  .hero { padding-top: 88px; padding-bottom: 64px; }
   .hero h1 { font-size: 64px; line-height: 1; }
   .hero > p { max-width: 440px; font-size: 19px; line-height: 28px; }
-  .landingInfo { padding: 64px 32px; }
+  .landingInfo { padding-top: 64px; padding-bottom: 64px; }
   .landingInfoInner { grid-template-columns: 1fr 1fr; gap: 48px; }
   .authMain { padding-top: 64px; }
   .authForm { padding: 36px; }

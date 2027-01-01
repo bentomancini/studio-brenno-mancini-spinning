@@ -8,17 +8,18 @@ import { studioInfo } from './studio-info';
 export { TERMS_VERSION };
 export type PublicPolicies = PublicInfoDTO['policies'];
 
-// Valores em produção em 30/12/2026: reserva de 10 min a 7 dias antes,
-// cancelamento até 60 min (1 hora) antes, até 4 reservas ativas, plano obrigatório.
+// Valores em produção em 31/12/2026: reserva de 10 min a 7 dias antes,
+// cancelamento até 1440 min (24 horas) antes, até 4 reservas ativas, plano obrigatório.
 export const PRODUCTION_POLICIES: PublicPolicies = {
   bookingMinNoticeMinutes: 10, bookingMaxAdvanceMinutes: 7 * 24 * 60,
-  cancellationMinNoticeMinutes: 60, maxActiveReservations: 4, requirePlan: true,
+  cancellationMinNoticeMinutes: 24 * 60, maxActiveReservations: 4, requirePlan: true,
 };
 
-// 10 → "10 minutos"; 60 → "1 hora"; 200 → "3h20"; 1440 → "1 dia"; 10080 → "7 dias".
+// 10 → "10 minutos"; 60 → "1 hora"; 200 → "3h20"; 1440 → "24 horas"; 10080 → "7 dias".
+// 24 horas, e não "1 dia": "1 dia antes" parece valer até o fim da véspera.
 export function durationText(minutes: number): string {
   if (minutes <= 0) return '0 minuto';
-  if (minutes % 1440 === 0) { const days = minutes / 1440; return `${days} ${days === 1 ? 'dia' : 'dias'}`; }
+  if (minutes % 1440 === 0 && minutes > 1440) return `${minutes / 1440} dias`;
   if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}`;
   const hours = Math.floor(minutes / 60); const rest = minutes % 60;
   if (rest === 0) return `${hours} ${hours === 1 ? 'hora' : 'horas'}`;

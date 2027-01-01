@@ -74,7 +74,7 @@ test('aluno: termos, exportação dos dados e telas públicas', async ({ browser
     expect(exported.headers()['content-disposition']).toContain('attachment');
     expect(JSON.stringify(await exported.json())).toContain('student-ui@example.invalid');
     for (const path of ['/regras', '/privacidade']) { await page.goto(path); await expect(page.getByRole('heading', { level: 1 })).toBeVisible(); }
-    await page.goto('/regras'); await expect(page.getByText(/Cancele pelo app até 1 hora antes da aula\./).first()).toBeVisible();
+    await page.goto('/regras'); await expect(page.getByText(/Cancele pelo app até 24 horas antes da aula\./).first()).toBeVisible();
     expect(student.issues).toEqual([]);
   } finally { await student.close(); }
 });
