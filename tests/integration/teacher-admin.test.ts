@@ -17,7 +17,8 @@ const signUp = async (email: string, metadata: Json = {}): Promise<Actor> => {
   await db.rows('insert into auth.sessions(id,user_id) values($1,$2)', [actor.sessionId, actor.userId]);
   actor.studentId = (await db.session(actor, 'register')).studentId as string; return actor;
 };
-const month = new Date().toISOString().slice(0, 7); const DENIED = { code: 'PT403', message: 'FORBIDDEN' };
+// The report counts in the Studio's time zone: in UTC the last evening of the month is already the next month.
+const month = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7); const DENIED = { code: 'PT403', message: 'FORBIDDEN' };
 
 beforeAll(async () => {
   await db.start(); owner = await db.actor('admin'); student = await db.actor('student', { full_name: 'TEST Aluna' });
