@@ -17,6 +17,8 @@ test('regras usam os números de public/info e caem para os valores de produçã
     await expect(page.getByText(/até 2 reservas ativas ao mesmo tempo/)).toBeVisible();
     await expect(page.getByText(/precisa de um plano ativo/)).toBeVisible();
     await expect(page.getByText('Se você reservou e não veio sem cancelar no prazo, a aula é descontada do seu pacote.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Falta no mensal ilimitado' })).toBeVisible();
+    await expect(page.getByText(/Na terceira falta sem cancelar no mês, as reservas ficam pausadas por 7 dias, mesmo com o plano ativo\./)).toBeVisible();
     await expect(page.getByText('Se o Studio cancelar uma aula, avisamos você e a aula volta para o seu pacote.')).toBeVisible();
     await expect(page.getByText(/Cada plano vale pelo prazo informado/)).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: /WhatsApp \(19\) 99838-1528/ })).toHaveAttribute('href', 'https://wa.me/5519998381528');
