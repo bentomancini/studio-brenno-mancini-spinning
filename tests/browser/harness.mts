@@ -16,7 +16,7 @@ async function command(actor: Actor, action: string, body: unknown = {}, id: str
 // HARNESS_PROVIDERS=mercadopago: the same, with boleto and card on a local Mercado Pago.
 const providers = process.env.HARNESS_PROVIDERS === 'on' ? await startProviders('asaas') : process.env.HARNESS_PROVIDERS === 'mercadopago' ? await startProviders('mercadopago') : null;
 const ORIGIN = 'http://127.0.0.1:3210'; const SERVICE_KEY = 'test-service-placeholder';
-const accounts = new Map<string, { actor: Actor; password: string | null; name: string; unconfirmed?: boolean; banned?: boolean }>();
+const accounts = new Map<string, { actor: Actor; password: string | null; name: string; unconfirmed?: boolean; banned?: boolean; invited?: boolean; createdAt?: string }>();
 for (const [email, role, name] of [['student-ui@example.invalid', 'student', 'TEST · Aluno UI'], ['admin-ui@example.invalid', 'admin', 'TEST · Admin UI']] as const) {
   const actor = await db.actor(role, { full_name: name });
   await db.rows('update auth.users set email=$1 where id=$2', [email, actor.userId]);
@@ -37,7 +37,7 @@ const emailTokens = new Map<string, { email: string; type: string }>();
 // Like GoTrue: refresh tokens rotate, and the previous one is tolerated for 10 seconds.
 const refreshTokens = new Map<string, { email: string; actor: Actor; replacedAt?: number; replacedBy?: string }>();
 let tokenTtl = 3600; let refreshes = 0;
-function user(email: string, actor: Actor) { return { id: actor.userId, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: accounts.get(email)?.unconfirmed ? null : new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { full_name: accounts.get(email)?.name }, created_at: new Date().toISOString(), identities: [] }; }
+function user(email: string, actor: Actor) { return { id: actor.userId, aud: 'authenticated', role: 'authenticated', email, email_confirmed_at: accounts.get(email)?.unconfirmed ? null : new Date().toISOString(), app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { full_name: accounts.get(email)?.name }, created_at: accounts.get(email)?.createdAt ?? new Date().toISOString(), ...(accounts.get(email)?.invited ? { invited_at: new Date().toISOString() } : {}), identities: [] }; }
 async function grant(email: string, current?: Actor) {
   const account = accounts.get(email)!; const actor = current ?? { ...account.actor, sessionId: randomUUID() };
   if (!current) await db.rows('insert into auth.sessions(id,user_id) values($1,$2)', [actor.sessionId, actor.userId]);
@@ -54,7 +54,7 @@ async function closeSessions(userId: string, sessionId?: string) {
 async function createAccount(email: string, password: string | null, metadata: Record<string, unknown>) {
   const actor: Actor = { userId: randomUUID(), sessionId: '', studentId: '' };
   await db.rows('insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)', [actor.userId, email, JSON.stringify(metadata)]);
-  accounts.set(email, { actor, password, name: String(metadata.full_name ?? ''), unconfirmed: true }); return actor;
+  accounts.set(email, { actor, password, name: String(metadata.full_name ?? ''), unconfirmed: true, createdAt: new Date().toISOString() }); return actor;
 }
 async function sendAuthMail(email: string, type: 'signup' | 'invite' | 'recovery') {
   const token = randomUUID().replaceAll('-', ''); emailTokens.set(token, { email, type }); await providers!.authMail(email, type, token, ORIGIN);
@@ -89,15 +89,25 @@ async function fullAuth(path: string, method: string, search: URLSearchParams, b
     await db.rows('update auth.users set email_confirmed_at=coalesce(email_confirmed_at,now()) where id=$1', [account.actor.userId]);
     return { status: 200, body: await grant(token.email) };
   }
+  if (path === '/auth/v1/resend') { if (body.type === 'signup' && accounts.get(email)?.unconfirmed) await sendAuthMail(email, 'signup'); return { status: 200, body: {} }; }
   if (path === '/auth/v1/recover') { if (accounts.has(email)) await sendAuthMail(email, 'recovery'); return { status: 200, body: {} }; }
   if (path === '/auth/v1/user' && method === 'PUT') { if (!auth) return fail(401, 'bad_jwt'); accounts.get(auth.email)!.password = String(body.password); return { status: 200, body: user(auth.email, auth.actor) }; }
   if (path === '/auth/v1/logout') { if (auth) await closeSessions(auth.actor.userId, search.get('scope') === 'global' ? undefined : auth.actor.sessionId); return { status: 204 }; }
   if (path === '/auth/v1/invite') {
     if (!service) return fail(401, 'not_admin'); if (accounts.has(email)) return fail(422, 'email_exists');
-    const actor = await createAccount(email, null, body.data as Record<string, unknown> ?? {}); await sendAuthMail(email, 'invite'); return { status: 200, body: user(email, actor) };
+    const actor = await createAccount(email, null, body.data as Record<string, unknown> ?? {}); accounts.get(email)!.invited = true; await sendAuthMail(email, 'invite'); return { status: 200, body: user(email, actor) };
+  }
+  if (path === '/auth/v1/admin/users' && method === 'GET') {
+    if (!service) return fail(401, 'not_admin'); const page = Number(search.get('page') || 1), size = Number(search.get('per_page') || 50);
+    return { status: 200, body: { aud: 'authenticated', users: [...accounts].slice((page - 1) * size, page * size).map(([address, account]) => user(address, account.actor)) } };
+  }
+  if (path.startsWith('/auth/v1/admin/users/') && method === 'GET') {
+    if (!service) return fail(401, 'not_admin'); const found = [...accounts].find(([, account]) => account.actor.userId === path.split('/').at(-1)); return found ? { status: 200, body: user(found[0], found[1].actor) } : fail(404, 'user_not_found');
   }
   if (path.startsWith('/auth/v1/admin/users/') && method === 'PUT') {
     if (!service) return fail(401, 'not_admin'); const id = path.split('/').at(-1)!; const found = [...accounts].find(([, account]) => account.actor.userId === id); if (!found) return fail(404, 'user_not_found');
+    // Only the confirmation by hand: the address and the password stay.
+    if (body.email === undefined) { if (body.email_confirm) { found[1].unconfirmed = false; await db.rows('update auth.users set email_confirmed_at=coalesce(email_confirmed_at,now()) where id=$1', [id]); } return { status: 200, body: user(found[0], found[1].actor) }; }
     accounts.delete(found[0]); accounts.set(email, { ...found[1], password: String(body.password), name: '', banned: !!body.ban_duration }); await db.rows('update auth.users set email=$1 where id=$2', [email, id]); await closeSessions(id);
     return { status: 200, body: { id, email } };
   }
@@ -136,6 +146,7 @@ const provider = createServer(async (request, response) => {
     if (url.pathname === '/auth/v1/logout') return send(204, undefined);
     // Auth admin update (LGPD anonymization swaps e-mail/bans): accept and echo.
     if (url.pathname.startsWith('/auth/v1/admin/users/') && request.method === 'PUT') return send(200, { id: url.pathname.split('/').at(-1), ...body });
+    if (url.pathname === '/auth/v1/admin/users' && request.method === 'GET') return send(200, { aud: 'authenticated', users: [] });
     if (url.pathname === '/auth/v1/recover') return send(200, {});
     if (url.pathname === '/auth/v1/signup') return send(200, { user: { id: randomUUID(), email: body.email, identities: [] }, session: null });
     if (url.pathname.startsWith('/rest/v1/rpc/')) {

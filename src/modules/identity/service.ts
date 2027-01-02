@@ -2,11 +2,11 @@ import 'server-only';
 import { createHmac, randomBytes } from 'node:crypto';
 import { decodeJwt } from 'jose';
 import type { SupabaseClient, User } from '@supabase/supabase-js';
-import type { SessionIdentity } from '@/contracts';
+import type { PendingAccountDTO, SessionIdentity } from '@/contracts';
 import { ApiError } from '@/lib/server/errors';
 import { env } from '@/lib/server/env';
 import { rpc } from '@/lib/server/rpc';
-import { isAllowedAdminEmail, seesFinanceEmail } from '@/lib/server/admins';
+import { entersAsAdmin, isAllowedAdminEmail, seesFinanceEmail } from '@/lib/server/admins';
 import { authAdminClient, clearAuthCookies, serverClient } from '@/lib/server/supabase';
 
 export async function authenticated(admin = false) {
@@ -87,6 +87,35 @@ export async function authRateLimit(request: Request, action: string, email?: st
     const result = await rpc<{ allowed: boolean }>(admin, 'studio_auth_bridge', { p_action: 'rate_limit', p_body: { bucket, limit, seconds: 60 } });
     if (!result.allowed) throw new ApiError(429, 'RATE_LIMITED');
   }
+}
+// Signed up on the site and never opened the link. An invited student is not here: that account has no password
+// yet, so confirming it would not let anybody in (the invitation has its own buttons).
+const isPending = (user: User) => !!user.email && !user.email_confirmed_at && !user.invited_at;
+const ACCOUNTS_PAGE = 200;
+export async function pendingAccounts(): Promise<PendingAccountDTO[]> {
+  const admin = authAdminClient(); const pending: PendingAccountDTO[] = [];
+  for (let page = 1; page <= 100; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: ACCOUNTS_PAGE });
+    if (error) throw new ApiError(503, 'ACCOUNTS_UNAVAILABLE');
+    for (const user of data.users) if (isPending(user)) {
+      const name: unknown = user.user_metadata?.full_name;
+      pending.push({ id: user.id, email: user.email!, fullName: typeof name === 'string' && name.trim() ? name.trim().slice(0, 120) : null, createdAt: user.created_at, admin: entersAsAdmin(user.email!) });
+    }
+    if (data.users.length < ACCOUNTS_PAGE) break;
+  }
+  return pending.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+/** An owner says the e-mail belongs to that person. Sends nothing; the password is the one chosen at sign-up. */
+export async function confirmPendingAccount(userId: string, actorId: string) {
+  const admin = authAdminClient(); const { data, error } = await admin.auth.admin.getUserById(userId);
+  if (error && error.status !== 404) throw new ApiError(503, 'ACCOUNTS_UNAVAILABLE');
+  if (error || !data.user) throw new ApiError(404, 'NOT_FOUND');
+  if (data.user.email_confirmed_at) return { confirmed: true }; // By the link, or by the other owner, meanwhile.
+  if (!isPending(data.user)) throw new ApiError(409, 'ACCOUNT_NOT_PENDING');
+  const updated = await admin.auth.admin.updateUserById(userId, { email_confirm: true });
+  if (updated.error) throw new ApiError(503, 'ACCOUNTS_UNAVAILABLE');
+  console.warn(JSON.stringify({ code: 'ACCOUNT_CONFIRMED_BY_OWNER', actorId, userId })); // Who did it; no e-mail nor name.
+  return { confirmed: true };
 }
 // LGPD anonymization, after the database step: the Auth identity loses its
 // e-mail and name, gets an unknown password and is banned. No e-mail is sent.

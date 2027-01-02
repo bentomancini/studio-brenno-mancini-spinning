@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 const fakes=vi.hoisted(()=> {
-  const normal={ auth:{getUser:vi.fn(),getSession:vi.fn(),signUp:vi.fn(),signInWithPassword:vi.fn(),signOut:vi.fn(),exchangeCodeForSession:vi.fn(),verifyOtp:vi.fn()},rpc:vi.fn() };
+  const normal={ auth:{getUser:vi.fn(),getSession:vi.fn(),signUp:vi.fn(),signInWithPassword:vi.fn(),signOut:vi.fn(),exchangeCodeForSession:vi.fn(),verifyOtp:vi.fn(),resend:vi.fn()},rpc:vi.fn() };
   const recovery={auth:{getUser:vi.fn(),getSession:vi.fn(),resetPasswordForEmail:vi.fn(),updateUser:vi.fn(),signOut:vi.fn(),exchangeCodeForSession:vi.fn(),verifyOtp:vi.fn()},rpc:vi.fn()};
-  const admin={auth:{admin:{inviteUserByEmail:vi.fn()}},rpc:vi.fn()};
+  const admin={auth:{admin:{inviteUserByEmail:vi.fn(),listUsers:vi.fn(),getUserById:vi.fn(),updateUserById:vi.fn()}},rpc:vi.fn()};
   return {normal,recovery,admin,clear:vi.fn()};
 });
 vi.mock('@/lib/server/supabase',()=> ({serverClient:vi.fn(async(scope:string='normal')=> scope==='recovery'?fakes.recovery:fakes.normal),authAdminClient:vi.fn(()=>fakes.admin),clearAuthCookies:fakes.clear}));
@@ -43,6 +43,7 @@ beforeEach(()=> {
   fakes.normal.auth.signUp.mockResolvedValue({data:{session:null},error:null});
   fakes.normal.auth.signInWithPassword.mockResolvedValue({data:{},error:null});
   fakes.recovery.auth.resetPasswordForEmail.mockResolvedValue({data:{},error:null});
+  fakes.normal.auth.resend.mockResolvedValue({data:{},error:null});
   fakes.recovery.auth.updateUser.mockResolvedValue({data:{user},error:null});
 });
 
@@ -323,6 +324,64 @@ describe('BFF auth/authorization and no token disclosure',()=> {
   test('persistent rate limiter denial returns 429 without invoking signIn',async()=> {
     fakes.admin.rpc.mockResolvedValueOnce({data:{allowed:false},error:null});
     const response=await api('auth/login','POST',{email:user.email,password:'x'}); expect(response.status).toBe(429); expect(response.headers.get('retry-after')).toBe('60'); expect(fakes.normal.auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('who did not confirm the e-mail',()=> {
+  const owner=()=>fakes.normal.rpc.mockResolvedValue({data:{...identity,role:'admin'},error:null});
+  const account=(id:string,extra:Record<string,unknown>={})=>({id,email:`pessoa-${id.slice(0,4)}@hotmail.invalid`,created_at:'2027-01-02T12:00:00Z',user_metadata:{full_name:' Pessoa Teste '},...extra});
+  test('resend: the sign-up e-mail again, with the same answer for any address, and each refusal leaves a code in the log without the address',async()=> {
+    const log=vi.spyOn(console,'warn').mockImplementation(()=>{});
+    try {
+      const ask=()=>api('auth/resend','POST',{email:'Pessoa@Hotmail.invalid'});
+      const first=await ask(); expect(first.status).toBe(200); expect((await first.json()).data).toEqual({accepted:true}); expect(log).not.toHaveBeenCalled();
+      expect(fakes.normal.auth.resend).toHaveBeenCalledWith({type:'signup',email:'pessoa@hotmail.invalid',options:{emailRedirectTo:'http://localhost:3000/auth/callback'}});
+      // Asked less than a minute ago, or the hourly limit: only for accounts that exist, so the answer does not change.
+      fakes.normal.auth.resend.mockResolvedValueOnce({error:{status:429,code:'over_email_send_rate_limit',message:'private pessoa@hotmail.invalid'}});
+      const limited=await ask(); expect(limited.status).toBe(200); expect((await limited.json()).data).toEqual({accepted:true});
+      fakes.normal.auth.resend.mockResolvedValueOnce({error:{status:429,code:'over_request_rate_limit'}}); expect((await ask()).status).toBe(429);
+      fakes.normal.auth.resend.mockResolvedValueOnce({error:{status:500,code:'unexpected_failure'}}); const down=await ask(); expect(down.status).toBe(503); expect((await down.json()).error.code).toBe('RESEND_UNAVAILABLE');
+      fakes.recovery.auth.resetPasswordForEmail.mockResolvedValueOnce({error:{status:429,code:'over_email_send_rate_limit'}}); expect((await api('auth/recovery','POST',{email:user.email})).status).toBe(200);
+      const join=(error:object)=>{ fakes.normal.auth.signUp.mockResolvedValueOnce({data:{session:null},error}); return api('auth/signup','POST',{email:user.email,password:'test-password-1234',fullName:'Teste',acceptTerms:true,termsVersion:TERMS_VERSION}); };
+      expect((await join({status:429,code:'over_email_send_rate_limit'})).status).toBe(429);
+      expect((await join({status:422,code:'user_already_exists'})).status).toBe(200); // Not a refusal to send: nothing in the log.
+      expect(log.mock.calls.map(([line])=>JSON.parse(line)).map(item=>[item.code,item.action,item.status,item.reason])).toEqual([
+        ['AUTH_EMAIL_REFUSED','resend',429,'over_email_send_rate_limit'],['AUTH_EMAIL_REFUSED','resend',429,'over_request_rate_limit'],['AUTH_EMAIL_REFUSED','resend',500,'unexpected_failure'],
+        ['AUTH_EMAIL_REFUSED','recovery',429,'over_email_send_rate_limit'],['AUTH_EMAIL_REFUSED','signup',429,'over_email_send_rate_limit']]);
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/@|private/);
+      fakes.admin.rpc.mockResolvedValueOnce({data:{allowed:false},error:null}); fakes.normal.auth.resend.mockClear(); expect((await ask()).status).toBe(429); expect(fakes.normal.auth.resend).not.toHaveBeenCalled();
+    } finally { log.mockRestore(); }
+  });
+  test('the list has every page, newest first, without who confirmed or was invited, and says which one would enter the panel',async()=> {
+    owner(); const ids=Array.from({length:4},()=>randomUUID());
+    const full=Array.from({length:200},()=>account(randomUUID(),{email_confirmed_at:'2027-01-01T00:00:00Z'})); full[7]=account(ids[0],{created_at:'2026-12-01T12:00:00Z',user_metadata:{}});
+    fakes.admin.auth.admin.listUsers.mockResolvedValueOnce({data:{users:full},error:null}).mockResolvedValueOnce({data:{users:[account(ids[1]),account(ids[2],{invited_at:'2027-01-01T00:00:00Z'}),account(ids[3],{email:'brenno.mancini@gmail.com',created_at:'2026-12-20T12:00:00Z'})]},error:null});
+    const response=await api('admin/pending-accounts'); expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual([
+      {id:ids[1],email:`pessoa-${ids[1].slice(0,4)}@hotmail.invalid`,fullName:'Pessoa Teste',createdAt:'2027-01-02T12:00:00Z',admin:false},
+      {id:ids[3],email:'brenno.mancini@gmail.com',fullName:'Pessoa Teste',createdAt:'2026-12-20T12:00:00Z',admin:true},
+      {id:ids[0],email:`pessoa-${ids[0].slice(0,4)}@hotmail.invalid`,fullName:null,createdAt:'2026-12-01T12:00:00Z',admin:false}]);
+    expect(fakes.admin.auth.admin.listUsers.mock.calls).toEqual([[{page:1,perPage:200}],[{page:2,perPage:200}]]);
+    fakes.admin.auth.admin.listUsers.mockResolvedValueOnce({data:{users:[]},error:{status:500}}); expect((await api('admin/pending-accounts')).status).toBe(503);
+  });
+  test('confirming changes only the confirmation, once, and only for an account that waits for it',async()=> {
+    owner(); const log=vi.spyOn(console,'warn').mockImplementation(()=>{}); const id=randomUUID(); const confirm=()=>api(`admin/pending-accounts/${id}/confirm`,'POST',{}); const {getUserById,updateUserById}=fakes.admin.auth.admin; updateUserById.mockResolvedValue({data:{},error:null});
+    try {
+      getUserById.mockResolvedValueOnce({data:{user:account(id)},error:null}); expect((await confirm()).status).toBe(200);
+      expect(updateUserById.mock.calls).toEqual([[id,{email_confirm:true}]]); expect(log.mock.calls.map(([line])=>JSON.parse(line))).toEqual([{code:'ACCOUNT_CONFIRMED_BY_OWNER',actorId:userId,userId:id}]);
+      updateUserById.mockClear();
+      getUserById.mockResolvedValueOnce({data:{user:account(id,{email_confirmed_at:'2027-01-02T12:30:00Z'})},error:null}); expect((await confirm()).status).toBe(200);
+      getUserById.mockResolvedValueOnce({data:{user:account(id,{invited_at:'2027-01-02T12:30:00Z'})},error:null}); expect((await confirm()).status).toBe(409);
+      getUserById.mockResolvedValueOnce({data:{user:null},error:{status:404}}); expect((await confirm()).status).toBe(404);
+      getUserById.mockResolvedValueOnce({data:{user:null},error:{status:500}}); expect((await confirm()).status).toBe(503);
+      expect((await api(`admin/pending-accounts/${id}/confirm`,'POST',{},{'x-expected-actor':randomUUID()})).status).toBe(409);
+      expect((await api('admin/pending-accounts/not-an-id/confirm','POST',{})).status).toBe(422); expect(updateUserById).not.toHaveBeenCalled();
+    } finally { log.mockRestore(); }
+  });
+  test('only the owners: a teacher and a student neither see the list nor confirm',async()=> {
+    const refused=async()=>{ for(const [path,method] of [['admin/pending-accounts','GET'],[`admin/pending-accounts/${randomUUID()}/confirm`,'POST']] as const) expect((await api(path,method,method==='POST'?{}:undefined)).status,path).toBe(403); };
+    await refused(); owner(); fakes.normal.auth.getUser.mockResolvedValue({data:{user:{...user,email:'professor@example.invalid'}},error:null}); await refused();
+    expect(fakes.admin.auth.admin.listUsers).not.toHaveBeenCalled(); expect(fakes.admin.auth.admin.getUserById).not.toHaveBeenCalled(); expect(fakes.admin.auth.admin.updateUserById).not.toHaveBeenCalled();
   });
 });
 

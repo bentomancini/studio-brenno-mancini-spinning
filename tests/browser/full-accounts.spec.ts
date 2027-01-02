@@ -38,6 +38,36 @@ test('criar conta: confirma pelo e-mail, entra, sai e entra de novo', async ({ b
   } finally { expect(phone.issues).toEqual([]); await phone.close(); }
 });
 
+test('o e-mail não chegou: reenviar, aviso do Hotmail, e o dono confirma a conta pelo painel', async ({ browser }, info) => {
+  test.setTimeout(120000);
+  const admin = await signedIn(browser, 'admin', MOBILE); const phone = await freshBrowser(browser, MOBILE); const { page } = phone; const shot = (target: typeof page, name: string) => target.screenshot({ path: evidencePath(info, name) });
+  const rita = { name: 'Rita Não Recebeu', email: 'rita-teste@hotmail.invalid', password: 'senha-da-rita' }; const caio = { name: 'Caio Também', email: 'caio-tambem@example.invalid', password: 'senha-do-caio' };
+  try {
+    await page.clock.install(); await signUp(page, rita); await expect(page.getByText('Você usa Hotmail ou Outlook?')).toBeVisible();
+    // The provider would refuse a second e-mail within the minute, without saying so.
+    await expect(page.getByRole('button', { name: /^Reenviar e-mail \(espere \d+ s\)$/ })).toBeDisabled(); expect(await noHorizontalOverflow(page)).toBe(true); await shot(page, 'confirmar-1-depois-do-cadastro.png');
+    await page.clock.fastForward(61000); await page.getByRole('button', { name: 'Reenviar e-mail', exact: true }).click(); await expect(page.getByText('Pedido feito.')).toBeVisible(); await expect(page.getByRole('button', { name: /espere/ })).toBeDisabled();
+    await mailTo(rita.email, 'signup', 2); expect(await page.getByRole('link', { name: 'Chame o Studio no WhatsApp' }).getAttribute('href')).toContain(encodeURIComponent(rita.email));
+    // Another day, trying to sign in: the same help.
+    await login(page, rita.email, rita.password); await expect(page.getByText('Falta confirmar seu e-mail.')).toBeVisible(); await expect(page.getByText('Lixo Eletrônico')).toBeVisible(); await shot(page, 'confirmar-2-ao-entrar.png');
+    await page.getByRole('button', { name: 'Reenviar e-mail', exact: true }).click(); await mailTo(rita.email, 'signup', 3); expect(await noHorizontalOverflow(page)).toBe(true);
+    await page.goto('/cadastro'); await signUp(page, caio); await expect(page.getByText('Você usa Hotmail ou Outlook?')).toHaveCount(0);
+
+    // The owner looks for her by name, as she says it on WhatsApp: she is not a student yet, and is found all the same.
+    const { page: panel } = admin; await panel.goto('/admin/alunos'); const card = panel.getByRole('button', { name: /sem confirmar o e-mail/ }); await expect(card).toContainText('2 pessoas'); await shot(panel, 'confirmar-3-painel.png');
+    await panel.getByLabel('Buscar aluno pelo nome').fill('rita nao'); await expect(card).toContainText('1 pessoa'); await expect(panel.getByText('Nenhum cadastro encontrado.')).toBeVisible(); await card.click();
+    const dialog = panel.getByRole('dialog'); await expect(dialog.getByText(rita.email)).toBeVisible(); await expect(dialog.getByText(caio.email)).toHaveCount(0); await shot(panel, 'confirmar-4-lista.png');
+    await dialog.getByRole('button', { name: `Confirmar conta de ${rita.name}` }).click(); await expect(dialog.getByText('Só confirme se a própria pessoa')).toBeVisible(); await expect(dialog.getByText('entra como administrador')).toHaveCount(0); await shot(panel, 'confirmar-5-confirmar.png');
+    await dialog.getByRole('button', { name: 'Voltar à lista' }).click(); await dialog.getByRole('button', { name: `Confirmar conta de ${rita.name}` }).click(); await dialog.getByRole('button', { name: 'Sim, confirmar' }).click();
+    await expect(dialog.getByText(`Conta de ${rita.name} confirmada.`)).toBeVisible(); await dialog.getByRole('button', { name: 'Fechar' }).click(); await expect(card).toHaveCount(0);
+    await panel.getByLabel('Buscar aluno pelo nome').fill(''); await expect(card).toContainText('1 pessoa'); expect(await noHorizontalOverflow(panel)).toBe(true);
+
+    // She signs in with the password she had chosen, and from then on is a student like the others.
+    await login(page, rita.email, rita.password); await expect(page).toHaveURL(/\/aluno$/); await expect(page.getByRole('heading', { name: 'Olá, Rita.' })).toBeVisible();
+    await panel.getByLabel('Buscar aluno pelo nome').fill('Rita'); await expect(panel.getByRole('article').filter({ hasText: rita.name })).toContainText('Já usa o app');
+  } finally { expect(admin.issues).toEqual([]); expect(phone.issues).toEqual([]); await admin.close(); await phone.close(); }
+});
+
 test('esqueci a senha: link por e-mail, senha nova, e os outros aparelhos saem', async ({ browser }) => {
   const old = await freshBrowser(browser); const phone = await freshBrowser(browser, MOBILE); const { page } = phone;
   try {

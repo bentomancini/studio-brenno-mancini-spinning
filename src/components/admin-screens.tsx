@@ -15,7 +15,8 @@ import { CancelDialog, InstructorSpot, ReservationRow, Schedule } from './studen
 import { useOperations } from './operations';
 import { usePrivateApi } from './private-actor';
 import { MembershipBadge } from './billing-screens';
-import type { AdminPaymentDTO, AsaasConfigDTO, StudentMembershipDTO } from '@/contracts';
+import { PendingAccounts } from './pending-accounts';
+import type { AdminPaymentDTO, AsaasConfigDTO, PendingAccountDTO, StudentMembershipDTO } from '@/contracts';
 import styles from './product.module.css';
 import { ClassTools } from './class-tools';
 
@@ -72,7 +73,8 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
   useLayoutEffect(() => { const early = toolbar.current?.querySelector('input')?.value; if (early) setSearch(early); }, []);
   const resource = useResource<PageResult<CatalogItem>>(`admin/${kind}?limit=20&offset=${offset}${term ? `&q=${encodeURIComponent(term)}` : ''}`);
   const memberships = useResource<StudentMembershipDTO[]>(kind === 'students' && privateApi.finance ? 'admin/memberships' : null);
-  const ready = useSettled(...(kind === 'students' && privateApi.finance ? [memberships] : []));
+  const accounts = useResource<PendingAccountDTO[]>(kind === 'students' && privateApi.finance ? 'admin/pending-accounts' : null);
+  const ready = useSettled(...(kind === 'students' && privateApi.finance ? [memberships, accounts] : []));
   const waiting = resource.error === undefined && (!resource.data || !ready);
   const membershipOf = (id: string) => memberships.data?.find(row => row.studentId === id)?.membership;
   const [editor, setEditor] = useState<CatalogItem | 'new' | null>(null); const [action, setAction] = useState<{ item: CatalogItem; type: 'archive' | 'restore' | 'invite' | 'uninvite' | 'unavailable' | 'available' } | null>(null);
@@ -99,6 +101,7 @@ export function AdminCatalog({ kind }: { kind: CatalogKind }) {
       <Button className="secondary" disabled={resource.loading} onClick={resource.reload}><Icon name="refresh" />Atualizar</Button>
     </div>
     {waiting && <Loading label="Carregando cadastros…" />}
+    {!waiting && kind === 'students' && privateApi.finance && <PendingAccounts accounts={accounts.data} error={accounts.error} reload={accounts.reload} term={term} />}
     {!waiting && (resource.error !== undefined ? <ErrorState error={resource.error} retry={resource.reload} /> : resource.data && !items.length ?
       <Empty icon={kind === 'bikes' ? 'bike' : 'user'} title={term ? 'Nenhum cadastro encontrado.' : 'Nenhum cadastro nesta página.'}>{term ? 'Confira como escreveu e tente de novo.' : `Toque em “Adicionar ${config.single}” para começar.`}</Empty> :
       <div className={styles.catalogRows}>{items.map(item => <article className={styles.catalogRow} key={item.id}><div><h2>{kind === 'students' ? <Link href={`/admin/alunos/${item.id}`} prefetch={true}>{itemName(item)}</Link> : itemName(item)}</h2>{kind === 'students' && (() => { const membership = membershipOf(item.id); return membership ? <p><MembershipBadge membership={membership} /></p> : null; })()}<p>{item.archivedAt ? 'Arquivado' : 'Ativo'}{kind === 'bikes' && !item.archivedAt && item.unavailable ? ' · Indisponível para reserva' : ''}{kind === 'students' ? item.userId ? ' · Já usa o app' : item.invited ? ' · Convite enviado, falta confirmar' : ' · Ainda não usa o app' : ''}</p>{item.contactEmail && <p>{item.contactEmail}</p>}{item.phone && <p>{item.phone}</p>}{item.bio && <p>{item.bio}</p>}</div><div className="actions"><Button className="secondary" onClick={() => setEditor(item)}>Editar</Button><Button className="quiet" onClick={() => { setError(undefined); setAction({ item, type: item.archivedAt ? 'restore' : 'archive' }); }}>{item.archivedAt ? 'Desarquivar' : 'Arquivar'}</Button>{kind === 'bikes' && !item.archivedAt && <Button className="quiet" onClick={() => { setError(undefined); setAction({ item, type: item.unavailable ? 'available' : 'unavailable' }); }}>{item.unavailable ? 'Liberar para reserva' : 'Marcar indisponível'}</Button>}{kind === 'students' && !item.archivedAt && !item.userId && item.invited && <Button className="quiet" onClick={() => { setError(undefined); setAction({ item, type: 'uninvite' }); }}>Cancelar convite</Button>}{kind === 'students' && !item.archivedAt && !item.userId && !item.invited && item.contactEmail && <Button className="quiet" onClick={() => { setError(undefined); setAction({ item, type: 'invite' }); }}>Convidar para o app</Button>}</div></article>)}</div>)}

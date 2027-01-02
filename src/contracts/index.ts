@@ -11,6 +11,8 @@ export const credentials = z.strictObject({ email, password: z.string().min(1).m
 export const signup = z.strictObject({ email, password, fullName: name });
 export const recovery = z.strictObject({ email });
 export const resetPassword = z.strictObject({ password });
+/** Account created on the site whose e-mail link was never opened. admin: with this e-mail it enters as owner or teacher. */
+export type PendingAccountDTO = { id: string; email: string; fullName: string | null; createdAt: string; admin: boolean };
 export const confirmation = z.strictObject({ tokenHash: z.string().min(16).max(512).regex(/^[A-Za-z0-9_-]+$/), type: z.enum(['signup', 'invite', 'recovery']) });
 export const profileUpdate = z.strictObject({ fullName: name.optional(), phone: phone.optional() }).refine(v => Object.keys(v).length > 0);
 export const reservationCreate = z.strictObject({ sessionId: uuid, bikeId: uuid.optional() });

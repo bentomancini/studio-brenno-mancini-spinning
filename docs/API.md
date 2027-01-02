@@ -11,6 +11,7 @@ Respostas privadas e erros: `Cache-Control: private, no-store, max-age=0`, `Prag
 | Método/rota | Corpo/consulta e semântica |
 |---|---|
 | POST `/auth/signup` | `{email,password,fullName,acceptTerms:true,termsVersion}` (`signupWithTerms`); `acceptTerms` precisa ser `true` e `termsVersion` igual a `TERMS_VERSION` (`'2026-12-11'`), senão 422 sem chamar o provedor. A versão vai em `raw_user_meta_data.terms_version` e o trigger `studio_auth_user_terms` grava `terms_version` + `terms_accepted_at` (hora do servidor). Só papel aluno, confirmação conforme provedor |
+| POST `/auth/resend` | `{email}`; envia de novo o e-mail do cadastro. Resposta igual (`{accepted:true}`) exista a conta ou não, já confirmada ou não; o provedor recusa um segundo envio ao mesmo endereço em menos de 60 s e isso não é dito. 503 `RESEND_UNAVAILABLE` se o provedor falhar |
 | POST `/auth/login` | `{email,password}`; valida provedor + registra guard; retorna userId/role/studentId |
 | POST `/auth/recovery` | `{email}`; resposta genérica para conta válida/inexistente |
 | POST `/auth/confirm` | `{tokenHash,type:signup|invite|recovery}`; prova verificada com tipo fixo no provedor |
@@ -87,6 +88,7 @@ Todas exigem papel do banco `admin`, além de sessão ativa/conta não arquivada
 |---|---|
 | Alunos | GET/POST `/admin/students`; GET/PATCH/DELETE `/admin/students/:id`; criar `{fullName,contactEmail?,phone?}`, editar allowlist + `restore:true` |
 | Convite | POST `/admin/students/:id/invite` + `If-Match`; pré-cadastro não é conta; precisa contactEmail e estar ativo/sem vínculo/convite. POST `/admin/students/:id/invite/cancel` + `If-Match` bloqueia a conta convidada, libera o e-mail e permite convidar de novo (repetível se falhar no meio) |
+| Contas sem confirmar o e-mail | GET `/admin/pending-accounts` → `PendingAccountDTO[]` (mais nova primeiro): quem se cadastrou e não abriu o link; convidados ficam de fora. `admin: true` = este e-mail entra como dono ou professor. POST `/admin/pending-accounts/:id/confirm` confirma à mão (repetir não muda nada; 404 se não existe; 409 `ACCOUNT_NOT_PENDING` para convite). Lê e muda direto no Supabase Auth, sem migração. Só Bento e Brenno (403 para o professor) |
 | Pagamentos para conferir | GET `/admin/payments/reviews` → `PaymentReviewsDTO`; POST `/admin/payments/reviews/:eventId/resolve` marca como resolvido |
 | Instrutores | CRUD `/admin/instructors[/:id]`; `{name,bio?}`, restore opcional; não cria login/painel. O professor só lê (403 nas mudanças) |
 | Planos | GET `/admin/billing` → `{billing, plans}`; POST `/admin/plans` e PATCH `/admin/plans/:id` (`If-Match`). `firstPurchasePercent` (1..90 ou null): desconto para o aluno que nunca pagou nada (cortesia não conta); `firstPurchasePriceCents` vem calculado do banco (null = sem desconto, ou a promoção em vigor é melhor). GET `/admin/memberships` diz em `firstPurchase` se o aluno ainda tem direito |

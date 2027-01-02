@@ -8,7 +8,7 @@ import { rpc } from './rpc';
 import { asaasConfig, asaasEnabled, boletoCardEnabled, createPaymentLink, createPixCode, deactivatePaymentLinks, pixAddressKey, serviceAsaas } from './asaas';
 import { createPreference, isMercadoPagoUrl, mercadoPagoConfig, mercadoPagoEnabled, mercadoPagoStatus } from './mercadopago';
 import { authAdminClient, clearAuthCookies, serverClient } from './supabase';
-import { anonymizeAuthIdentity, authenticated, authRateLimit, establish, grantRecovery, logout, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
+import { anonymizeAuthIdentity, authenticated, authRateLimit, confirmPendingAccount, establish, grantRecovery, logout, pendingAccounts, resetWithRecovery, verifiedSession } from '@/modules/identity/service';
 import { bookingCommand } from '@/modules/bookings/service';
 import { dispatchSoon } from './notifications';
 import { pushConfig } from './notifications/channels';
@@ -30,8 +30,8 @@ async function emptyBody(request: Request) { return request.body ? body(request,
 function id(value: string) { return C.uuid.parse(value); }
 function key(request: Request) { return C.operationKey.parse(request.headers.get('idempotency-key') ?? ''); }
 
-// Money, the Studio rules and the month report.
-const OWNERS_ONLY = new Set(['billing', 'plans', 'memberships', 'payments', 'settings', 'reports']);
+// Money, the Studio rules, the month report and letting in who did not confirm the e-mail.
+const OWNERS_ONLY = new Set(['billing', 'plans', 'memberships', 'payments', 'settings', 'reports', 'pending-accounts']);
 // Creating classes (one or a weekly series). A teacher still changes and cancels the ones that exist.
 const OWNERS_CREATE = new Set(['sessions', 'session-series']);
 // The list of teachers: a teacher only reads it, to choose who gives a class.
@@ -43,6 +43,9 @@ function cardProvider(owner: boolean) {
   const asaas = asaasConfig(); return boletoCardEnabled(asaas) ? { name: 'asaas' as const, config: asaas } : null;
 }
 
+/** An e-mail the provider did not send (its hourly limit, its SMTP) is otherwise invisible: the person only reads a generic answer. Codes only. */
+function emailRefused(action: string, error: { status?: number; code?: string }) { console.warn(JSON.stringify({ code: 'AUTH_EMAIL_REFUSED', action, status: error.status ?? null, reason: error.code ?? null })); }
+
 async function authRoute(request: Request, action: string) {
   if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED');
   if (action === 'signup') {
@@ -51,11 +54,22 @@ async function authRoute(request: Request, action: string) {
     const client = await serverClient();
     // terms_version is recorded with the server time by the studio_auth_user_terms trigger.
     const { data, error } = await client.auth.signUp({ email: input.email, password: input.password, options: { data: { full_name: input.fullName, terms_version: input.termsVersion }, emailRedirectTo: `${env().APP_ORIGIN}/auth/callback` } });
+    const exists = ['user_already_exists', 'email_exists'].includes(error?.code ?? ''); if (error && !exists) emailRefused(action, error);
     // The provider has its own limits, and for it all the students are one server: never blame the data or the password.
     if (error?.status === 429) throw new ApiError(429, 'SIGNUP_BUSY');
-    if (error && !['user_already_exists', 'email_exists'].includes(error.code ?? '')) throw new ApiError(error.status && error.status < 500 ? 422 : 503, 'SIGNUP_FAILED');
+    if (error && !exists) throw new ApiError(error.status && error.status < 500 ? 422 : 503, 'SIGNUP_FAILED');
     if (data.session) await establish(client);
     return { accepted: true, message: 'Se necessário, confira seu e-mail para confirmar o cadastro.' };
+  }
+  if (action === 'resend') {
+    // The sign-up e-mail again. Same answer whether the account exists, is confirmed, or asked less than a minute ago.
+    const input = await body(request, C.recovery); await authRateLimit(request, 'resend', input.email);
+    const client = await serverClient();
+    const { error } = await client.auth.resend({ type: 'signup', email: input.email, options: { emailRedirectTo: `${env().APP_ORIGIN}/auth/callback` } });
+    if (error) emailRefused(action, error);
+    if (error && (!error.status || error.status >= 500)) throw new ApiError(503, 'RESEND_UNAVAILABLE');
+    if (error?.code === 'over_request_rate_limit') throw new ApiError(429, 'RATE_LIMITED');
+    return { accepted: true };
   }
   if (action === 'login') {
     const input = await body(request, C.credentials); await authRateLimit(request, 'login', input.email);
@@ -74,6 +88,7 @@ async function authRoute(request: Request, action: string) {
     await clearAuthCookies('recovery');
     const client = await serverClient('recovery');
     const { error } = await client.auth.resetPasswordForEmail(input.email, { redirectTo: `${env().APP_ORIGIN}/auth/callback?flow=recovery` });
+    if (error) emailRefused(action, error);
     if (error && (!error.status || error.status >= 500)) throw new ApiError(503, 'RECOVERY_UNAVAILABLE');
     if (error?.code === 'over_request_rate_limit') throw new ApiError(429, 'RATE_LIMITED'); // Refused before looking at the address: it says nothing about the account.
     // Uniform response for nonexistent, disabled and valid addresses/provider anti-abuse errors.
@@ -244,6 +259,10 @@ export async function dispatch(request: Request, path: string[]): Promise<unknow
       if (path.length === 3 && method === 'PATCH') return billing('admin.plans.update', await body(request, C.planUpdate), id(path[2]), version(request));
     }
     if (resource === 'memberships' && path.length === 2 && method === 'GET') return billing('admin.memberships');
+    if (resource === 'pending-accounts') {
+      if (path.length === 2 && method === 'GET') return pendingAccounts();
+      if (path.length === 4 && path[3] === 'confirm' && method === 'POST') { await emptyBody(request); return confirmPendingAccount(id(path[2]), identity.userId); }
+    }
     if (resource === 'payments') {
       if (path.length === 2 && method === 'GET') {
         const search = new URL(request.url).searchParams; const values: Record<string, string> = {};

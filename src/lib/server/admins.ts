@@ -11,6 +11,9 @@ const STAFF_EMAIL_HASHES: readonly string[] = ['ca7efe9b19a3dbcc59a6fbbc0d1caac8
 const isTestEmail = (email: string, appEnv: string) => appEnv === 'test' && email.endsWith('@example.invalid');
 const isStaffEmail = (email: string) => STAFF_EMAIL_HASHES.includes(createHash('sha256').update(email).digest('hex'));
 
+/** Whoever confirms this e-mail gets the panel (the test addresses stay out). */
+export function entersAsAdmin(email: string) { const normalized = email.toLowerCase(); return ADMIN_EMAILS.includes(normalized) || isStaffEmail(normalized); }
+
 /** Payments, plans, prices and revenue: only the owners. PostgreSQL checks the same (finance_actor). */
 export function seesFinanceEmail(email: string | null | undefined, appEnv: string) {
   const normalized = email?.toLowerCase();

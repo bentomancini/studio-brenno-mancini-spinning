@@ -7,7 +7,7 @@ import { asaasEvent, freshBrowser, login, mailTo, newStudent, openMailLink, prov
 import { settle, walk } from './layout-walk';
 
 const TEACHER = { name: 'Professor Teste', email: 'professor-teste@example.invalid', password: 'senha-de-teste-123' }; // Listed by harness.mts.
-const OWNER_API = /\/api\/v1\/admin\/(billing|plans|memberships|payments|settings|reports)/; const OWNER_LINKS = 'a[href="/admin/pagamentos"], a[href="/admin/configuracoes"], a[href="/admin/relatorios"], a[href="/admin/aulas/nova"], a[href="/admin/instrutores"], a[href^="/aluno"]';
+const OWNER_API = /\/api\/v1\/admin\/(billing|plans|memberships|payments|settings|reports|pending-accounts)/; const OWNER_LINKS = 'a[href="/admin/pagamentos"], a[href="/admin/configuracoes"], a[href="/admin/relatorios"], a[href="/admin/aulas/nova"], a[href="/admin/instrutores"], a[href^="/aluno"]';
 const MONEY_TEXT = /R\$|receita|\bpix\b|pagamento de|registrar pagamento|ver pagamentos|exportar pagamentos|planos vencendo|plano e aulas restantes|aguardando pagamento/i;
 const IPAD = { width: 820, height: 1180 };
 
@@ -52,7 +52,7 @@ test('professor: cria a conta, entra como admin e não vê nada de dinheiro', as
       await page.getByRole('link', { name: 'Voltar ao painel' }).click(); await expect(page).toHaveURL(/\/admin$/);
     }
     const headers = { ...await actorHeaders(page), 'If-Match': '"1"', 'Idempotency-Key': crypto.randomUUID() }; const month = new Date().toISOString().slice(0, 7);
-    for (const [method, path] of [['GET', 'billing'], ['PATCH', 'billing'], ['GET', 'billing/installments'], ['PATCH', 'billing/installments'], ['GET', 'billing/asaas-pix'], ['POST', 'plans'], ['PATCH', `plans/${plan.id}`], ['GET', 'memberships'], ['GET', 'payments'], ['POST', 'payments'], ['POST', `payments/${plan.id}/confirm`],
+    for (const [method, path] of [['GET', 'billing'], ['PATCH', 'billing'], ['GET', 'billing/installments'], ['PATCH', 'billing/installments'], ['GET', 'billing/asaas-pix'], ['POST', 'plans'], ['PATCH', `plans/${plan.id}`], ['GET', 'memberships'], ['GET', 'pending-accounts'], ['POST', `pending-accounts/${plan.id}/confirm`], ['GET', 'payments'], ['POST', 'payments'], ['POST', `payments/${plan.id}/confirm`],
       ['POST', `payments/${plan.id}/reject`], ['POST', `payments/${plan.id}/void`], ['GET', 'payments/reviews'], ['POST', 'payments/reviews/evt_1/resolve'], ['GET', 'settings'], ['PATCH', 'settings'], ['GET', `reports/month?month=${month}`], ...['payments', 'reservations'].map(kind => ['GET', `reports/export?kind=${kind}&from=${month}-01&to=${month}-28`])]) {
       const response = await page.request.fetch(`/api/v1/admin/${path}`, { method, headers, ...(method === 'GET' ? {} : { data: {} }) }); expect(response.status(), `${method} ${path}`).toBe(403); expect(await response.text()).not.toMatch(/Cents|38990/);
     }
