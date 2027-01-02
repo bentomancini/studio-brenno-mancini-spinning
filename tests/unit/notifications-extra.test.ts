@@ -144,18 +144,39 @@ describe('class moved to another time', () => {
     expect(buildMessage(item({ ...moved, session: { ...moved.session, cancelUntil: null } }), origin, now).push.body).toMatch(/cancele pelo app\.$/);
     expect(() => buildMessage(item({ ...moved, movedFrom: null }), origin, now)).toThrow();
   });
-  test('a database without 202612300002 refuses the new kind: the other notices keep leaving', async () => {
+  test('a database without the newest migrations refuses the new kinds: the other notices keep leaving', async () => {
     const asked: string[][] = [];
     const rpc = vi.fn<DispatchRpc>(async (_name, args) => {
       if (args.p_action === 'ack') return { data: { acked: 1 }, error: null };
       const { kinds } = args.p_body as { kinds: string[] }; asked.push(kinds);
       if (kinds.includes('session_moved')) return { data: null, error: { code: 'PT422', message: 'INVALID_INPUT' } };
-      return { data: { items: asked.length === 2 ? [item({ kind: 'payment_confirmed', payment: pack, push: [] })] : [] }, error: null };
+      return { data: { items: asked.length === 3 ? [item({ kind: 'payment_confirmed', payment: pack, push: [] })] : [] }, error: null };
     });
     expect(await runDispatch({ rpc, origin, budgetMs: 20000 })).toMatchObject({ claimed: 1 });
-    expect(asked[1]).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received']);
+    // First without the absences (202701010001), then also without the class that moved (202612300002).
+    expect(asked[1].at(-1)).toBe('session_moved');
+    expect(asked[2]).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received']);
     // Any other failure is still a failure.
     await expect(runDispatch({ rpc: async () => ({ data: null, error: { code: '57014' } }), origin, budgetMs: 20000 })).rejects.toThrow('dispatch claim failed');
+  });
+});
+
+describe('absence on the unlimited plan', () => {
+  const missed = (number: number, pausedUntil: string | null = null) => item({ kind: 'absence_notice', session: { ...session, startsAt: '2027-01-31T21:15:00Z' }, absence: { number, pausedUntil } });
+  test('first and second: which one it is and what the third one does', () => {
+    const message = buildMessage(missed(1), origin, now);
+    expect(message.subject).toBe('Falta sem cancelar: Spin <b>&</b> Co (dom 31/01, 18:15)');
+    expect(message.push).toEqual({ title: 'Falta sem cancelar', url: '/aluno/reservas',
+      body: 'Você faltou à aula Spin <b>&</b> Co de dom 31/01, 18:15 sem cancelar. É a sua 1ª falta sem cancelar em janeiro. Na terceira no mesmo mês, as reservas ficam pausadas por 7 dias.' });
+    expect(buildMessage(missed(2), origin, now).push.body).toContain('É a sua 2ª falta sem cancelar em janeiro.');
+    expect(message.text).toContain(`${origin}/regras`); expect(message.text).toContain('Se houve engano, fale com o Studio'); expect(message.html).not.toContain('<b>&</b>');
+  });
+  test('third: until when the bookings are paused, and that the booked classes stand', () => {
+    const message = buildMessage(missed(3, '2027-02-07T22:05:00Z'), origin, now);
+    expect(message.subject).toBe('Reservas pausadas até dom 07/02, 19:05');
+    expect(message.push).toEqual({ title: 'Suas reservas estão pausadas', url: '/aluno/reservas',
+      body: 'Você faltou à aula Spin <b>&</b> Co de dom 31/01, 18:15 sem cancelar. É a sua 3ª falta sem cancelar em janeiro. Por isso, suas reservas ficam pausadas por 7 dias, até dom 07/02, 19:05. As aulas que você já reservou continuam valendo.' });
+    expect(message.html).toContain('Reservas pausadas'); expect(() => buildMessage(item({ kind: 'absence_notice', session }), origin, now)).toThrow();
   });
 });
 
@@ -164,5 +185,5 @@ test('contracts: class message text is trimmed and limited; every notice kind is
   expect(classMessageInput.safeParse({ text: '   oi  ' }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'a'.repeat(501) }).success).toBe(false);
   expect(classMessageInput.safeParse({ text: 'Olá turma', extra: true }).success).toBe(false);
-  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved']);
+  expect(notificationTopics.map(t => t.kind)).toEqual(['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved', 'absence_notice']);
 });

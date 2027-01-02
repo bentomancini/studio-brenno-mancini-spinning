@@ -1,6 +1,6 @@
 import 'server-only';
 import { env } from '../env';
-import { buildMessage, NEWEST_KIND, NOTIFICATION_KINDS, type ClaimedItem, type NotificationKind } from './messages';
+import { buildMessage, NEWEST_KINDS, NOTIFICATION_KINDS, type ClaimedItem, type NotificationKind } from './messages';
 import { emailConfig, pushConfig, sendEmail, sendPush, type Fetch, type PushSend } from './channels';
 
 export type DispatchRpc = (name: 'studio_notifications_dispatch', args: { p_action: 'claim' | 'ack'; p_body: unknown }) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -12,14 +12,15 @@ async function call(rpc: DispatchRpc, action: 'claim' | 'ack', body: unknown) {
   if (error) throw new Error(`dispatch ${action} failed`, { cause: error });
   return data as { items?: ClaimedItem[]; acked?: number } | null;
 }
-// The code may go live before the migration of the newest notice: the others must keep leaving.
+// The code may go live before the migrations of the newest notices: the others must keep leaving.
 async function claim(rpc: DispatchRpc, limit: number) {
-  const kinds: readonly NotificationKind[] = NOTIFICATION_KINDS;
-  try { return await call(rpc, 'claim', { limit, kinds }); }
-  catch (error) {
-    if (((error as Error).cause as { code?: string } | undefined)?.code !== 'PT422') throw error;
-    return call(rpc, 'claim', { limit, kinds: kinds.filter(kind => kind !== NEWEST_KIND) });
+  let kinds: readonly NotificationKind[] = NOTIFICATION_KINDS;
+  for (const newest of NEWEST_KINDS) {
+    try { return await call(rpc, 'claim', { limit, kinds }); }
+    catch (error) { if (((error as Error).cause as { code?: string } | undefined)?.code !== 'PT422') throw error; }
+    kinds = kinds.filter(kind => kind !== newest);
   }
+  return call(rpc, 'claim', { limit, kinds });
 }
 
 /** claim -> send (e-mail and push independently) -> ack, until the budget runs out. */

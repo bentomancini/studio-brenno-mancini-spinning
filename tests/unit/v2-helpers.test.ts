@@ -82,6 +82,9 @@ describe('helpers das telas novas', () => {
     expect(waitlistApplies(session({ sessionStatus: 'cancelled' }))).toBe(false);
     expect(waitlistApplies(session({ startsAt: new Date(Date.now() - 60000).toISOString() }))).toBe(false);
     expect(waitlistApplies(session({ myReservation: { id: 'r', sessionId: 's', studentId: 'st', bikeId: null, bikeLabel: null, status: 'confirmed', createdAt: future, cancelledAt: null, version: 1, attendance: 'unmarked' } }))).toBe(false);
+    // Bookings paused: no invitation to a list that will not call them; who is on it can still leave.
+    const paused = { allowedActions: { reserve: false, reasonCode: 'ABSENCE_PAUSE' } };
+    expect(waitlistApplies(session(paused))).toBe(false); expect(waitlistApplies(session({ ...paused, waitlist: { joined: true, position: 1, size: 1 } }))).toBe(true);
     expect(waitlistText({ joined: true, position: 2, size: 3 })).toBe('Você está na lista de espera (2º de 3).');
     expect(waitlistText({ joined: false, position: null, size: 1 })).toBe('1 pessoa está na lista de espera.');
     expect(waitlistText({ joined: false, position: null, size: 0 })).toBe('Ninguém na lista de espera ainda.');

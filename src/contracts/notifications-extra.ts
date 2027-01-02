@@ -41,5 +41,6 @@ export const notificationTopics = [
   { kind: 'class_message', label: 'Recados do Studio sobre a sua aula', emailOptional: false },
   { kind: 'classes_received', label: 'Aulas recebidas de outra pessoa', emailOptional: false },
   { kind: 'session_moved', label: 'Mudança de horário de uma aula reservada', emailOptional: false },
+  { kind: 'absence_notice', label: 'Falta sem cancelar no mensal ilimitado', emailOptional: false },
 ] as const;
 export type NotificationTopicKind = typeof notificationTopics[number]['kind'];

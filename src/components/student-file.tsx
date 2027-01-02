@@ -7,7 +7,7 @@ import type { StudentMembershipDTO } from '@/contracts';
 import { formatCents } from '@/lib/pix';
 import { RequestError } from '@/lib/ui/api';
 import { allPages, revalidateStudio, useResource, useSettled } from '@/lib/ui/hooks';
-import { sessionDate, timeLabel } from '@/lib/ui/format';
+import { sessionDate, shortDateTime, STUDIO_TIMEZONE, timeLabel } from '@/lib/ui/format';
 import { whatsappLink } from '@/lib/ui/studio-info';
 import type { PageResult, Reservation, Student } from '@/lib/ui/types';
 import { ANONYMIZE_CONFIRMATION, type AdminPaymentV2 } from '@/lib/ui/types-v2';
@@ -54,7 +54,7 @@ export function StudentFile({ id }: { id: string }) {
         <dl className={product.details}><div><dt>E-mail</dt><dd>{student.contactEmail ?? 'Não informado'}</dd></div><div><dt>Telefone</dt><dd>{student.phone ?? 'Não informado'}</dd></div><div><dt>Situação</dt><dd>{student.archivedAt ? `Arquivado em ${dateOnly(student.archivedAt)}` : 'Ativo'}</dd></div></dl>
       </section>
       {finance && <section className={styles.fileSection} aria-labelledby="file-plan"><h2 id="file-plan">Plano e aulas restantes</h2>
-        {membership ? <><p><MembershipBadge membership={membership} /></p><SharedSummary shared={membership.shared} /></> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
+        {membership ? <><p><MembershipBadge membership={membership} /></p>{membership.pausedUntil && <Notice tone="warning">Reservas pausadas até {shortDateTime(membership.pausedUntil, STUDIO_TIMEZONE)}: 3 faltas sem cancelar no mesmo mês. Para liberar antes, abra uma dessas aulas e desmarque “Faltou”.</Notice>}<SharedSummary shared={membership.shared} /></> : memberships.error !== undefined ? <ErrorState error={memberships.error} retry={memberships.reload} /> : <Loading />}
       </section>}
     </div>
     {finance && <section style={{ marginTop: 32 }} aria-labelledby="file-payments"><div className={product.sectionHeading}><h2 id="file-payments">Pagamentos</h2></div>

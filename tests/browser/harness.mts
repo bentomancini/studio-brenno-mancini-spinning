@@ -111,6 +111,11 @@ async function control(body: { action: string; id?: string; value?: number; paym
   else if (body.action === 'mercadopago-payment') { const { payments } = providers!.mercadoPago; const at = payments.findIndex(item => item.id === body.payment!.id); if (at < 0) payments.push(body.payment!); else payments[at] = body.payment!; }
   else if (body.action === 'reserved-hours-ago') await db.rows("update app_private.reservations set created_at=created_at-make_interval(hours=>$2) where session_id=$1", [body.id, body.value]);
   else if (body.action === 'plan-expires-in-hours') await db.rows("update app_private.plan_payments set expires_at=now()+make_interval(hours=>$2) where id=$1", [body.id, body.value]);
+  else if (body.action === 'absence-rule-days-ago') await db.rows('update app_private.billing_settings set absence_rule_since=now()-make_interval(days=>$1)', [body.value]);
+  else if (body.action === 'plans-started-days-ago') await db.rows("update app_private.plan_payments set starts_at=now()-make_interval(days=>$1) where status='paid'", [body.value]);
+  // The class is over: it started this many minutes ago and lasted 45.
+  else if (body.action === 'class-started-minutes-ago') await db.rows('update app_private.class_sessions set starts_at=now()-make_interval(mins=>$2), ends_at=now()-make_interval(mins=>$2-45) where id=$1', [body.id, body.value]);
+  else if (body.action === 'notices-waited-minutes') await db.rows('update app_private.notification_outbox set created_at=created_at-make_interval(mins=>$1) where done_at is null', [body.value]);
   else throw new Error('unknown control action');
 }
 const provider = createServer(async (request, response) => {

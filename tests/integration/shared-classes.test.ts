@@ -308,6 +308,8 @@ describe('the migration', () => {
     const old = await pack(owner); await share(owner, old, relative, 2);
     const plans = await billing(admin, 'admin.read'); expect((plans.plans as Json[]).find(plan => plan.name === 'Pacote de 20 aulas')!.description).toBe('20 aulas para usar em até 90 dias. Dá para dividir com a família.');
     const before = [plans, await member(owner), await member(relative)]; await db.rows(await readFile(MIGRATION, 'utf8'));
+    // docs/SETUP.md: after running this one again, the one that came later and redefines the same functions.
+    await db.rows(await readFile('supabase/migrations/202701010001_monthly_absences.sql', 'utf8'));
     expect([await billing(admin, 'admin.read'), await member(owner), await member(relative)]).toEqual(before);
     // As it was before the migration: no columns, one pack already paid.
     await db.rows('begin; drop trigger studio_mark_shareable on app_private.plan_payments; alter table app_private.plans drop column shareable; alter table app_private.plan_payments drop column shareable; commit;');

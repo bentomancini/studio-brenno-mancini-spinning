@@ -39,10 +39,12 @@ export function exportHref(kind: 'payments' | 'reservations', from: string, to: 
 }
 export function daysBetween(from: string, to: string) { return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000); }
 
-// Waitlist applies only to a published, future, full class the student has not booked.
+// Waitlist applies only to a published, future, full class the student has not booked. With the
+// bookings paused nobody is called for a spot, so only who is already on the list still sees it.
 export function waitlistApplies(session: SessionV2, now = Date.now()) {
   return !!session.waitlist && session.sessionStatus === 'published' && session.availability <= 0
-    && Date.parse(session.startsAt) > now && session.myReservation?.status !== 'confirmed';
+    && Date.parse(session.startsAt) > now && session.myReservation?.status !== 'confirmed'
+    && (session.waitlist.joined || session.allowedActions.reasonCode !== 'ABSENCE_PAUSE');
 }
 export function waitlistText(waitlist: { joined: boolean; position: number | null; size: number }) {
   if (waitlist.joined) return waitlist.position ? `Você está na lista de espera (${waitlist.position}º de ${waitlist.size}).` : 'Você está na lista de espera.';

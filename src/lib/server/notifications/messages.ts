@@ -2,9 +2,9 @@ import 'server-only';
 import { emailHtml, escapeHtml, type EmailTone } from '@/lib/email/layout';
 
 /** Kinds buildMessage can write; sent to claim so the database hands out nothing else. */
-export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved'] as const;
-/** Unknown to a database without 202612300002, which would then refuse the whole claim (dispatcher.ts). */
-export const NEWEST_KIND: NotificationKind = 'session_moved';
+export const NOTIFICATION_KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved', 'absence_notice'] as const;
+/** Newest first. Unknown to a database without 202701010001 or 202612300002, which would then refuse the whole claim (dispatcher.ts). */
+export const NEWEST_KINDS: readonly NotificationKind[] = ['absence_notice', 'session_moved'];
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];
 export type ClaimedSession = { id: string; title: string; startsAt: string; timezone: string; cancelUntil: string | null };
 /** Present for payment_confirmed/plan_expiring/classes_received (there, the pack of who sent). method exists after 202612110001 (null before). */
@@ -22,6 +22,8 @@ export type ClaimedItem = {
   received?: { from: string; credits: number } | null;
   /** session_moved: when the class was, as far as the student knows. */
   movedFrom?: string | null;
+  /** absence_notice: which absence of the month (1 to 3); the third one pauses the bookings. */
+  absence?: { number: number; pausedUntil: string | null } | null;
   push: { endpoint: string; p256dh: string; auth: string }[];
 };
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
@@ -111,12 +113,35 @@ function receivedMessage(item: ClaimedItem, origin: string, greeting: string): M
     { title: `Você recebeu ${amount}!`, eyebrow: 'Aulas para você', tone: 'success', facts: [['De', received.from], ['Aulas', String(received.credits)], ['Usar até', until]] });
 }
 
+function absenceMessage(item: ClaimedItem, s: ClaimedSession, origin: string, greeting: string): Message {
+  const { absence } = item;
+  if (!absence) throw new Error('absence notice without absence');
+  const when = dateTimeLabel(s.startsAt, s.timezone); const url = '/aluno/reservas';
+  // The month of the class: a notice about the 31st may leave on the 1st.
+  const month = new Intl.DateTimeFormat('pt-BR', { timeZone: STUDIO.timezone, month: 'long' }).format(new Date(s.startsAt));
+  const missed = `Você faltou à aula ${s.title} de ${when} sem cancelar. É a sua ${absence.number}ª falta sem cancelar em ${month}`;
+  const button = { label: 'Ver minhas aulas', url: `${origin}${url}` }; const note = `Você recebeu este aviso porque tem o plano mensal ilimitado. Veja as regras em ${origin}/regras`;
+  const mistake = 'Se houve engano, fale com o Studio pelo WhatsApp.'; const facts = classFacts(s, when);
+  if (absence.pausedUntil) {
+    const until = dateTimeLabel(absence.pausedUntil, STUDIO.timezone);
+    const body = `${missed}. Por isso, suas reservas ficam pausadas por 7 dias, até ${until}.`;
+    return build(origin, greeting, [body, 'As aulas que você já reservou continuam valendo.', mistake], button, `Reservas pausadas até ${until}`,
+      { title: 'Suas reservas estão pausadas', body: `${body} As aulas que você já reservou continuam valendo.`, url }, note,
+      { title: 'Reservas pausadas', eyebrow: 'Mensal ilimitado', tone: 'danger', facts: [...facts, ['Pausa até', until]] });
+  }
+  const body = `${missed}. Na terceira no mesmo mês, as reservas ficam pausadas por 7 dias.`;
+  return build(origin, greeting, [body, 'Quando não puder vir, cancele pelo app dentro do prazo: a vaga fica livre para outra pessoa.', mistake], button, `Falta sem cancelar: ${s.title} (${when})`,
+    { title: 'Falta sem cancelar', body, url }, note,
+    { title: 'Falta sem cancelar', eyebrow: 'Mensal ilimitado', tone: 'warning', facts });
+}
+
 export function buildMessage(item: ClaimedItem, origin: string, now = new Date()): Message {
   const greeting = `Olá, ${firstName(item.recipient.name)}!`;
   if (item.kind === 'payment_confirmed' || item.kind === 'plan_expiring') return paymentMessage(item, origin, greeting);
   if (item.kind === 'classes_received') return receivedMessage(item, origin, greeting);
   const s = item.session;
   if (!s) throw new Error('class notice without class');
+  if (item.kind === 'absence_notice') return absenceMessage(item, s, origin, greeting);
   if (item.kind === 'waitlist_spot') {
     const when = dateTimeLabel(s.startsAt, s.timezone);
     const body = `Abriu vaga na aula ${s.title} de ${when}. Reserve rápido pelo app: a vaga é de quem reservar primeiro.`;

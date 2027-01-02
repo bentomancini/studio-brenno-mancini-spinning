@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { billingUpdate, planCreate, planUpdate, type AdminBillingDTO, type AsaasCheckoutDTO, type AsaasConfigDTO, type AsaasPixDTO, type AsaasPixStatusDTO, type MembershipDTO, type MercadoPagoStatusDTO, type PaymentDTO, type PaymentReviewDTO, type PaymentReviewsDTO, type PixDTO, type PlanDTO, type PlanKind, type StudentBillingDTO, type StudentMembershipDTO } from '@/contracts';
 import { calendarDaysUntil, dateInZone, isStudioDay, STUDIO_TIMEZONE, studioRange } from '@/lib/ui/format';
-import { RequestError } from '@/lib/ui/api';
+import { pausedText, RequestError } from '@/lib/ui/api';
 import { plainText } from '@/lib/ui/extras';
 import { revalidateStudio, useResource, useSettled, useUnsavedChanges } from '@/lib/ui/hooks';
 import { cardInstallments, formatCents, pixPayload } from '@/lib/pix';
@@ -88,6 +88,7 @@ export function planStatus(billing: StudentBillingDTO, now = Date.now()) {
     if (!membership.validUntil) warning = first ? (days <= 5 ? `${first} ${first === 1 ? 'aula vence' : 'aulas vencem'} ${when}` : '') : from || (membership.credits <= 1 && pack?.classCredits === 1) ? (days <= 5 ? membership.credits === 1 ? `Sua aula vence ${when}` : `Suas aulas vencem ${when}` : '')
       : membership.credits <= 1 ? `Resta ${membership.credits} aula — renovar` : days <= 5 ? `Suas aulas vencem ${when} — renovar` : '';
   }
+  if (membership.pausedUntil && Date.parse(membership.pausedUntil) > now) warning = `Reservas pausadas até ${dayMonthOnly(membership.pausedUntil)}`;
   return { label: parts.join(' + '), warning };
 }
 function PlanStatusLine({ billing }: { billing: StudentBillingDTO }) {
@@ -259,6 +260,7 @@ export function StudentPlans() {
         <p>{usedUp(membership) ? `Você já usou${membership.shared?.given.length ? ' ou enviou' : ''} todas as suas aulas. Escolha um plano para continuar.` : membership.status === 'expired' ? `Seu último plano venceu em ${dateOnly(membership.lastExpiredAt!)}.` : 'Escolha um dos planos abaixo para começar.'}</p>
       </> : <>
         {membership.validUntil && <><h2>{membership.planName}</h2><p>Aulas ilimitadas até {dateOnly(membership.validUntil)}.{membership.bookUntilPreviousDay ? ' Reserve até o dia anterior de cada aula.' : ''} Se pagar antes de vencer, você não perde dias.</p></>}
+        {membership.pausedUntil && <Notice tone="warning">{pausedText(membership.pausedUntil)} As aulas que você já reservou continuam valendo. <Link href="/regras#falta-mensal">Ver a regra</Link></Notice>}
         {membership.credits > 0 && <div className={styles.credits}><strong>{membership.credits}</strong><span>{membership.credits === 1 ? 'aula restante' : membership.shared?.received.length ? 'aulas restantes' : ending ? 'aulas restantes' : 'aulas restantes no pacote'}{ending ? `: ${ending} ${ending === 1 ? 'vence' : 'vencem'} em ${dateOnly(membership.creditsExpireAt!)} e ${membership.credits - ending === 1 ? 'a outra' : 'as outras'}, depois` : membership.creditsExpireAt ? `, para usar até ${dateOnly(membership.creditsExpireAt)}` : ''}. Cancelar uma reserva no prazo devolve a aula.</span></div>}
         <ReceivedClasses shared={membership.shared} />
       </>}

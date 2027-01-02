@@ -1,5 +1,5 @@
 import type { MembershipDTO, OperationResult } from '@/contracts';
-import { shortDateTime } from './format';
+import { shortDateTime, STUDIO_TIMEZONE } from './format';
 
 export class RequestError extends Error {
   constructor(public code: string, public status = 0, public fieldErrors?: Record<string, string[]>, public operation?: OperationResult) { super(code); }
@@ -62,6 +62,7 @@ const messages: Record<string, string> = {
   CSRF_REJECTED: 'Não deu certo. Atualize a página e tente de novo.',
   PLAN_REQUIRED: 'Para reservar, escolha um plano na aba Planos. Depois que o Studio confirmar o Pix, é só voltar aqui.',
   PLAN_PREVIOUS_DAY: 'No plano mensal, você reserva até o dia anterior da aula. Escolha uma aula a partir de amanhã.',
+  ABSENCE_PAUSE: 'Suas reservas estão pausadas por 7 dias, porque você teve 3 faltas sem cancelar no mesmo mês. As aulas que você já reservou continuam valendo.',
   PIX_UNCONFIGURED: 'Os pagamentos por Pix ainda não foram configurados pelo Studio.',
   PLAN_UNAVAILABLE: 'Este plano não está disponível no momento. Atualize a página e escolha outro.',
   PAYMENT_NOT_PENDING: 'Este pagamento já foi resolvido. Atualize a lista para ver a situação atual.',
@@ -91,9 +92,10 @@ const messages: Record<string, string> = {
   IDEMPOTENCY_CONFLICT: 'Já existe um pedido em andamento para esta aula. Toque em “Verificar situação” antes de tentar outro.',
 };
 export function errorMessage(error: unknown) { return error instanceof RequestError ? messages[error.code] ?? (error.status >= 500 || error.status === 0 ? 'O app não respondeu. Confira sua internet e tente de novo em alguns minutos.' : 'Não deu certo. Atualize a página e tente de novo.') : 'Não deu certo. Tente de novo.'; }
-// The same refusals, said to who books in the name of a student (PLAN_REQUIRED: only a teacher, the owners book for anybody).
+// The same refusals, said to who books in the name of a student (PLAN_REQUIRED and ABSENCE_PAUSE: only a teacher, the owners book for anybody).
 const behalf: Record<string, string> = {
   PLAN_REQUIRED: 'Nada foi reservado: este aluno não tem plano válido nem aulas restantes para esta aula. Fale com os responsáveis pelo Studio.',
+  ABSENCE_PAUSE: 'Nada foi reservado: as reservas deste aluno estão pausadas por 7 dias, porque este aluno teve 3 faltas sem cancelar no mesmo mês. Fale com os responsáveis pelo Studio.',
   ALREADY_RESERVED: 'Este aluno já tem reserva nesta aula.',
   RESERVATION_LIMIT: 'Nada foi reservado: este aluno já tem o máximo de reservas ao mesmo tempo. Cancele uma ou espere a próxima aula dele passar.',
 };
@@ -106,7 +108,10 @@ export function bookingWindowReason(startsAt: string, zone: string, maxAdvanceMi
   return start - now > 86400000 ? 'As reservas para esta aula ainda não abriram.' : 'As reservas para esta aula já fecharam.';
 }
 // PLAN_REQUIRED with a plan still in date: it ends before this class. "Escolha um plano" would read as if the classes were gone.
-export function studentReason(code: string | null, membership?: Pick<MembershipDTO, 'credits' | 'validUntil'>) {
+// ABSENCE_PAUSE: until when, if the plan says it.
+export const pausedText = (until: string) => `Suas reservas estão pausadas até ${shortDateTime(until, STUDIO_TIMEZONE)}, porque você teve 3 faltas sem cancelar no mesmo mês.`;
+export function studentReason(code: string | null, membership?: Pick<MembershipDTO, 'credits' | 'validUntil' | 'pausedUntil'>) {
+  if (code === 'ABSENCE_PAUSE' && membership?.pausedUntil) return pausedText(membership.pausedUntil);
   if (code !== 'PLAN_REQUIRED' || !membership || !(membership.credits > 0 || membership.validUntil)) return reasonMessage(code);
   const what = membership.credits > 0 ? `Você ainda tem ${membership.credits} ${membership.credits === 1 ? 'aula, mas ela vence' : 'aulas, mas elas vencem'}` : 'Seu plano termina';
   return `${what} antes desta data. Escolha um dia mais próximo ou compre outro plano na aba Planos.`;

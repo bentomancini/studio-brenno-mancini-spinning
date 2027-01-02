@@ -98,6 +98,7 @@ export function NotificationSettings() {
     <ul className={styles.notifyList}>
       <li>Aula sua cancelada pelo Studio</li>
       <li>Mudança de horário de uma aula sua</li>
+      <li>Falta sem cancelar, no mensal ilimitado</li>
       <li>Lembrete 2 horas antes de cada aula reservada</li>
       <li>Pagamento confirmado e plano liberado</li>
       <li>Plano perto de vencer</li>
