@@ -35,7 +35,7 @@ describe('regras do Studio a partir das políticas públicas', () => {
     expect(text).toContain('você precisa de um plano ativo');
     // Textos fixos.
     expect(text).toContain('a aula é descontada do seu pacote');
-    expect(text).toContain('No mensal ilimitado, as duas primeiras faltas sem cancelar no mês geram aviso. Na terceira falta sem cancelar no mês, as reservas ficam pausadas por 7 dias, mesmo com o plano ativo.');
+    expect(text).toContain('No mensal ilimitado, as duas primeiras faltas sem cancelar no mês geram aviso. Na terceira falta sem cancelar no mês, as reservas ficam pausadas por 7 dias, mesmo com o plano ativo. Depois da pausa, a contagem recomeça: mais três faltas sem cancelar no mês, mais 7 dias de pausa.');
     expect(text).toContain('Se o Studio cancelar uma aula, avisamos você e a aula volta para o seu pacote.');
     expect(text).toContain('Cada plano vale pelo prazo informado');
   });

@@ -3,7 +3,8 @@
 --  1. Conta a falta marcada como "Faltou" em aula feita pelo mensal (não pelo pacote), no mês da aula, na ordem em
 --     que foi marcada. Só aulas a partir do momento em que este arquivo roda pela primeira vez: falta antiga não conta.
 --  2. Na 1ª e na 2ª do mês o aluno é avisado por e-mail e no celular. Na 3ª as reservas dele ficam pausadas por
---     7 dias, contados de quando a falta foi marcada, e ele também é avisado. Da 4ª em diante nada muda.
+--     7 dias, contados de quando a falta foi marcada, e ele também é avisado. Depois da pausa a contagem recomeça:
+--     mais 3 faltas no mês, mais 7 dias. Falta em aula de dentro da pausa (reservada antes dela) não conta.
 --  3. O aviso só sai depois que a aula termina e 10 minutos depois da marcação. Desmarcar antes disso: não sai.
 --  4. Pausado, o aluno não reserva aula coberta pelo mensal, nem o professor por ele. Bento e Brenno reservam.
 --     As reservas que já existem continuam valendo. Desmarcar um "Faltou" tira a pausa.
@@ -21,19 +22,33 @@ end $$;
 -- Desde quando a regra vale. Rodar de novo não muda a data.
 alter table app_private.billing_settings add column if not exists absence_rule_since timestamptz not null default now();
 
--- As faltas que contam, numeradas dentro do mês (no fuso do Studio). paused_until: só na terceira.
+-- As faltas que contam, de 1 a 3 dentro do mês da aula (no fuso do Studio). paused_until: só na terceira, que zera a
+-- contagem. Na ordem da marcação, para uma falta marcada depois nunca mudar o número das que já foram avisadas.
 create or replace function app_private.monthly_absences(p_student uuid) returns table(reservation_id uuid, n integer, paused_until timestamptz)
-language sql stable set search_path = '' as $$
-  select x.id, x.n, case when x.n = 3 then x.marked_at + interval '7 days' end from (
-    select r.id, a.marked_at, (row_number() over (partition by date_trunc('month', c.starts_at at time zone 'America/Sao_Paulo') order by a.marked_at, r.id))::integer n
+language plpgsql stable set search_path = '' as $$
+declare f record; counts jsonb := '{}'; off_until timestamptz;
+begin
+  for f in
+    select r.id, a.marked_at, c.starts_at, to_char(c.starts_at at time zone 'America/Sao_Paulo', 'YYYY-MM') class_month
     from app_private.reservations r
     join app_private.attendance a on a.reservation_id = r.id and a.status = 'absent'
     join app_private.class_sessions c on c.id = r.session_id and c.status <> 'cancelled'
     where r.student_id = p_student and r.status = 'confirmed'
-      and c.starts_at >= (select absence_rule_since from app_private.billing_settings where singleton)
+      and c.starts_at >= (select s.absence_rule_since from app_private.billing_settings s where s.singleton)
       and not exists (select 1 from app_private.credit_uses u where u.reservation_id = r.id)
-      and app_private.period_allows(p_student, c.starts_at, c.timezone, true)) x
-$$;
+      and app_private.period_allows(p_student, c.starts_at, c.timezone, true)
+    order by a.marked_at, r.id
+  loop
+    continue when f.starts_at < off_until;
+    reservation_id := f.id; n := coalesce((counts->>f.class_month)::integer, 0) + 1; paused_until := null;
+    if n = 3 then
+      off_until := f.marked_at + interval '7 days'; paused_until := off_until; counts := '{}';
+    else
+      counts := counts || jsonb_build_object(f.class_month, n);
+    end if;
+    return next;
+  end loop;
+end $$;
 create or replace function app_private.booking_paused_until(p_student uuid) returns timestamptz
 language sql stable set search_path = '' as $$
   select max(paused_until) from app_private.monthly_absences(p_student) where paused_until > now()
@@ -175,7 +190,7 @@ begin
   insert into app_private.notification_outbox(kind, student_id, user_id, session_id, reservation_id)
   select 'absence_notice', r.student_id, st.user_id, r.session_id, r.id
   from app_private.reservations r join app_private.students st on st.id = r.student_id and st.archived_at is null
-  where r.id = new.reservation_id and exists (select 1 from app_private.monthly_absences(r.student_id) a where a.reservation_id = r.id and a.n <= 3)
+  where r.id = new.reservation_id and exists (select 1 from app_private.monthly_absences(r.student_id) a where a.reservation_id = r.id)
   on conflict (kind, reservation_id) do nothing;
   return null;
 end $$;
@@ -239,8 +254,8 @@ begin
       -- Taken back, or the pack was undone, before the notice left.
       or (o.kind='classes_received' and not exists(select 1 from app_private.credit_gifts g join app_private.plan_payments p on p.id=g.payment_id
         where g.payment_id=o.payment_id and g.student_id=o.student_id and g.credits>0 and p.status='paid' and p.expires_at>now()))
-      -- No longer an absence of the unlimited plan, or past the third of the month.
-      or (o.kind='absence_notice' and not exists(select 1 from app_private.monthly_absences(o.student_id) a where a.reservation_id=o.reservation_id and a.n<=3)));
+      -- No longer an absence that counts.
+      or (o.kind='absence_notice' and not exists(select 1 from app_private.monthly_absences(o.student_id) a where a.reservation_id=o.reservation_id)));
     -- 3. Give up after 5 attempts or 24 hours.
     update app_private.notification_outbox o set done_at=now(),locked_until=null,
       email_state=case when o.email_state='pending' then 'failed' else o.email_state end,
@@ -277,7 +292,11 @@ begin
         'bikeLabel',b.label,
         'charge',o.payload->>'charge',
         'movedFrom',case when o.kind='session_moved' then o.payload->>'from' end,
-        'absence',case when o.kind='absence_notice' then (select jsonb_build_object('number',a.n,'pausedUntil',a.paused_until)
+        -- afterPause: the month already had a pause, so this "first" is not the first of the month.
+        'absence',case when o.kind='absence_notice' then (select jsonb_build_object('number',a.n,'pausedUntil',a.paused_until,
+            'afterPause',exists(select 1 from app_private.monthly_absences(o.student_id) q join app_private.reservations qr on qr.id=q.reservation_id
+              join app_private.class_sessions qs on qs.id=qr.session_id where q.paused_until<=s.starts_at
+                and date_trunc('month',qs.starts_at at time zone 'America/Sao_Paulo')=date_trunc('month',s.starts_at at time zone 'America/Sao_Paulo')))
           from app_private.monthly_absences(o.student_id) a where a.reservation_id=o.reservation_id) end,
         'payment',case when pp.id is not null then jsonb_build_object('id',pp.id,'planName',pp.plan_name,'kind',pp.kind,
           'classCredits',pp.class_credits,'creditsLeft',case when pp.kind='credits' then app_private.credits_left(pp.id) end,

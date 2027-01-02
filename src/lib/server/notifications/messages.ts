@@ -22,8 +22,8 @@ export type ClaimedItem = {
   received?: { from: string; credits: number } | null;
   /** session_moved: when the class was, as far as the student knows. */
   movedFrom?: string | null;
-  /** absence_notice: which absence of the month (1 to 3); the third one pauses the bookings. */
-  absence?: { number: number; pausedUntil: string | null } | null;
+  /** absence_notice: which absence of the month (1 to 3); the third one pauses the bookings and the count starts again. afterPause: the month already had a pause. */
+  absence?: { number: number; pausedUntil: string | null; afterPause?: boolean } | null;
   push: { endpoint: string; p256dh: string; auth: string }[];
 };
 export type Message = { subject: string; text: string; html: string; push: { title: string; body: string; url: string } };
@@ -119,7 +119,7 @@ function absenceMessage(item: ClaimedItem, s: ClaimedSession, origin: string, gr
   const when = dateTimeLabel(s.startsAt, s.timezone); const url = '/aluno/reservas';
   // The month of the class: a notice about the 31st may leave on the 1st.
   const month = new Intl.DateTimeFormat('pt-BR', { timeZone: STUDIO.timezone, month: 'long' }).format(new Date(s.startsAt));
-  const missed = `Você faltou à aula ${s.title} de ${when} sem cancelar. É a sua ${absence.number}ª falta sem cancelar em ${month}`;
+  const missed = `Você faltou à aula ${s.title} de ${when} sem cancelar. É a sua ${absence.number}ª falta sem cancelar em ${month}${absence.afterPause ? ' depois da última pausa' : ''}`;
   const button = { label: 'Ver minhas aulas', url: `${origin}${url}` }; const note = `Você recebeu este aviso porque tem o plano mensal ilimitado. Veja as regras em ${origin}/regras`;
   const mistake = 'Se houve engano, fale com o Studio pelo WhatsApp.'; const facts = classFacts(s, when);
   if (absence.pausedUntil) {
@@ -129,7 +129,7 @@ function absenceMessage(item: ClaimedItem, s: ClaimedSession, origin: string, gr
       { title: 'Suas reservas estão pausadas', body: `${body} As aulas que você já reservou continuam valendo.`, url }, note,
       { title: 'Reservas pausadas', eyebrow: 'Mensal ilimitado', tone: 'danger', facts: [...facts, ['Pausa até', until]] });
   }
-  const body = `${missed}. Na terceira no mesmo mês, as reservas ficam pausadas por 7 dias.`;
+  const body = `${missed}. Na terceira no mesmo mês, as reservas ficam pausadas por ${absence.afterPause ? 'mais ' : ''}7 dias.`;
   return build(origin, greeting, [body, 'Quando não puder vir, cancele pelo app dentro do prazo: a vaga fica livre para outra pessoa.', mistake], button, `Falta sem cancelar: ${s.title} (${when})`,
     { title: 'Falta sem cancelar', body, url }, note,
     { title: 'Falta sem cancelar', eyebrow: 'Mensal ilimitado', tone: 'warning', facts });

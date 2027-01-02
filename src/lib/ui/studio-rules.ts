@@ -47,7 +47,7 @@ export function studioRules(policies: PublicPolicies = PRODUCTION_POLICIES): Rul
     : 'Você escolhe uma aula avulsa, um pacote de aulas ou o mensal na aba Planos. O plano é liberado depois que o pagamento é confirmado.' });
   rules.push(
     { id: 'falta', title: 'Falta sem cancelar', text: 'Se você reservou e não veio sem cancelar no prazo, a aula é descontada do seu pacote.' },
-    { id: 'falta-mensal', title: 'Falta no mensal ilimitado', text: 'No mensal ilimitado, as duas primeiras faltas sem cancelar no mês geram aviso. Na terceira falta sem cancelar no mês, as reservas ficam pausadas por 7 dias, mesmo com o plano ativo.' },
+    { id: 'falta-mensal', title: 'Falta no mensal ilimitado', text: 'No mensal ilimitado, as duas primeiras faltas sem cancelar no mês geram aviso. Na terceira falta sem cancelar no mês, as reservas ficam pausadas por 7 dias, mesmo com o plano ativo. Depois da pausa, a contagem recomeça: mais três faltas sem cancelar no mês, mais 7 dias de pausa.' },
     { id: 'studio-cancelou', title: 'Aula cancelada pelo Studio', text: 'Se o Studio cancelar uma aula, avisamos você e a aula volta para o seu pacote.' },
     { id: 'validade', title: 'Validade', text: 'Cada plano vale pelo prazo informado na hora da compra (por exemplo, o pacote tem validade em dias e o mensal vale por 1 mês). Aulas não usadas dentro da validade não ficam para depois.' },
     { id: 'dividir', title: 'Dividir com a família', text: 'Quem tem o pacote de 20 aulas pode enviar aulas para outras pessoas, na aba Planos. Cada pessoa precisa ter a própria conta e usa as aulas até o vencimento do pacote.' },

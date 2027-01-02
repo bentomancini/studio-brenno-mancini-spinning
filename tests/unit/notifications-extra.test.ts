@@ -171,6 +171,11 @@ describe('absence on the unlimited plan', () => {
     expect(buildMessage(missed(2), origin, now).push.body).toContain('É a sua 2ª falta sem cancelar em janeiro.');
     expect(message.text).toContain(`${origin}/regras`); expect(message.text).toContain('Se houve engano, fale com o Studio'); expect(message.html).not.toContain('<b>&</b>');
   });
+  test('after a pause in the same month the count starts again, and the notice says so', () => {
+    const again = (number: number, pausedUntil: string | null = null) => { const notice = missed(number, pausedUntil); return buildMessage({ ...notice, absence: { ...notice.absence!, afterPause: true } }, origin, now).push.body; };
+    expect(again(1)).toContain('É a sua 1ª falta sem cancelar em janeiro depois da última pausa. Na terceira no mesmo mês, as reservas ficam pausadas por mais 7 dias.');
+    expect(again(3, '2027-02-07T22:05:00Z')).toContain('É a sua 3ª falta sem cancelar em janeiro depois da última pausa. Por isso, suas reservas ficam pausadas por 7 dias, até dom 07/02, 19:05.');
+  });
   test('third: until when the bookings are paused, and that the booked classes stand', () => {
     const message = buildMessage(missed(3, '2027-02-07T22:05:00Z'), origin, now);
     expect(message.subject).toBe('Reservas pausadas até dom 07/02, 19:05');

@@ -8,7 +8,7 @@ const db = new TestPostgres(); let owner: Actor; let teacher: Actor; let instruc
 const key = () => randomUUID(); const minute = 60000; const day = 86400000; const week = 7 * day;
 const file = 'supabase/migrations/202701010001_monthly_absences.sql';
 const KINDS = ['session_cancelled', 'class_reminder', 'payment_confirmed', 'plan_expiring', 'waitlist_spot', 'class_message', 'classes_received', 'session_moved', 'absence_notice'];
-type Item = Json & { id: string; kind: string; recipient: Json; session: Json; absence: { number: number; pausedUntil: string | null } | null };
+type Item = Json & { id: string; kind: string; recipient: Json; session: Json; absence: { number: number; pausedUntil: string | null; afterPause: boolean } | null };
 
 const call = (actor: Actor, sql: string, args: unknown[]) => db.as(actor, async c => (await c.query(`select ${sql} r`, args)).rows[0].r as Json);
 const billing = (actor: Actor, action: string, body: unknown = {}, version: number | null = null) => call(actor, 'public.studio_billing($1,null,$2::jsonb,$3,$4)', [action, JSON.stringify(body), version, actor.userId]);
@@ -67,7 +67,7 @@ test('two warnings, and the third absence of the month pauses new bookings for 7
   const ana = await monthly(); const kept = idOf(await reserve(ana, await lesson())); const next = await lesson(3 * day);
   await missed(ana); await waited(); const [first] = await notices();
   expect(first).toMatchObject({ absence: { number: 1, pausedUntil: null }, session: { title: 'TEST aula com falta' }, recipient: { email: `test-${ana.userId}@example.invalid`, emailOptOut: false } });
-  await missed(ana); await waited(); expect((await notices()).map(item => item.absence)).toEqual([{ number: 2, pausedUntil: null }]);
+  await missed(ana); await waited(); expect((await notices()).map(item => item.absence)).toEqual([{ number: 2, pausedUntil: null, afterPause: false }]);
   expect(await pausedUntil(ana)).toBeNull(); expect(((await db.read(ana, 'sessions', next)).allowedActions as Json)).toEqual({ reserve: true, reasonCode: null });
 
   await missed(ana); const until = (await pausedUntil(ana))!; expect(Math.abs(Date.parse(until) - Date.now() - week)).toBeLessThan(minute);
@@ -79,12 +79,35 @@ test('two warnings, and the third absence of the month pauses new bookings for 7
   expect((await db.command(owner, 'admin.cancel', {}, idOf(await book(owner, ana, next)), key())).outcome).toBe('applied');
   expect((await db.command(ana, 'cancel', {}, kept, key())).outcome).toBe('applied');
 
-  // A fourth one says nothing and does not make the pause longer.
+  // One more during the pause says nothing and does not make it longer.
   const fourth = await missed(ana); expect(await queued(fourth.reservation)).toEqual([]); expect(await pausedUntil(ana)).toBe(until);
   // One minute before the 7 days, still paused; after them, free again.
   const age = (span: string) => db.rows(`update app_private.attendance a set marked_at=marked_at-$2::interval from app_private.reservations r where r.id=a.reservation_id and r.student_id=$1`, [ana.studentId, span]);
   await age('6 days 23 hours 59 minutes'); expect(await reserve(ana, next)).toMatchObject(PAUSED);
   await age('2 minutes'); expect(await pausedUntil(ana)).toBeNull(); expect((await reserve(ana, next)).outcome).toBe('applied');
+});
+
+test('after the pause the count starts again: three more absences, 7 more days, as many times as it happens', async () => {
+  const hugo = await monthly(); const next = await lesson(3 * day); const numbers = async () => (await db.rows<{ n: number }>('select n from app_private.monthly_absences($1)', [hugo.studentId])).map(row => row.n);
+  /** The pause ended 5 minutes before the classes missed next (60 minutes ago), all still in the same month. */
+  const pauseOver = async () => { const ids = (await db.rows<{ id: string }>('select reservation_id id from app_private.monthly_absences($1)', [hugo.studentId])).map(row => row.id);
+    await db.rows("update app_private.attendance set marked_at=least(marked_at,now()-interval '7 days 65 minutes') where reservation_id=any($1)", [ids]); };
+  for (let n = 0; n < 3; n++) await missed(hugo);
+  await waited(); expect((await notices()).map(item => [item.absence!.number, item.absence!.afterPause]).sort()).toEqual([[1, false], [2, false], [3, false]]);
+  // Booked before the pause and missed during it: out of this count and of the next one.
+  const during = await missed(hugo); await pauseOver(); await db.rows("update app_private.class_sessions set starts_at=starts_at-interval '1 day', ends_at=ends_at-interval '1 day' where id=$1", [during.session]);
+  expect(await numbers()).toEqual([1, 2, 3]); expect(await pausedUntil(hugo)).toBeNull(); expect(await queued(during.reservation)).toEqual([]);
+
+  await missed(hugo); await missed(hugo); await waited();
+  expect((await notices()).map(item => item.absence).sort((a, b) => a!.number - b!.number)).toEqual([{ number: 1, pausedUntil: null, afterPause: true }, { number: 2, pausedUntil: null, afterPause: true }]);
+  expect(await pausedUntil(hugo)).toBeNull(); expect((await db.read(hugo, 'sessions', next)).allowedActions).toEqual({ reserve: true, reasonCode: null });
+  const sixth = await missed(hugo); const until = (await pausedUntil(hugo))!; expect(Math.abs(Date.parse(until) - Date.now() - week)).toBeLessThan(minute); expect(await reserve(hugo, next)).toMatchObject(PAUSED);
+  await waited(); const [told] = await notices(); expect(told.absence).toMatchObject({ number: 3, afterPause: true }); expect(Date.parse(told.absence!.pausedUntil!)).toBe(Date.parse(until));
+  // Clearing one of the last three frees the student again; the pause that is over does not come back.
+  await mark(sixth.reservation, null); expect(await pausedUntil(hugo)).toBeNull(); await mark(sixth.reservation, 'absent'); expect(await pausedUntil(hugo)).not.toBeNull();
+  // And a third round.
+  await pauseOver(); expect(await pausedUntil(hugo)).toBeNull(); for (let n = 0; n < 3; n++) await missed(hugo);
+  expect(await numbers()).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 3]); expect(await reserve(hugo, next)).toMatchObject(PAUSED);
 });
 
 test('the notice waits for the end of the class and 10 minutes after the mark; taken back in time, it never leaves', async () => {
